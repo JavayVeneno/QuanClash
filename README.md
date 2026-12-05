@@ -43,8 +43,8 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 
 - **Concurrent Multi-App Egresses.** Run multiple applications simultaneously on separate Mihomo nodes or proxy groups (for example, Edge via Japan, Chrome via Germany, and Git Bash via Hong Kong) without altering Windows proxy, DNS, or route settings.
 - **TCP + UDP/QUIC + In-Process Fake-IP DNS.** Uses per-session loopback Mihomo SOCKS5 (`CONNECT` + `UDP ASSOCIATE`) listeners with random credentials to route new TCP and UDP/QUIC traffic and resolve domains remotely via in-process Fake-IP mapping.
-- **Recursive Child Inheritance & Fail-Closed Diagnostics.** Multi-process browsers and CLI descendants automatically inherit the launched app's egress. Any unmanaged child or route interruption is surfaced immediately and logged under searchable `[AppFlow][AppName]` entries in Logs.
-- **Integrated Speed & Purity Checks.** Test latency individually or in batch and inspect node quality / IPPure risk badges right inside the egress picker, while keeping full local executable paths hidden until hovered.
+- **Recursive Child Inheritance.** Multi-process browsers and CLI descendants automatically inherit the launched app's egress without per-child setup.
+- **Integrated Speed & Purity Checks.** Test latency individually or in batch and inspect node quality / IPPure risk badges right inside the egress picker.
 
 ## Android Mobile v4
 
