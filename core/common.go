@@ -266,6 +266,7 @@ func applyConfig(params *SetupParams) error {
 	trafficClassPolicy.reset(isInit)
 	hub.ApplyConfig(currentConfig)
 	patchSelectGroup(params.SelectedMap)
+	appFlowListeners.reconcileAfterConfigReloadLocked()
 	updateListeners()
 	if updater.GeoAutoUpdate() {
 		updater.RegisterGeoUpdaterWithCancel()

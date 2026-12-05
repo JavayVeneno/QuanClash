@@ -147,6 +147,34 @@ func handleAction(action *Action, result ActionResult) {
 		}
 		result.success(state)
 		return
+	case openAppFlowListenerMethod:
+		grant, err := handleOpenAppFlowListener(action.Data)
+		if err != nil {
+			switch err {
+			case errAppFlowCoreInactive:
+				result.error("appflow core inactive")
+			case errAppFlowTargetMissing:
+				result.error("appflow target missing")
+			case errAppFlowLimitReached:
+				result.error("appflow listener limit reached")
+			default:
+				result.error(fmt.Sprintf("appflow listener open failed: %v", err))
+			}
+			return
+		}
+		result.success(grant)
+		return
+	case closeAppFlowListenerMethod:
+		closed, err := handleCloseAppFlowListener(action.Data)
+		if err != nil {
+			result.error("appflow listener close failed")
+			return
+		}
+		result.success(closed)
+		return
+	case getAppFlowListenersMethod:
+		result.success(handleGetAppFlowListeners())
+		return
 	case closeConnectionsMethod:
 		result.success(handleCloseConnections())
 		return

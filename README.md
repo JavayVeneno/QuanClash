@@ -22,8 +22,9 @@ QuanClash is a cross-platform proxy client for **Windows** and **Android** built
 [mihomo](https://github.com/MetaCubeX/mihomo) (Clash.Meta).
 
 - **On Windows**, it is a desktop-first client with a Windows 11 Fluent title bar,
-  frosted-glass visual system, adaptive top/side navigation, fixed dashboard layout
-  and a tray panel that starts, stops and switches nodes without opening the main window.
+  frosted-glass visual system, adaptive top/side navigation, fixed dashboard layout,
+  a tray panel that starts, stops and switches nodes without opening the main window,
+  and **AppFlow** for per-application Mihomo egress routing with recursive child-process inheritance.
 - **On Android**, **Mobile v4** reimagines the mobile client around a single-surface
   3D dot-matrix globe canvas, an Obsidian-Amethyst QuanClash floating hub with an
   orthogonal **Liquid Glass L-Dock**, and desktop-parity frosted modal sheets.
@@ -31,6 +32,19 @@ QuanClash is a cross-platform proxy client for **Windows** and **Android** built
 The project is a modified version of [FlClash](https://github.com/chen08209/FlClash).
 It keeps the GPL-3.0 license and documents the upstream attribution in
 [NOTICE](NOTICE).
+
+## AppFlow (Windows Desktop Per-App Routing)
+
+<p align="center">
+  <img src="snapshots/quanclash-appflow.gif" alt="QuanClash Windows AppFlow demo" width="920">
+</p>
+
+Assign different existing Mihomo nodes or proxy groups to individual Windows x64 applications — completely independent of Windows System Proxy and TUN:
+
+- **Concurrent Multi-App Egresses.** Run multiple applications simultaneously on separate Mihomo nodes or proxy groups (for example, Edge via Japan, Chrome via Germany, and Git Bash via Hong Kong) without altering Windows proxy, DNS, or route settings.
+- **TCP + UDP/QUIC + In-Process Fake-IP DNS.** Uses per-session loopback Mihomo SOCKS5 (`CONNECT` + `UDP ASSOCIATE`) listeners with random credentials to route new TCP and UDP/QUIC traffic and resolve domains remotely via in-process Fake-IP mapping.
+- **Recursive Child Inheritance & Fail-Closed Diagnostics.** Multi-process browsers and CLI descendants automatically inherit the launched app's egress. Any unmanaged child or route interruption is surfaced immediately and logged under searchable `[AppFlow][AppName]` entries in Logs.
+- **Integrated Speed & Purity Checks.** Test latency individually or in batch and inspect node quality / IPPure risk badges right inside the egress picker, while keeping full local executable paths hidden until hovered.
 
 ## Android Mobile v4
 
@@ -61,8 +75,8 @@ It keeps the GPL-3.0 license and documents the upstream attribution in
   L-Dock navigation instead of nested tab clutter.
 - **DNS safety by design.** Explicit `compatible`, `proxyOnly` and `custom` modes
   plus a read-only DNS path diagnostic on both Windows and Android.
-- **Real engineering.** Go mihomo core, Rust Windows helper, framed IPC over named
-  pipes, 600+ Flutter tests and automated Windows + Android GitHub Actions CI.
+- **Real engineering.** Go mihomo core, Rust Windows helper, native C++ Windows x64 AppFlow plugin, framed IPC over named
+  pipes, 800+ Flutter tests and automated Windows + Android GitHub Actions CI.
 
 ## Platform support
 
@@ -75,7 +89,7 @@ It keeps the GPL-3.0 license and documents the upstream attribution in
 ## Features
 
 - **Windows Desktop:** Frosted-glass UI, Windows 11 Fluent title bar, light/dark/pure-black
-  themes, adaptive navigation, fixed dashboard and magpie-style tray panel.
+  themes, adaptive navigation, fixed dashboard, **AppFlow per-app egress routing**, and magpie-style tray panel.
 - **Android Mobile v4:** 3D dot-matrix globe, Liquid Glass L-Dock, Liquid Glass switches,
   monochrome QuanClash VPN status-bar & Quick Settings tile icons, and full-parity
   frosted sheets.

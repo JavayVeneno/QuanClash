@@ -47,6 +47,7 @@ func handleInitClash(paramsString string) bool {
 	constant.SetHomeDir(params.HomeDir)
 	connectionUpdates.reset()
 	trafficClassPolicy.reset(false)
+	appFlowListeners.resetAllLocked()
 	isInit = true
 	return isInit
 }
@@ -90,6 +91,7 @@ func handleShutdown() bool {
 	defer runLock.Unlock()
 	trafficClassPolicy.reset(false)
 	connectionUpdates.reset()
+	appFlowListeners.resetAllLocked()
 	stopListeners()
 	executor.Shutdown()
 	handleForceGC()

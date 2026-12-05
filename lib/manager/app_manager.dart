@@ -270,7 +270,7 @@ class _SideNavBar extends StatelessWidget {
     return switch (label) {
       PageLabel.dashboard || PageLabel.proxies || PageLabel.profiles =>
         appLocalizations.sectionMain,
-      PageLabel.tools || PageLabel.settings =>
+      PageLabel.appFlow || PageLabel.tools || PageLabel.settings =>
         appLocalizations.sectionSystem,
       _ => appLocalizations.sectionMonitor,
     };

@@ -7123,6 +7123,896 @@ class AppLocalizations {
       args: [exit, entry],
     );
   }
+
+  /// `AppFlow`
+  String get appFlow {
+    return Intl.message('AppFlow', name: 'appFlow', desc: '', args: []);
+  }
+
+  /// `Choose a Mihomo egress for each application.`
+  String get appFlowSubtitle {
+    return Intl.message(
+      'Choose a Mihomo egress for each application.',
+      name: 'appFlowSubtitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System Proxy Off`
+  String get appFlowSysProxyOff {
+    return Intl.message(
+      'System Proxy Off',
+      name: 'appFlowSysProxyOff',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System Proxy On`
+  String get appFlowSysProxyOn {
+    return Intl.message(
+      'System Proxy On',
+      name: 'appFlowSysProxyOn',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `TUN Off`
+  String get appFlowTunOff {
+    return Intl.message('TUN Off', name: 'appFlowTunOff', desc: '', args: []);
+  }
+
+  /// `TUN On`
+  String get appFlowTunOn {
+    return Intl.message('TUN On', name: 'appFlowTunOn', desc: '', args: []);
+  }
+
+  /// `Mihomo Running`
+  String get appFlowCoreRunning {
+    return Intl.message(
+      'Mihomo Running',
+      name: 'appFlowCoreRunning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mihomo Stopped`
+  String get appFlowCoreStopped {
+    return Intl.message(
+      'Mihomo Stopped',
+      name: 'appFlowCoreStopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} running`
+  String appFlowRunningCount(Object count) {
+    return Intl.message(
+      '$count running',
+      name: 'appFlowRunningCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Stop All`
+  String get appFlowStopAll {
+    return Intl.message('Stop All', name: 'appFlowStopAll', desc: '', args: []);
+  }
+
+  /// `Applications`
+  String get appFlowAppsTitle {
+    return Intl.message(
+      'Applications',
+      name: 'appFlowAppsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select or add Windows x64 apps to assign an egress`
+  String get appFlowAppsSubtitle {
+    return Intl.message(
+      'Select or add Windows x64 apps to assign an egress',
+      name: 'appFlowAppsSubtitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add App`
+  String get appFlowAddApp {
+    return Intl.message('Add App', name: 'appFlowAddApp', desc: '', args: []);
+  }
+
+  /// `Search app or path`
+  String get appFlowSearchApps {
+    return Intl.message(
+      'Search app or path',
+      name: 'appFlowSearchApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No applications added yet`
+  String get appFlowNoAppsTitle {
+    return Intl.message(
+      'No applications added yet',
+      name: 'appFlowNoAppsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Click "Add App" to pick an installed x64 app or browse for an .exe`
+  String get appFlowNoAppsHint {
+    return Intl.message(
+      'Click "Add App" to pick an installed x64 app or browse for an .exe',
+      name: 'appFlowNoAppsHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching applications`
+  String get appFlowNoMatchingApps {
+    return Intl.message(
+      'No matching applications',
+      name: 'appFlowNoMatchingApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mihomo Egress`
+  String get appFlowEgressTitle {
+    return Intl.message(
+      'Mihomo Egress',
+      name: 'appFlowEgressTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a node or proxy group for {name}`
+  String appFlowEgressSubtitleFor(Object name) {
+    return Intl.message(
+      'Choose a node or proxy group for $name',
+      name: 'appFlowEgressSubtitleFor',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Select an application first`
+  String get appFlowEgressSubtitleEmpty {
+    return Intl.message(
+      'Select an application first',
+      name: 'appFlowEgressSubtitleEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All`
+  String get appFlowFilterAll {
+    return Intl.message('All', name: 'appFlowFilterAll', desc: '', args: []);
+  }
+
+  /// `Groups`
+  String get appFlowFilterGroups {
+    return Intl.message(
+      'Groups',
+      name: 'appFlowFilterGroups',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Nodes`
+  String get appFlowFilterNodes {
+    return Intl.message(
+      'Nodes',
+      name: 'appFlowFilterNodes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search node or proxy group`
+  String get appFlowSearchEgress {
+    return Intl.message(
+      'Search node or proxy group',
+      name: 'appFlowSearchEgress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Proxy Groups`
+  String get appFlowGroupSection {
+    return Intl.message(
+      'Proxy Groups',
+      name: 'appFlowGroupSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Nodes`
+  String get appFlowNodeSection {
+    return Intl.message(
+      'Nodes',
+      name: 'appFlowNodeSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Group`
+  String get appFlowKindGroup {
+    return Intl.message('Group', name: 'appFlowKindGroup', desc: '', args: []);
+  }
+
+  /// `Node`
+  String get appFlowKindNode {
+    return Intl.message('Node', name: 'appFlowKindNode', desc: '', args: []);
+  }
+
+  /// `No egress`
+  String get appFlowUnsetEgress {
+    return Intl.message(
+      'No egress',
+      name: 'appFlowUnsetEgress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a Mihomo node or proxy group on the right`
+  String get appFlowSelectEgressPrompt {
+    return Intl.message(
+      'Choose a Mihomo node or proxy group on the right',
+      name: 'appFlowSelectEgressPrompt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next start: {target}`
+  String appFlowNextRunChange(Object target) {
+    return Intl.message(
+      'Next start: $target',
+      name: 'appFlowNextRunChange',
+      desc: '',
+      args: [target],
+    );
+  }
+
+  /// `Changed to "{target}". Takes effect on next start.`
+  String appFlowHintPendingChange(Object target) {
+    return Intl.message(
+      'Changed to "$target". Takes effect on next start.',
+      name: 'appFlowHintPendingChange',
+      desc: '',
+      args: [target],
+    );
+  }
+
+  /// `DIRECT: New TCP & UDP connections from this app and its managed children connect directly.`
+  String get appFlowHintDirect {
+    return Intl.message(
+      'DIRECT: New TCP & UDP connections from this app and its managed children connect directly.',
+      name: 'appFlowHintDirect',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `REJECT: New TCP & UDP connections from this app and its managed children are rejected by Mihomo.`
+  String get appFlowHintReject {
+    return Intl.message(
+      'REJECT: New TCP & UDP connections from this app and its managed children are rejected by Mihomo.',
+      name: 'appFlowHintReject',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selected egress "{target}" is missing from the current profile.`
+  String appFlowHintTargetMissing(Object target) {
+    return Intl.message(
+      'Selected egress "$target" is missing from the current profile.',
+      name: 'appFlowHintTargetMissing',
+      desc: '',
+      args: [target],
+    );
+  }
+
+  /// `Start`
+  String get appFlowActionStart {
+    return Intl.message(
+      'Start',
+      name: 'appFlowActionStart',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Starting...`
+  String get appFlowActionStarting {
+    return Intl.message(
+      'Starting...',
+      name: 'appFlowActionStarting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop`
+  String get appFlowActionStop {
+    return Intl.message('Stop', name: 'appFlowActionStop', desc: '', args: []);
+  }
+
+  /// `Stopping...`
+  String get appFlowActionStopping {
+    return Intl.message(
+      'Stopping...',
+      name: 'appFlowActionStopping',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Retry`
+  String get appFlowActionRetry {
+    return Intl.message(
+      'Retry',
+      name: 'appFlowActionRetry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stopped`
+  String get appFlowStatusStopped {
+    return Intl.message(
+      'Stopped',
+      name: 'appFlowStatusStopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Starting`
+  String get appFlowStatusStarting {
+    return Intl.message(
+      'Starting',
+      name: 'appFlowStatusStarting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Running`
+  String get appFlowStatusActive {
+    return Intl.message(
+      'Running',
+      name: 'appFlowStatusActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Partial`
+  String get appFlowStatusPartial {
+    return Intl.message(
+      'Partial',
+      name: 'appFlowStatusPartial',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stopping`
+  String get appFlowStatusStopping {
+    return Intl.message(
+      'Stopping',
+      name: 'appFlowStatusStopping',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failed`
+  String get appFlowStatusFailed {
+    return Intl.message(
+      'Failed',
+      name: 'appFlowStatusFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Not started`
+  String get appFlowBridgeStopped {
+    return Intl.message(
+      'Not started',
+      name: 'appFlowBridgeStopped',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Starting`
+  String get appFlowBridgeStarting {
+    return Intl.message(
+      'Starting',
+      name: 'appFlowBridgeStarting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `TCP/UDP forwarding`
+  String get appFlowBridgeActive {
+    return Intl.message(
+      'TCP/UDP forwarding',
+      name: 'appFlowBridgeActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Coverage issue`
+  String get appFlowBridgePartial {
+    return Intl.message(
+      'Coverage issue',
+      name: 'appFlowBridgePartial',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stopping`
+  String get appFlowBridgeStopping {
+    return Intl.message(
+      'Stopping',
+      name: 'appFlowBridgeStopping',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Start failed`
+  String get appFlowBridgeFailed {
+    return Intl.message(
+      'Start failed',
+      name: 'appFlowBridgeFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ready. Click Start to launch this app with the selected egress.`
+  String get appFlowMsgReady {
+    return Intl.message(
+      'Ready. Click Start to launch this app with the selected egress.',
+      name: 'appFlowMsgReady',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select a Mihomo egress on the right for {name}.`
+  String appFlowMsgSelectEgress(Object name) {
+    return Intl.message(
+      'Select a Mihomo egress on the right for $name.',
+      name: 'appFlowMsgSelectEgress',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Starting {name} and preparing local forwarding before resuming.`
+  String appFlowMsgStarting(Object name) {
+    return Intl.message(
+      'Starting $name and preparing local forwarding before resuming.',
+      name: 'appFlowMsgStarting',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `New TCP & UDP connections from {name} and its managed children route through "{target}".`
+  String appFlowMsgActive(Object name, Object target) {
+    return Intl.message(
+      'New TCP & UDP connections from $name and its managed children route through "$target".',
+      name: 'appFlowMsgActive',
+      desc: '',
+      args: [name, target],
+    );
+  }
+
+  /// `Coverage issue detected (uncovered UDP/QUIC: {udp}, unmanaged children: {children}); uncovered traffic is not proxied.`
+  String appFlowMsgPartial(Object udp, Object children) {
+    return Intl.message(
+      'Coverage issue detected (uncovered UDP/QUIC: $udp, unmanaged children: $children); uncovered traffic is not proxied.',
+      name: 'appFlowMsgPartial',
+      desc: '',
+      args: [udp, children],
+    );
+  }
+
+  /// `Stopping forwarding and closing the launched app and its managed child tree.`
+  String get appFlowMsgStopping {
+    return Intl.message(
+      'Stopping forwarding and closing the launched app and its managed child tree.',
+      name: 'appFlowMsgStopping',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Capture failed ({code}); managed process tree terminated with no direct fallback.`
+  String appFlowMsgFailed(Object code) {
+    return Intl.message(
+      'Capture failed ($code); managed process tree terminated with no direct fallback.',
+      name: 'appFlowMsgFailed',
+      desc: '',
+      args: [code],
+    );
+  }
+
+  /// `PID {pid}`
+  String appFlowMetricPid(Object pid) {
+    return Intl.message(
+      'PID $pid',
+      name: 'appFlowMetricPid',
+      desc: '',
+      args: [pid],
+    );
+  }
+
+  /// `{count} proc(s)`
+  String appFlowMetricProcs(Object count) {
+    return Intl.message(
+      '$count proc(s)',
+      name: 'appFlowMetricProcs',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Children active`
+  String get appFlowMetricChildrenOnly {
+    return Intl.message(
+      'Children active',
+      name: 'appFlowMetricChildrenOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `TCP {count}`
+  String appFlowMetricProxied(Object count) {
+    return Intl.message(
+      'TCP $count',
+      name: 'appFlowMetricProxied',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Uncovered {count}`
+  String appFlowMetricUncovered(Object count) {
+    return Intl.message(
+      'Uncovered $count',
+      name: 'appFlowMetricUncovered',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Tree cleaned`
+  String get appFlowMetricCleaned {
+    return Intl.message(
+      'Tree cleaned',
+      name: 'appFlowMetricCleaned',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No direct fallback`
+  String get appFlowMetricNoDirect {
+    return Intl.message(
+      'No direct fallback',
+      name: 'appFlowMetricNoDirect',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Routes TCP, UDP/QUIC, and DNS for launched apps and their child processes, independent of System Proxy and TUN.`
+  String get appFlowScopeHint {
+    return Intl.message(
+      'Routes TCP, UDP/QUIC, and DNS for launched apps and their child processes, independent of System Proxy and TUN.',
+      name: 'appFlowScopeHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `How it works`
+  String get appFlowScopeToggle {
+    return Intl.message(
+      'How it works',
+      name: 'appFlowScopeToggle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Included`
+  String get appFlowScopeSupportedTitle {
+    return Intl.message(
+      'Included',
+      name: 'appFlowScopeSupportedTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Windows x64 apps and their full descendant process tree launched via AppFlow`
+  String get appFlowScopeSupported1 {
+    return Intl.message(
+      'Windows x64 apps and their full descendant process tree launched via AppFlow',
+      name: 'appFlowScopeSupported1',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New TCP, UDP/QUIC connections, and Fake-IP DNS resolution share the same Mihomo egress`
+  String get appFlowScopeSupported2 {
+    return Intl.message(
+      'New TCP, UDP/QUIC connections, and Fake-IP DNS resolution share the same Mihomo egress',
+      name: 'appFlowScopeSupported2',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Multiple apps can run concurrently with separate egresses, independent of System Proxy and TUN`
+  String get appFlowScopeSupported3 {
+    return Intl.message(
+      'Multiple apps can run concurrently with separate egresses, independent of System Proxy and TUN',
+      name: 'appFlowScopeSupported3',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Notes & boundaries`
+  String get appFlowScopeUnsupportedTitle {
+    return Intl.message(
+      'Notes & boundaries',
+      name: 'appFlowScopeUnsupportedTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `UDP/QUIC requires UDP support on the chosen upstream node; ICMP / raw sockets are not proxied`
+  String get appFlowScopeUnsupported1 {
+    return Intl.message(
+      'UDP/QUIC requires UDP support on the chosen upstream node; ICMP / raw sockets are not proxied',
+      name: 'appFlowScopeUnsupported1',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Applies to process trees launched from AppFlow without affecting already-running instances`
+  String get appFlowScopeUnsupported2 {
+    return Intl.message(
+      'Applies to process trees launched from AppFlow without affecting already-running instances',
+      name: 'appFlowScopeUnsupported2',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Elevated, protected, and x86 / ARM64 processes are not currently supported`
+  String get appFlowScopeUnsupported3 {
+    return Intl.message(
+      'Elevated, protected, and x86 / ARM64 processes are not currently supported',
+      name: 'appFlowScopeUnsupported3',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Non-Winsock or kernel-level network paths are outside user-mode app routing`
+  String get appFlowScopeUnsupported4 {
+    return Intl.message(
+      'Non-Winsock or kernel-level network paths are outside user-mode app routing',
+      name: 'appFlowScopeUnsupported4',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Any child process that cannot be enrolled is surfaced immediately; stopping closes only the app and child tree launched by AppFlow.`
+  String get appFlowScopeDisclaimer {
+    return Intl.message(
+      'Any child process that cannot be enrolled is surfaced immediately; stopping closes only the app and child tree launched by AppFlow.',
+      name: 'appFlowScopeDisclaimer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Add Application`
+  String get appFlowAddDialogTitle {
+    return Intl.message(
+      'Add Application',
+      name: 'appFlowAddDialogTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Browse .exe`
+  String get appFlowBrowseExe {
+    return Intl.message(
+      'Browse .exe',
+      name: 'appFlowBrowseExe',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Installed Windows x64 apps`
+  String get appFlowScanInstalled {
+    return Intl.message(
+      'Installed Windows x64 apps',
+      name: 'appFlowScanInstalled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scanning installed applications...`
+  String get appFlowScanningApps {
+    return Intl.message(
+      'Scanning installed applications...',
+      name: 'appFlowScanningApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No launchable x64 apps found automatically. Use "Browse .exe".`
+  String get appFlowNoDiscoveredApps {
+    return Intl.message(
+      'No launchable x64 apps found automatically. Use "Browse .exe".',
+      name: 'appFlowNoDiscoveredApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Only Windows x64 executables are supported ({arch}).`
+  String appFlowErrUnsupportedArch(Object arch) {
+    return Intl.message(
+      'Only Windows x64 executables are supported ($arch).',
+      name: 'appFlowErrUnsupportedArch',
+      desc: '',
+      args: [arch],
+    );
+  }
+
+  /// `QuanClash and Mihomo binaries cannot be added to AppFlow.`
+  String get appFlowErrExcludedBinary {
+    return Intl.message(
+      'QuanClash and Mihomo binaries cannot be added to AppFlow.',
+      name: 'appFlowErrExcludedBinary',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Executable file was not found.`
+  String get appFlowErrFileNotFound {
+    return Intl.message(
+      'Executable file was not found.',
+      name: 'appFlowErrFileNotFound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop AppFlow`
+  String get appFlowStopConfirmTitle {
+    return Intl.message(
+      'Stop AppFlow',
+      name: 'appFlowStopConfirmTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stopping will disconnect forwarding and close "{name}" along with its managed child process tree.`
+  String appFlowStopConfirmBody(Object name) {
+    return Intl.message(
+      'Stopping will disconnect forwarding and close "$name" along with its managed child process tree.',
+      name: 'appFlowStopConfirmBody',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Stopping all will disconnect forwarding and close {count} launched app(s) and their managed child process trees.`
+  String appFlowStopAllConfirmBody(Object count) {
+    return Intl.message(
+      'Stopping all will disconnect forwarding and close $count launched app(s) and their managed child process trees.',
+      name: 'appFlowStopAllConfirmBody',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Only processes launched and owned by AppFlow will be closed; unrelated instances are unaffected.`
+  String get appFlowStopConfirmNote {
+    return Intl.message(
+      'Only processes launched and owned by AppFlow will be closed; unrelated instances are unaffected.',
+      name: 'appFlowStopConfirmNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop`
+  String get appFlowStopConfirmAction {
+    return Intl.message(
+      'Stop',
+      name: 'appFlowStopConfirmAction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy path`
+  String get appFlowCopyPath {
+    return Intl.message(
+      'Copy path',
+      name: 'appFlowCopyPath',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Path copied`
+  String get appFlowPathCopied {
+    return Intl.message(
+      'Path copied',
+      name: 'appFlowPathCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove`
+  String get appFlowRemoveApp {
+    return Intl.message('Remove', name: 'appFlowRemoveApp', desc: '', args: []);
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

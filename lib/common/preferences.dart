@@ -69,6 +69,29 @@ class Preferences {
     await preferences?.setString(proxiesGroupModeKey, value);
   }
 
+  Future<List<Map<String, Object?>>?> getAppFlowApps() async {
+    try {
+      final preferences = await sharedPreferencesCompleter.future;
+      final value = preferences?.getString(appFlowAppsKey);
+      if (value == null) return null;
+      final decoded = json.decode(value);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((item) => Map<String, Object?>.from(item))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveAppFlowApps(List<Map<String, Object?>> value) async {
+    try {
+      final preferences = await sharedPreferencesCompleter.future;
+      await preferences?.setString(appFlowAppsKey, json.encode(value));
+    } catch (_) {}
+  }
+
   Future<Map<String, Object?>?> getConfigMap() async {
     try {
       final preferences = await sharedPreferencesCompleter.future;
