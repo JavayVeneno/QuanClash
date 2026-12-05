@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
+  appflow
   connectivity_plus
   desktop_multi_window
   dynamic_color

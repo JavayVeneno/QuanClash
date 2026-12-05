@@ -1,4 +1,5 @@
 import 'package:quanclash/common/quanx_icons.dart';
+import 'package:quanclash/common/system.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/views/views.dart';
@@ -59,6 +60,14 @@ class Navigation {
             ? [NavigationItemMode.desktop, NavigationItemMode.more]
             : [],
       ),
+      if (system.isWindows)
+        NavigationItem(
+          icon: const Icon(QuanXIcons.split),
+          label: PageLabel.appFlow,
+          builder: (_) =>
+              const AppFlowView(key: GlobalObjectKey(PageLabel.appFlow)),
+          modes: [NavigationItemMode.desktop],
+        ),
       NavigationItem(
         icon: const Icon(QuanXIcons.settings),
         label: PageLabel.settings,

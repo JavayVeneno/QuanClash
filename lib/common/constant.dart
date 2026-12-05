@@ -74,6 +74,7 @@ const clashConfigKey = 'clash_config';
 const configKey = 'config';
 const nodeUsageKey = 'node_usage';
 const proxiesGroupModeKey = 'proxies_group_mode';
+const appFlowAppsKey = 'app_flow_apps';
 const double dialogCommonWidth = 300;
 const repository = 'JavayVeneno/QuanClash';
 const defaultExternalController = '127.0.0.1:9090';

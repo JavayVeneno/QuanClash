@@ -282,6 +282,7 @@ class SetupAction extends _$SetupAction {
       onUpdated: () async {
         await ref.read(proxiesActionProvider.notifier).updateGroups();
         await ref.read(providersProvider.notifier).syncProviders();
+        await ref.read(appFlowSessionsProvider.notifier).reconcile();
       },
     );
   }
@@ -642,6 +643,7 @@ class CoreAction extends _$CoreAction {
     final isDisconnected =
         ref.read(coreStatusProvider) == CoreStatus.disconnected;
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await ref.read(appFlowSessionsProvider.notifier).handleCoreDisconnected();
     await coreController.shutdown(!isDisconnected);
     await connectCore();
     await initCore();
@@ -692,6 +694,8 @@ class SystemAction extends _$SystemAction {
     try {
       await Future.wait([
         if (needSave) preferences.saveConfig(ref.read(configProvider)),
+        if (system.isWindows)
+          ref.read(appFlowSessionsProvider.notifier).stopAll(),
         if (macOS != null) macOS!.updateDns(true),
         if (proxy != null) proxy!.stopProxy(),
         if (tray != null) tray!.destroy(),

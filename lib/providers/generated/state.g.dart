@@ -1461,7 +1461,7 @@ final class CurrentProfileProvider
   }
 }
 
-String _$currentProfileHash() => r'55f3cb9570a0aa6b9e0b83a36693b69d52e753ab';
+String _$currentProfileHash() => r'1c52607854635c647fb9f48888bf85a24da63aa5';
 
 @ProviderFor(proxiesColumns)
 final proxiesColumnsProvider = ProxiesColumnsProvider._();

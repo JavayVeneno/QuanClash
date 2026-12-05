@@ -1,0 +1,24 @@
+name: appflow
+description: Windows desktop per-application TCP/UDP capture and session manager for QuanClash AppFlow.
+version: 0.0.1
+homepage:
+
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      windows:
+        pluginClass: AppflowPluginCApi

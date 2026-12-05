@@ -38,6 +38,8 @@ class CoreController {
 
   bool get isCompleted => _interface.completer.isCompleted;
 
+  int? get coreProcessPid => _interface.coreProcessPid;
+
   Future<String> preload() {
     return _interface.preload();
   }
@@ -190,6 +192,29 @@ class CoreController {
     );
     snapshot.validateAcknowledgment(config, expectedRevision);
     return snapshot;
+  }
+
+  Future<AppFlowListenerGrant> openAppFlowListener({
+    required String sessionId,
+    required String targetProxy,
+  }) async {
+    final response = await _interface.openAppFlowListener(
+      sessionId: sessionId,
+      targetProxy: targetProxy,
+    );
+    return AppFlowListenerGrant.fromJson(response);
+  }
+
+  Future<bool> closeAppFlowListener({
+    String sessionId = '',
+    bool all = false,
+  }) async {
+    return _interface.closeAppFlowListener(sessionId: sessionId, all: all);
+  }
+
+  Future<AppFlowCoreListenersSnapshot> getAppFlowListeners() async {
+    final response = await _interface.getAppFlowListeners();
+    return AppFlowCoreListenersSnapshot.fromJson(response);
   }
 
   /// The owner must invalidate before core/profile changes. This opt-in session

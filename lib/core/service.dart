@@ -188,6 +188,9 @@ class CoreService extends CoreHandlerInterface {
 
   @override
   Completer get completer => _transport.connectionCompleter;
+
+  @override
+  int? get coreProcessPid => _process?.pid;
 }
 
 final coreService = system.isDesktop ? CoreService() : null;

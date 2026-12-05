@@ -88,6 +88,18 @@ mixin CoreInterface {
     String expectedRevision,
   );
 
+  Future<Map<String, dynamic>> openAppFlowListener({
+    required String sessionId,
+    required String targetProxy,
+  });
+
+  Future<bool> closeAppFlowListener({
+    String sessionId = '',
+    bool all = false,
+  });
+
+  Future<Map<String, dynamic>> getAppFlowListeners();
+
   FutureOr<bool> closeConnection(String id);
 
   FutureOr<String> deleteFile(String path);
@@ -99,6 +111,8 @@ mixin CoreInterface {
 
 abstract class CoreHandlerInterface with CoreInterface {
   Completer get completer;
+
+  int? get coreProcessPid => null;
 
   FutureOr<bool> destroy();
 
@@ -118,7 +132,9 @@ abstract class CoreHandlerInterface with CoreInterface {
     }
     return await utils.handleWatch(
       onStart: () {
-        final loggedData = method == ActionMethod.setTrafficClasses
+        final loggedData =
+            method == ActionMethod.setTrafficClasses ||
+                method == ActionMethod.openAppFlowListener
             ? '<redacted>'
             : data;
         commonPrint.log('Invoke ${method.name} ${DateTime.now()} $loggedData');
@@ -354,6 +370,62 @@ abstract class CoreHandlerInterface with CoreInterface {
       throw StateError('Traffic class write completion unknown');
     }
     return result;
+  }
+
+  @override
+  Future<Map<String, dynamic>> openAppFlowListener({
+    required String sessionId,
+    required String targetProxy,
+  }) async {
+    final result = await _invoke<dynamic>(
+      method: ActionMethod.openAppFlowListener,
+      data: jsonEncode({
+        'sessionId': sessionId,
+        'targetProxy': targetProxy,
+      }),
+      timeout: const Duration(seconds: 5),
+    );
+    if (result is Map<String, dynamic>) {
+      return result;
+    }
+    if (result is Map) {
+      return Map<String, dynamic>.from(result);
+    }
+    if (result is String && result.isNotEmpty) {
+      throw StateError(result);
+    }
+    throw StateError('appflow listener unavailable');
+  }
+
+  @override
+  Future<bool> closeAppFlowListener({
+    String sessionId = '',
+    bool all = false,
+  }) async {
+    final result = await _invoke<dynamic>(
+      method: ActionMethod.closeAppFlowListener,
+      data: jsonEncode({
+        'sessionId': sessionId,
+        'all': all,
+      }),
+      timeout: const Duration(seconds: 5),
+    );
+    return result == true;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getAppFlowListeners() async {
+    final result = await _invoke<dynamic>(
+      method: ActionMethod.getAppFlowListeners,
+      timeout: const Duration(seconds: 5),
+    );
+    if (result is Map<String, dynamic>) {
+      return result;
+    }
+    if (result is Map) {
+      return Map<String, dynamic>.from(result);
+    }
+    throw StateError('appflow listeners unavailable');
   }
 
   @override

@@ -25,6 +25,8 @@ dependencies:
   dynamic_color: ^1.8.1
   proxy:
     path: plugins/proxy
+  appflow:
+    path: plugins/appflow
   window_ext:
     path: plugins/window_ext
   desktop_multi_window:

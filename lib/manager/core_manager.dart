@@ -6,6 +6,7 @@ import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/action.dart';
 import 'package:quanclash/providers/app.dart';
+import 'package:quanclash/providers/appflow.dart';
 import 'package:quanclash/providers/config.dart';
 import 'package:quanclash/providers/state.dart';
 import 'package:quanclash/state.dart';
@@ -113,6 +114,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       return;
     }
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await ref.read(appFlowSessionsProvider.notifier).handleCoreDisconnected();
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       context.showNotifier(message);
     }

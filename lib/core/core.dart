@@ -1,3 +1,4 @@
+export 'appflow_listener.dart';
 export 'controller.dart';
 export 'connection_updates.dart';
 export 'connection_inspection_session.dart';
