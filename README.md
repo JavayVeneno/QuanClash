@@ -69,6 +69,9 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 
 ## Why QuanClash?
 
+- **Windows AppFlow per-app routing.** Assign independent Mihomo nodes or proxy groups to
+  different apps concurrently—covering TCP, UDP/QUIC, Fake-IP DNS, and child processes—without
+  enabling System Proxy or TUN.
 - **Desktop-first on Windows.** Windows 11 Fluent title bar, top navigation in normal
   windows, side rail when maximized, and a tray-first workflow.
 - **One-handed Mobile v4 on Android.** Single-surface globe canvas plus Liquid Glass
@@ -88,8 +91,11 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 
 ## Features
 
+- **AppFlow (Windows):** Per-application Mihomo node/group routing with concurrent multi-app
+  sessions, TCP + UDP/QUIC + in-process Fake-IP DNS forwarding, recursive child-process
+  inheritance, installed app discovery, and inline latency & node-purity checks.
 - **Windows Desktop:** Frosted-glass UI, Windows 11 Fluent title bar, light/dark/pure-black
-  themes, adaptive navigation, fixed dashboard, **AppFlow per-app egress routing**, and magpie-style tray panel.
+  themes, adaptive navigation, fixed dashboard and magpie-style tray panel.
 - **Android Mobile v4:** 3D dot-matrix globe, Liquid Glass L-Dock, Liquid Glass switches,
   monochrome QuanClash VPN status-bar & Quick Settings tile icons, and full-parity
   frosted sheets.
