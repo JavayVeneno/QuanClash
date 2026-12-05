@@ -39,8 +39,8 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 
 - **多应用并行分流**：可同时启动多个应用（如 Edge 走日本节点、Chrome 走德国节点、Git Bash 走香港节点），互不干扰，且完全不改动 Windows 全局代理、DNS 或系统路由。
 - **TCP + UDP/QUIC + 进程内 Fake-IP DNS**：复用 Mihomo 私有回环 SOCKS5（TCP + `UDP ASSOCIATE`）入站，自动覆盖 HTTP/3 QUIC 与普通 UDP 流量，并通过进程内共享 Fake-IP 将域名交给所选出口远程解析。
-- **递归子进程继承与 Fail-Closed**：浏览器多进程沙箱、命令行派生子进程均自动继承主应用出口，无需逐个配置；子进程异常或链路中断时实时提示并记录带应用标识的可检索日志（`[AppFlow][应用名]`）。
-- **便捷选节点与隐私保护**：出口列表内置一键批量测速、单节点快捷测速与节点质量/纯净度风险检测；应用完整本地路径默认隐藏，仅在鼠标悬停时显示，截屏录屏更安心。
+- **递归子进程继承**：浏览器多进程沙箱、命令行派生子进程均自动继承主应用出口，无需逐个配置。
+- **便捷选节点**：出口列表内置一键批量测速、单节点快捷测速与节点质量/纯净度风险检测。
 
 ## Android 移动端（Mobile v4）
 
@@ -55,6 +55,7 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 
 ## 为什么选择 QuanClash？
 
+- **Windows 应用流（AppFlow）**：无需开系统代理或 TUN，直接为不同应用分配各自的 Mihomo 节点或代理组，多应用并行独立走代理，自动覆盖子进程与 TCP/UDP/QUIC。
 - **Windows 桌面优先体验**：Windows 11 Fluent 标题栏、随窗口尺寸自适应的导航布局，以及开箱即用的托盘快捷工作流。
 - **Android Mobile v4 单手交互**：告别层层嵌套的传统 Tab，单画布 3D 地球 + 液态玻璃 L-Dock 让高频操作一滑即达。
 - **DNS 安全是设计的一部分**：双端均提供显式的 `compatible`、`proxyOnly`、`custom` 安全模式及只读 DNS 路径诊断。
@@ -70,7 +71,8 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 
 ## 核心功能
 
-- **Windows 桌面端**：毛玻璃界面、Windows 11 Fluent 标题栏、浅色/深色/纯黑模式、自适应导航栏、固定仪表盘、**应用流（AppFlow）多应用独立出口分流**与 magpie 式托盘面板。
+- **应用流（AppFlow）**：Windows 桌面端按应用指定 Mihomo 节点或代理组，支持多应用并行、TCP/UDP/QUIC 与进程内 Fake-IP DNS 转发、子进程自动继承、已安装应用自动发现，以及内嵌快捷测速与节点纯净度检测。
+- **Windows 桌面端**：毛玻璃界面、Windows 11 Fluent 标题栏、浅色/深色/纯黑模式、自适应导航栏、固定仪表盘与 magpie 式托盘面板。
 - **Android 移动端**：Mobile v4 3D 点阵地球、液态玻璃 L-Dock、透明透镜液态开关、原生单色 QuanClash 状态栏与快捷磁贴图标，以及全功能毛玻璃面板。
 - **核心与分流**：订阅配置管理、规则/脚本覆写、WebDAV 同步、系统代理、TUN 虚拟网卡、Android 分应用代理与按需连接。
 - **DNS 与节点质量**：TCP/UDP DNS 及显式 DNS 安全模式（`compatible`、`proxyOnly`、`custom`）、只读 DNS 路径诊断，以及独立于延迟排序的手动节点质量检测（Cloudflare 与可选 IPPure）。
