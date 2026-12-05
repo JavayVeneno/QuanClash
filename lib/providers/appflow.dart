@@ -218,7 +218,7 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
   }
 
   String _normalizePath(String path) {
-    final normalized = p.normalize(path.trim());
+    final normalized = p.windows.normalize(path.trim());
     return Platform.isWindows ? normalized.toLowerCase() : normalized;
   }
 
@@ -247,7 +247,7 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
       }
     }
     final trimmedName = name.trim().isEmpty
-        ? p.basenameWithoutExtension(executablePath)
+        ? p.windows.basenameWithoutExtension(executablePath)
         : name.trim();
     final created = AppFlowApp(
       id: 'app_${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(9999)}',

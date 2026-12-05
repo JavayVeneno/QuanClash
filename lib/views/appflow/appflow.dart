@@ -2588,7 +2588,7 @@ class _AddAppFlowDialogState extends State<_AddAppFlowDialog> {
                         final item = filtered[index];
                         final displaySubtitle = item.publisher.trim().isNotEmpty
                             ? item.publisher.trim()
-                            : p.basename(item.executablePath);
+                            : p.windows.basename(item.executablePath);
                         return Tooltip(
                           message: item.executablePath,
                           waitDuration: const Duration(milliseconds: 400),
@@ -2677,7 +2677,7 @@ class _HoverableAppEndpointBoxState extends State<_HoverableAppEndpointBox> {
 
   @override
   Widget build(BuildContext context) {
-    final exeName = p.basename(widget.app.executablePath);
+    final exeName = p.windows.basename(widget.app.executablePath);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
