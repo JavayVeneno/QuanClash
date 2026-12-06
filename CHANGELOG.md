@@ -4,6 +4,12 @@ QuanClash is a modified version of [FlClash](https://github.com/chen08209/FlClas
 The upstream changelog up to v0.8.94 is preserved in the git history; this file
 records the changes made in this fork.
 
+## v0.1.0
+
+### Added
+
+- **Windows AppFlow (应用流):** Per-application Mihomo node/group egress routing for Windows x64 applications, supporting concurrent multi-app sessions, TCP + UDP/QUIC (`SOCKS5 UDP ASSOCIATE`) and in-process Fake-IP DNS forwarding, recursive child-process inheritance, installed app discovery with native icons, and inline latency & node-quality checks — completely independent of Windows System Proxy and TUN.
+
 ## v0.0.5
 
 ### Added
