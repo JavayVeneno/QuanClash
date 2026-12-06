@@ -132,11 +132,12 @@ struct CurrentUserSecurity {
       return false;
     }
 
-    // D: owner full access + ALL APPLICATION PACKAGES (AC) + ALL RESTRICTED
-    // APPLICATION PACKAGES (S-1-15-2-2) read/write; S: Low integrity label.
+    // D: owner full access + RESTRICTED (RC) + ALL APPLICATION PACKAGES (AC) +
+    // ALL RESTRICTED APPLICATION PACKAGES (S-1-15-2-2) read/write;
+    // S: Low integrity label.
     const std::wstring sddl =
         L"D:(A;;GA;;;" + std::wstring(user_sid_str) +
-        L")(A;;GRGW;;;AC)(A;;GRGW;;;S-1-15-2-2)S:(ML;;NW;;;LW)";
+        L")(A;;GRGW;;;RC)(A;;GRGW;;;AC)(A;;GRGW;;;S-1-15-2-2)S:(ML;;NW;;;LW)";
     LocalFree(user_sid_str);
 
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -149,7 +150,7 @@ struct CurrentUserSecurity {
       }
       const std::wstring fallback_sddl =
           L"D:(A;;GA;;;" + std::wstring(fallback_sid) +
-          L")(A;;GRGW;;;AC)S:(ML;;NW;;;LW)";
+          L")(A;;GRGW;;;RC)(A;;GRGW;;;AC)S:(ML;;NW;;;LW)";
       LocalFree(fallback_sid);
       if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
               fallback_sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
@@ -237,6 +238,24 @@ bool IsProcessX64(HANDLE process_handle) {
   BOOL wow64 = FALSE;
   if (IsWow64Process(process_handle, &wow64)) {
     return wow64 == FALSE;
+  }
+  return false;
+}
+
+bool IsProcessAlreadyExited(HANDLE process_handle, DWORD wait_ms) {
+  if (process_handle == nullptr) {
+    return false;
+  }
+  const DWORD wait_rc = WaitForSingleObject(process_handle, wait_ms);
+  if (wait_rc == WAIT_OBJECT_0) {
+    return true;
+  }
+  if (wait_rc == WAIT_FAILED) {
+    DWORD exit_code = 0;
+    if (GetExitCodeProcess(process_handle, &exit_code) &&
+        exit_code != STILL_ACTIVE) {
+      return true;
+    }
   }
   return false;
 }
@@ -1689,6 +1708,38 @@ bool AppFlowSessionManager::QueueApcInitializeProcess(
   wcsncpy_s(cfg.hookDllPath, kMaxPathChars, session->hook_dll_path.c_str(),
             _TRUNCATE);
 
+  HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
+  auto load_lib =
+      reinterpret_cast<PAPCFUNC>(GetProcAddress(k32, "LoadLibraryW"));
+  if (load_lib == nullptr) {
+    *out_stage = "inject_apc";
+    *out_err_code = "loadlibrary_missing";
+    *out_win32_err = ERROR_PROC_NOT_FOUND;
+    return false;
+  }
+
+  const size_t path_bytes =
+      (session->hook_dll_path.size() + 1) * sizeof(wchar_t);
+  void* remote_path = VirtualAllocEx(process_handle, nullptr, path_bytes,
+                                     MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  if (remote_path == nullptr) {
+    *out_win32_err = GetLastError();
+    *out_stage = "inject_apc";
+    *out_err_code = "remote_alloc_failed";
+    return false;
+  }
+  SIZE_T mem_written = 0;
+  if (!WriteProcessMemory(process_handle, remote_path,
+                          session->hook_dll_path.c_str(), path_bytes,
+                          &mem_written) ||
+      mem_written != path_bytes) {
+    *out_win32_err = GetLastError();
+    VirtualFreeEx(process_handle, remote_path, 0, MEM_RELEASE);
+    *out_stage = "inject_apc";
+    *out_err_code = "remote_write_failed";
+    return false;
+  }
+
   if (session->stats_mapping != nullptr) {
     HANDLE dup_stats = nullptr;
     if (DuplicateHandle(GetCurrentProcess(), session->stats_mapping,
@@ -1717,6 +1768,7 @@ bool AppFlowSessionManager::QueueApcInitializeProcess(
                          CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (f == INVALID_HANDLE_VALUE) {
     *out_win32_err = GetLastError();
+    VirtualFreeEx(process_handle, remote_path, 0, MEM_RELEASE);
     *out_stage = "prepare_config";
     *out_err_code = "apc_cfg_file_failed";
     return false;
@@ -1728,48 +1780,13 @@ bool AppFlowSessionManager::QueueApcInitializeProcess(
   CloseHandle(f);
   if (!write_ok) {
     *out_win32_err = GetLastError();
+    VirtualFreeEx(process_handle, remote_path, 0, MEM_RELEASE);
     DeleteFileW(cfg_path);
     *out_stage = "prepare_config";
     *out_err_code = "apc_cfg_write_failed";
     return false;
   }
   GrantSandboxReadExecuteAcl(cfg_path, false);
-
-  const size_t path_bytes =
-      (session->hook_dll_path.size() + 1) * sizeof(wchar_t);
-  void* remote_path = VirtualAllocEx(process_handle, nullptr, path_bytes,
-                                     MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-  if (remote_path == nullptr) {
-    *out_win32_err = GetLastError();
-    DeleteFileW(cfg_path);
-    *out_stage = "inject_apc";
-    *out_err_code = "remote_alloc_failed";
-    return false;
-  }
-  SIZE_T mem_written = 0;
-  if (!WriteProcessMemory(process_handle, remote_path,
-                          session->hook_dll_path.c_str(), path_bytes,
-                          &mem_written) ||
-      mem_written != path_bytes) {
-    *out_win32_err = GetLastError();
-    VirtualFreeEx(process_handle, remote_path, 0, MEM_RELEASE);
-    DeleteFileW(cfg_path);
-    *out_stage = "inject_apc";
-    *out_err_code = "remote_write_failed";
-    return false;
-  }
-
-  HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
-  auto load_lib =
-      reinterpret_cast<PAPCFUNC>(GetProcAddress(k32, "LoadLibraryW"));
-  if (load_lib == nullptr) {
-    VirtualFreeEx(process_handle, remote_path, 0, MEM_RELEASE);
-    DeleteFileW(cfg_path);
-    *out_stage = "inject_apc";
-    *out_err_code = "loadlibrary_missing";
-    *out_win32_err = ERROR_PROC_NOT_FOUND;
-    return false;
-  }
 
   if (QueueUserAPC(load_lib, thread_handle,
                    reinterpret_cast<ULONG_PTR>(remote_path)) == 0) {
@@ -2300,11 +2317,30 @@ void AppFlowSessionManager::HandlePipeClient(
         };
         const std::string child_base = basename_utf8(child_path);
 
-        HANDLE child_proc = OpenProcess(
-            PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION |
-                PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ |
-                PROCESS_TERMINATE | PROCESS_SET_QUOTA | PROCESS_DUP_HANDLE,
-            FALSE, child_pid);
+        const DWORD minimal_child_access =
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION |
+            PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_DUP_HANDLE |
+            (use_apc ? 0
+                     : PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION |
+                           PROCESS_VM_READ);
+        const DWORD preferred_child_access =
+            minimal_child_access | PROCESS_SET_QUOTA | PROCESS_TERMINATE;
+        HANDLE child_proc =
+            OpenProcess(preferred_child_access, FALSE, child_pid);
+        DWORD open_process_error =
+            child_proc == nullptr ? GetLastError() : ERROR_SUCCESS;
+        if (child_proc == nullptr &&
+            open_process_error != ERROR_INVALID_PARAMETER) {
+          child_proc = OpenProcess(minimal_child_access, FALSE, child_pid);
+          if (child_proc == nullptr) {
+            open_process_error = GetLastError();
+          } else {
+            open_process_error = ERROR_SUCCESS;
+          }
+        }
+        DWORD duplicate_process_error = ERROR_SUCCESS;
+        std::string child_process_handle_source =
+            child_proc == nullptr ? "unavailable" : "open_process";
         HANDLE child_thread = nullptr;
         if ((child_proc == nullptr && req.childProcessHandle != 0) ||
             req.childThreadHandle != 0) {
@@ -2312,24 +2348,72 @@ void AppFlowSessionManager::HandlePipeClient(
               OpenProcess(PROCESS_DUP_HANDLE, FALSE, client_pid);
           if (parent_proc != nullptr) {
             if (child_proc == nullptr && req.childProcessHandle != 0) {
-              DuplicateHandle(
-                  parent_proc,
-                  reinterpret_cast<HANDLE>(req.childProcessHandle),
-                  GetCurrentProcess(), &child_proc, 0, FALSE,
-                  DUPLICATE_SAME_ACCESS);
+              if (DuplicateHandle(
+                      parent_proc,
+                      reinterpret_cast<HANDLE>(req.childProcessHandle),
+                      GetCurrentProcess(), &child_proc, 0, FALSE,
+                      DUPLICATE_SAME_ACCESS)) {
+                child_process_handle_source = "parent_duplicate_same_access";
+              } else {
+                duplicate_process_error = GetLastError();
+                if (DuplicateHandle(
+                        parent_proc,
+                        reinterpret_cast<HANDLE>(req.childProcessHandle),
+                        GetCurrentProcess(), &child_proc,
+                        minimal_child_access, FALSE, 0)) {
+                  child_process_handle_source = "parent_duplicate";
+                  duplicate_process_error = ERROR_SUCCESS;
+                } else {
+                  duplicate_process_error = GetLastError();
+                }
+              }
             }
             if (req.childThreadHandle != 0) {
-              DuplicateHandle(
-                  parent_proc,
-                  reinterpret_cast<HANDLE>(req.childThreadHandle),
-                  GetCurrentProcess(), &child_thread, 0, FALSE,
-                  DUPLICATE_SAME_ACCESS);
+              if (!DuplicateHandle(
+                      parent_proc,
+                      reinterpret_cast<HANDLE>(req.childThreadHandle),
+                      GetCurrentProcess(), &child_thread,
+                      THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME |
+                          THREAD_QUERY_LIMITED_INFORMATION,
+                      FALSE, 0)) {
+                DuplicateHandle(
+                    parent_proc,
+                    reinterpret_cast<HANDLE>(req.childThreadHandle),
+                    GetCurrentProcess(), &child_thread, 0, FALSE,
+                    DUPLICATE_SAME_ACCESS);
+              }
+              if (child_thread != nullptr) {
+                const DWORD thread_owner = GetProcessIdOfThread(child_thread);
+                if (thread_owner != 0 && thread_owner != child_pid) {
+                  CloseHandle(child_thread);
+                  child_thread = nullptr;
+                }
+              }
             }
             CloseHandle(parent_proc);
+          } else if (child_proc == nullptr) {
+            duplicate_process_error = GetLastError();
           }
         }
-        if (child_proc == nullptr) {
-          const DWORD err = GetLastError();
+        if (child_proc == nullptr &&
+            open_process_error == ERROR_INVALID_PARAMETER) {
+          if (child_thread != nullptr) CloseHandle(child_thread);
+          RemoveApcConfigFile(session->hook_dll_path, child_pid);
+          {
+            std::lock_guard<std::mutex> lock(session->state_mu);
+            session->alive_pids.erase(child_pid);
+            session->managed_pids.erase(child_pid);
+            record_event_locked(
+                "info",
+                "child_exited_before_resume pid=" + std::to_string(child_pid) +
+                    " image=" + child_base);
+          }
+          reply.status =
+              static_cast<uint32_t>(ControlReplyStatus::kChildExited);
+        } else if (child_proc == nullptr) {
+          const DWORD err = duplicate_process_error != ERROR_SUCCESS
+                                ? duplicate_process_error
+                                : open_process_error;
           if (child_thread != nullptr) CloseHandle(child_thread);
           if (session->stats != nullptr) {
             InterlockedIncrement64(&session->stats->failedChildCount);
@@ -2341,13 +2425,51 @@ void AppFlowSessionManager::HandlePipeClient(
                 "warning",
                 "child_unmanaged pid=" + std::to_string(child_pid) +
                     " image=" + child_base + " reason=child_access_denied win32=" +
-                    std::to_string(err));
+                    std::to_string(err) + " handle_source=" +
+                    child_process_handle_source + " open_error=" +
+                    std::to_string(open_process_error) +
+                    " duplicate_error=" +
+                    std::to_string(duplicate_process_error));
           }
           reply.status =
               static_cast<uint32_t>(ControlReplyStatus::kAccessDenied);
           reply.win32Error = err;
           strncpy_s(reply.reasonCode, sizeof(reply.reasonCode),
                     "child_access_denied", _TRUNCATE);
+        } else if (GetProcessId(child_proc) != child_pid) {
+          if (child_thread != nullptr) CloseHandle(child_thread);
+          CloseHandle(child_proc);
+          if (session->stats != nullptr) {
+            InterlockedIncrement64(&session->stats->failedChildCount);
+          }
+          {
+            std::lock_guard<std::mutex> lock(session->state_mu);
+            session->coverage_note = child_base + ":child_pid_mismatch";
+            record_event_locked(
+                "warning",
+                "child_unmanaged pid=" + std::to_string(child_pid) +
+                    " image=" + child_base + " reason=child_pid_mismatch");
+          }
+          reply.status =
+              static_cast<uint32_t>(ControlReplyStatus::kAccessDenied);
+          reply.win32Error = ERROR_INVALID_PARAMETER;
+          strncpy_s(reply.reasonCode, sizeof(reply.reasonCode),
+                    "child_pid_mismatch", _TRUNCATE);
+        } else if (IsProcessAlreadyExited(child_proc, 0)) {
+          if (child_thread != nullptr) CloseHandle(child_thread);
+          CloseHandle(child_proc);
+          RemoveApcConfigFile(session->hook_dll_path, child_pid);
+          {
+            std::lock_guard<std::mutex> lock(session->state_mu);
+            session->alive_pids.erase(child_pid);
+            session->managed_pids.erase(child_pid);
+            record_event_locked(
+                "info",
+                "child_exited_before_resume pid=" + std::to_string(child_pid) +
+                    " image=" + child_base);
+          }
+          reply.status =
+              static_cast<uint32_t>(ControlReplyStatus::kChildExited);
         } else if (!IsProcessX64(child_proc)) {
           if (child_thread != nullptr) CloseHandle(child_thread);
           CloseHandle(child_proc);
@@ -2369,24 +2491,81 @@ void AppFlowSessionManager::HandlePipeClient(
           strncpy_s(reply.reasonCode, sizeof(reply.reasonCode),
                     "child_unsupported_arch", _TRUNCATE);
         } else {
-          // Ensure child is tracked in the session Job Object (normally inherited
-          // automatically, AssignProcessToJobObject is safe if not yet in one).
-          AssignProcessToJobObject(session->job_handle, child_proc);
+          BOOL already_in_session_job = FALSE;
+          DWORD job_error = ERROR_SUCCESS;
+          bool in_session_job =
+              IsProcessInJob(child_proc, session->job_handle,
+                             &already_in_session_job) &&
+              already_in_session_job;
+          if (!in_session_job) {
+            if (AssignProcessToJobObject(session->job_handle, child_proc)) {
+              in_session_job = true;
+            } else {
+              job_error = GetLastError();
+              HANDLE job_process = OpenProcess(
+                  PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_QUOTA |
+                      PROCESS_TERMINATE,
+                  FALSE, child_pid);
+              if (job_process == nullptr && req.childProcessHandle != 0) {
+                HANDLE parent_proc =
+                    OpenProcess(PROCESS_DUP_HANDLE, FALSE, client_pid);
+                if (parent_proc != nullptr) {
+                  DuplicateHandle(
+                      parent_proc,
+                      reinterpret_cast<HANDLE>(req.childProcessHandle),
+                      GetCurrentProcess(), &job_process, 0, FALSE,
+                      DUPLICATE_SAME_ACCESS);
+                  CloseHandle(parent_proc);
+                }
+              }
+              if (job_process != nullptr) {
+                BOOL confirmed_in_session_job = FALSE;
+                if (GetProcessId(job_process) == child_pid &&
+                    ((IsProcessInJob(job_process, session->job_handle,
+                                    &confirmed_in_session_job) &&
+                     confirmed_in_session_job) ||
+                    AssignProcessToJobObject(session->job_handle,
+                                              job_process))) {
+                  in_session_job = true;
+                  job_error = ERROR_SUCCESS;
+                } else {
+                  job_error = GetLastError();
+                  if (GetProcessId(job_process) != child_pid) {
+                    job_error = ERROR_INVALID_PARAMETER;
+                  }
+                }
+                CloseHandle(job_process);
+              } else {
+                const DWORD open_job_error = GetLastError();
+                if (job_error == ERROR_SUCCESS) {
+                  job_error = open_job_error;
+                }
+              }
+            }
+          }
 
           std::string stage;
           std::string code;
-          DWORD werr = 0;
+          DWORD werr = job_error;
           std::string enroll_mode = use_apc ? "apc" : "remote";
-          bool enrolled =
-              use_apc
-                  ? QueueApcInitializeProcess(session, child_proc, child_thread,
-                                              child_pid, &stage, &code, &werr)
-                  : InjectAndInitializeProcess(session, child_proc, child_pid,
-                                               init_rva, &stage, &code, &werr);
+          bool enrolled = false;
+          if (!in_session_job) {
+            stage = "track_child";
+            code = "child_job_assign_failed";
+          } else {
+            enrolled = use_apc
+                           ? QueueApcInitializeProcess(
+                                 session, child_proc, child_thread, child_pid,
+                                 &stage, &code, &werr)
+                           : InjectAndInitializeProcess(
+                                 session, child_proc, child_pid, init_rva,
+                                 &stage, &code, &werr);
+          }
           // If CreateRemoteThread injection failed on a suspended child
           // (e.g. sandboxed or Go/Electron helper process), automatically fall
           // back to QueueUserAPC(LoadLibraryW) before failing closed.
-          if (!enrolled && !use_apc && child_thread != nullptr) {
+          if (in_session_job && !enrolled && !use_apc &&
+              child_thread != nullptr) {
             std::string fb_stage;
             std::string fb_code;
             DWORD fb_werr = 0;
@@ -2408,9 +2587,23 @@ void AppFlowSessionManager::HandlePipeClient(
               record_event_locked(
                   "info",
                   "child_enrolled pid=" + std::to_string(child_pid) +
-                      " image=" + child_base + " mode=" + enroll_mode);
+                      " image=" + child_base + " mode=" + enroll_mode +
+                      " handle_source=" + child_process_handle_source);
             }
             reply.status = static_cast<uint32_t>(ControlReplyStatus::kOk);
+          } else if (IsProcessAlreadyExited(child_proc, 15)) {
+            RemoveApcConfigFile(session->hook_dll_path, child_pid);
+            {
+              std::lock_guard<std::mutex> lock(session->state_mu);
+              session->alive_pids.erase(child_pid);
+              session->managed_pids.erase(child_pid);
+              record_event_locked(
+                  "info",
+                  "child_exited_before_resume pid=" +
+                      std::to_string(child_pid) + " image=" + child_base);
+            }
+            reply.status =
+                static_cast<uint32_t>(ControlReplyStatus::kChildExited);
           } else {
             if (session->stats != nullptr) {
               InterlockedIncrement64(&session->stats->failedChildCount);
@@ -2425,7 +2618,11 @@ void AppFlowSessionManager::HandlePipeClient(
                   "child_unmanaged pid=" + std::to_string(child_pid) +
                       " image=" + child_base + " stage=" + stage +
                       " reason=" + detail_code + " win32=" +
-                      std::to_string(werr));
+                      std::to_string(werr) + " handle_source=" +
+                      child_process_handle_source + " open_error=" +
+                      std::to_string(open_process_error) +
+                      " duplicate_error=" +
+                      std::to_string(duplicate_process_error));
             }
             reply.status =
                 static_cast<uint32_t>(ControlReplyStatus::kHookFailed);

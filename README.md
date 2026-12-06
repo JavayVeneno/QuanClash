@@ -24,7 +24,7 @@ QuanClash is a cross-platform proxy client for **Windows** and **Android** built
 - **On Windows**, it is a desktop-first client with a Windows 11 Fluent title bar,
   frosted-glass visual system, adaptive top/side navigation, fixed dashboard layout,
   a tray panel that starts, stops and switches nodes without opening the main window,
-  and **AppFlow** for per-application Mihomo egress routing with recursive child-process inheritance.
+  and **AppFlow** for per-application Mihomo egress routing.
 - **On Android**, **Mobile v4** reimagines the mobile client around a single-surface
   3D dot-matrix globe canvas, an Obsidian-Amethyst QuanClash floating hub with an
   orthogonal **Liquid Glass L-Dock**, and desktop-parity frosted modal sheets.
@@ -46,6 +46,13 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 - **Recursive Child Inheritance.** Multi-process browsers and CLI descendants automatically inherit the launched app's egress without per-child setup.
 - **Integrated Speed & Purity Checks.** Test latency individually or in batch and inspect node quality / IPPure risk badges right inside the egress picker.
 
+Scope and limits:
+
+- Windows x64 applications launched by QuanClash and their descendants only. Attaching to already-running processes, 32-bit/ARM64 processes, and elevated or protected processes are not supported.
+- UDP/QUIC requires the selected egress to support UDP. When it does not, the app's UDP fails or falls back to TCP — it never falls through to a direct connection.
+- DNS interception covers the Winsock `getaddrinfo` family. Apps using their own DoH/DoT or private resolver may bypass domain interception, but their connections still use the selected egress.
+- When an instance of the same browser is already running, the session launches it with an isolated profile directory, so logins and bookmarks stay separate from the everyday browser.
+
 ## Android Mobile v4
 
 <p align="center">
@@ -57,7 +64,7 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 - **Obsidian-Amethyst Hub & Liquid Glass L-Dock.** Tap the floating QuanClash orb to
   switch outbound modes (each mode reflects a distinct gold rim: crescent for Rule,
   360° halo for Global, minimal spark for Direct). Long-press to expand a Liquid Glass
-  capsule rail horizontally (`Proxy / Config / Monitor / Settings`) and a mode rail
+  capsule rail horizontally (`Proxy / Chains / Config / Monitor / Settings`) and a mode rail
   vertically (`Global / Rule / Direct`) for one-handed thumb sliding.
 - **Dark OLED & Light Porcelain Themes.** Pure `#000000` OLED dark mode, Light
   Porcelain mode, and Follow System switching, paired with Android-wide Liquid Glass
@@ -69,9 +76,8 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 
 ## Why QuanClash?
 
-- **Windows AppFlow per-app routing.** Assign independent Mihomo nodes or proxy groups to
-  different apps concurrently—covering TCP, UDP/QUIC, Fake-IP DNS, and child processes—without
-  enabling System Proxy or TUN.
+- **Windows AppFlow per-app routing.** Independent egress per app, concurrently and
+  without System Proxy or TUN.
 - **Desktop-first on Windows.** Windows 11 Fluent title bar, top navigation in normal
   windows, side rail when maximized, and a tray-first workflow.
 - **One-handed Mobile v4 on Android.** Single-surface globe canvas plus Liquid Glass
@@ -91,11 +97,13 @@ Assign different existing Mihomo nodes or proxy groups to individual Windows x64
 
 ## Features
 
-- **AppFlow (Windows):** Per-application Mihomo node/group routing with concurrent multi-app
-  sessions, TCP + UDP/QUIC + in-process Fake-IP DNS forwarding, recursive child-process
-  inheritance, installed app discovery, and inline latency & node-purity checks.
+- **AppFlow (Windows):** Per-application node/group routing with child-process
+  inheritance, TCP + UDP/QUIC, Fake-IP DNS, installed-app discovery, and inline
+  latency & purity checks.
+- **Proxy Chains:** Per-profile multi-hop entry/exit groups or single-node links,
+  with the active chain shown on Desktop and Android in Rule and Global modes.
 - **Windows Desktop:** Frosted-glass UI, Windows 11 Fluent title bar, light/dark/pure-black
-  themes, adaptive navigation, fixed dashboard and magpie-style tray panel.
+  themes, adaptive navigation, fixed dashboard and a pop-up tray panel.
 - **Android Mobile v4:** 3D dot-matrix globe, Liquid Glass L-Dock, Liquid Glass switches,
   monochrome QuanClash VPN status-bar & Quick Settings tile icons, and full-parity
   frosted sheets.
@@ -136,7 +144,7 @@ Windows (installer + portable zip) and Android (`arm64-v8a`, `armeabi-v7a`, `x86
    dart setup.dart macos
    ```
 
-   - **Windows:** install GCC and Inno Setup.
+   - **Windows:** install GCC, Visual Studio C++ build tools (MSVC + CMake) and Inno Setup; `plugins/rust_api` also requires a Rust toolchain.
    - **Android:** install JDK 17, Android SDK and NDK, and set `ANDROID_NDK`.
    - **Linux:** install GTK and keybinder dependencies:
      `sudo apt-get install libayatana-appindicator3-dev libkeybinder-3.0-dev`
@@ -147,7 +155,7 @@ Windows (installer + portable zip) and Android (`arm64-v8a`, `armeabi-v7a`, `x86
 - `lib/` — Flutter application (Windows desktop UI, Android Mobile v4, managers, providers, core transport).
 - `core/` — Go wrapper around the mihomo core plus QuanClash-specific actions.
 - `core/Clash.Meta/` — mihomo submodule (GPL-3.0).
-- `plugins/` — local Flutter plugins (Rust API, setup/build tooling, platform helpers).
+- `plugins/` — local Flutter plugins (Rust API, setup/build tooling, the Windows AppFlow capture plugin and platform helpers).
 
 ## Contributing
 
@@ -167,6 +175,7 @@ QuanClash is free software under the **GNU General Public License v3.0**. See
   GPL-3.0.
 
 Changes made in this fork include rebranding, the Windows desktop UI redesign,
-Android Mobile v4 single-surface redesign, DNS safety configuration and diagnostics,
-node-quality checks, incremental connection inspection and TrafficClass groundwork.
+Windows AppFlow per-app routing, Proxy Chains, Android Mobile v4 single-surface
+redesign, DNS safety configuration and diagnostics, node-quality checks,
+incremental connection inspection and TrafficClass groundwork.
 The git history records the details.
