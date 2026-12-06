@@ -52,8 +52,12 @@ class _NetworkDetectionState extends ConsumerState<NetworkDetection> {
               title: appLocalizations.ipApiLatency,
               trailing: IconButton(
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                visualDensity: VisualDensity.compact,
+                // 默认 40×40 的按钮会把标题行撑到 40,比卡片正文高 7px,
+                // 导致这一格内容溢出；图标本身只有 15px,收到 24 即可。
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(24, 24),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: () {
                   globalState.showMessage(
                     title: appLocalizations.tip,
