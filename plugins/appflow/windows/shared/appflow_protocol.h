@@ -94,6 +94,7 @@ enum class ControlReplyStatus : uint32_t {
   kHookFailed = 4,
   kExcluded = 5,
   kSessionClosing = 6,
+  kChildExited = 7,
 };
 
 struct ControlRequest {
