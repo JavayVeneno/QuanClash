@@ -167,6 +167,9 @@ using GetAddrInfoExWFn = int(WSAAPI*)(PCWSTR,
                                       LPLOOKUPSERVICE_COMPLETION_ROUTINE,
                                       LPHANDLE);
 using ResumeThreadFn = DWORD(WINAPI*)(HANDLE);
+using NtResumeThreadFn = LONG(NTAPI*)(HANDLE, PULONG);
+using NtResumeProcessFn = LONG(NTAPI*)(HANDLE);
+using CompareObjectHandlesFn = BOOL(WINAPI*)(HANDLE, HANDLE);
 using UpdateProcThreadAttributeFn = BOOL(WINAPI*)(LPPROC_THREAD_ATTRIBUTE_LIST,
                                                   DWORD,
                                                   DWORD_PTR,
@@ -205,6 +208,8 @@ X64Detour g_detour_getaddrinfo_ex_w;
 X64Detour g_detour_create_process_internal_w;
 X64Detour g_detour_create_process_w;
 X64Detour g_detour_resume_thread;
+X64Detour g_detour_nt_resume_thread;
+X64Detour g_detour_nt_resume_process;
 X64Detour g_detour_update_proc_thread_attribute;
 X64Detour g_detour_winhttp_ie_proxy;
 
@@ -228,6 +233,9 @@ GetAddrInfoExWFn g_orig_getaddrinfo_ex_w = nullptr;
 CreateProcessInternalWFn g_orig_create_process_internal_w = nullptr;
 CreateProcessWFn g_orig_create_process_w = nullptr;
 ResumeThreadFn g_orig_resume_thread = nullptr;
+NtResumeThreadFn g_orig_nt_resume_thread = nullptr;
+NtResumeProcessFn g_orig_nt_resume_process = nullptr;
+CompareObjectHandlesFn g_compare_object_handles = nullptr;
 UpdateProcThreadAttributeFn g_orig_update_proc_thread_attribute = nullptr;
 WinHttpGetIeProxyConfigFn g_orig_winhttp_ie_proxy = nullptr;
 
@@ -254,16 +262,45 @@ std::mutex g_dns_mu;
 std::unordered_map<std::string, DnsCacheEntry> g_dns_cache;
 
 // Suspended child processes created by callers that explicitly passed
-// CREATE_SUSPENDED (such as Chromium/Edge BrokerServices). We defer enrollment
-// until ResumeThread so the parent finishes SetThreadToken(initial_token) and
-// we can queue our APC bootstrap onto the child's main thread cleanly.
+// CREATE_SUSPENDED (such as Chromium/Edge/Antigravity sandbox brokers). We
+// defer APC enrollment until ResumeThread / NtResumeThread / NtResumeProcess
+// so the parent finishes SetThreadToken(initial_token) and Job setup first.
+// Holding both duplicated hProcess and hThread pins both PID and TID in the
+// Windows kernel until enrollment or cleanup completes, preventing TID-reuse
+// collisions with internal threads created later in the parent process.
+enum class PendingEnrollState {
+  kPending,
+  kDone,
+  kFailed,
+};
+
 struct PendingSuspendedChild {
   DWORD pid = 0;
+  DWORD tid = 0;
   HANDLE hProcess = nullptr;
+  HANDLE hThread = nullptr;
   std::wstring imagePath;
+
+  std::mutex enroll_mu;
+  PendingEnrollState state = PendingEnrollState::kPending;
+  DWORD failure_win32_error = ERROR_ACCESS_DENIED;
+
+  ~PendingSuspendedChild() {
+    if (hThread != nullptr) {
+      CloseHandle(hThread);
+      hThread = nullptr;
+    }
+    if (hProcess != nullptr) {
+      CloseHandle(hProcess);
+      hProcess = nullptr;
+    }
+  }
 };
 std::mutex g_pending_children_mu;
-std::unordered_map<DWORD, PendingSuspendedChild> g_pending_suspended_children;
+std::atomic<size_t> g_pending_children_count{0};
+std::unordered_map<DWORD, std::shared_ptr<PendingSuspendedChild>>
+    g_pending_suspended_children;
+thread_local bool t_in_resume_hook = false;
 
 std::string IpKeyFromSockaddr(const sockaddr* addr) {
   if (addr == nullptr) return {};
@@ -470,7 +507,9 @@ uint16_t GetSockaddrPortHostOrder(const sockaddr* addr, int addr_len) {
 // DeleteProcThreadAttributeList).
 std::mutex g_mitigation_mu;
 constexpr size_t kMitigationRingSize = 512;
-std::array<std::array<uint64_t, 2>, kMitigationRingSize> g_mitigation_ring = {};
+constexpr size_t kMaxMitigationQwords = 4;
+std::array<std::array<uint64_t, kMaxMitigationQwords>, kMitigationRingSize>
+    g_mitigation_ring = {};
 size_t g_mitigation_ring_idx = 0;
 
 // Per-process SOCKS5 UDP ASSOCIATE control sockets & proxied UDP state.
@@ -2630,9 +2669,10 @@ BOOL WINAPI HookedUpdateProcThreadAttribute(
     PSIZE_T lpReturnSize) {
   if (g_initialized.load(std::memory_order_acquire) &&
       Attribute == PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY &&
-      lpValue != nullptr &&
-      (cbSize == sizeof(uint64_t) || cbSize == sizeof(uint64_t) * 2)) {
-    std::array<uint64_t, 2> sanitized = {0, 0};
+      lpValue != nullptr && cbSize >= sizeof(uint64_t) &&
+      cbSize <= sizeof(uint64_t) * kMaxMitigationQwords &&
+      (cbSize % sizeof(uint64_t)) == 0) {
+    std::array<uint64_t, kMaxMitigationQwords> sanitized = {};
     std::memcpy(sanitized.data(), lpValue, cbSize);
     // Strip CIG (non-Microsoft binary blocking) and ACG (dynamic code
     // prohibition) so Chromium/Edge/Electron NetworkService and child processes
@@ -2684,6 +2724,187 @@ BOOL WINAPI HookedWinHttpGetIeProxyConfig(
   return g_orig_winhttp_ie_proxy(pProxyConfig);
 }
 
+void PruneExitedPendingChildrenLocked() {
+  for (auto it = g_pending_suspended_children.begin();
+       it != g_pending_suspended_children.end();) {
+    const auto& entry = it->second;
+    if (entry == nullptr ||
+        (entry->state == PendingEnrollState::kPending &&
+         entry->hProcess != nullptr &&
+         WaitForSingleObject(entry->hProcess, 0) == WAIT_OBJECT_0)) {
+      it = g_pending_suspended_children.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  g_pending_children_count.store(g_pending_suspended_children.size(),
+                                 std::memory_order_release);
+}
+
+void RemovePendingChildEntry(
+    const std::shared_ptr<PendingSuspendedChild>& entry) {
+  if (entry == nullptr) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_pending_children_mu);
+  auto it = g_pending_suspended_children.find(entry->tid);
+  if (it != g_pending_suspended_children.end() && it->second == entry) {
+    g_pending_suspended_children.erase(it);
+    g_pending_children_count.store(g_pending_suspended_children.size(),
+                                   std::memory_order_release);
+  }
+}
+
+std::shared_ptr<PendingSuspendedChild> LookupPendingChildForThread(
+    HANDLE hThread) {
+  if (hThread == nullptr ||
+      g_pending_children_count.load(std::memory_order_acquire) == 0) {
+    return nullptr;
+  }
+  const DWORD tid = GetThreadId(hThread);
+  const DWORD owner_pid = GetProcessIdOfThread(hThread);
+
+  std::lock_guard<std::mutex> lock(g_pending_children_mu);
+  if (tid != 0) {
+    auto it = g_pending_suspended_children.find(tid);
+    if (it == g_pending_suspended_children.end() || it->second == nullptr) {
+      return nullptr;
+    }
+    const auto& entry = it->second;
+    if (g_compare_object_handles != nullptr && entry->hThread != nullptr) {
+      if (!g_compare_object_handles(hThread, entry->hThread)) {
+        return nullptr;
+      }
+      return entry;
+    }
+    if (owner_pid != 0 && owner_pid != entry->pid) {
+      return nullptr;
+    }
+    if (owner_pid == 0 && entry->pid == GetCurrentProcessId()) {
+      return nullptr;
+    }
+    return entry;
+  }
+
+  // Fallback for restricted thread handles lacking THREAD_QUERY_LIMITED_INFORMATION
+  // (where GetThreadId returns 0): match exact kernel ETHREAD pointer only.
+  if (g_compare_object_handles != nullptr) {
+    for (const auto& kv : g_pending_suspended_children) {
+      if (kv.second != nullptr && kv.second->hThread != nullptr &&
+          g_compare_object_handles(hThread, kv.second->hThread)) {
+        return kv.second;
+      }
+    }
+  }
+  return nullptr;
+}
+
+std::shared_ptr<PendingSuspendedChild> LookupPendingChildForProcess(
+    HANDLE hProcess) {
+  if (hProcess == nullptr ||
+      g_pending_children_count.load(std::memory_order_acquire) == 0) {
+    return nullptr;
+  }
+  const DWORD pid = GetProcessId(hProcess);
+  if (pid == GetCurrentProcessId()) {
+    return nullptr;
+  }
+
+  std::lock_guard<std::mutex> lock(g_pending_children_mu);
+  for (const auto& kv : g_pending_suspended_children) {
+    const auto& entry = kv.second;
+    if (entry == nullptr) {
+      continue;
+    }
+    if (g_compare_object_handles != nullptr && entry->hProcess != nullptr) {
+      if (g_compare_object_handles(hProcess, entry->hProcess)) {
+        return entry;
+      }
+    } else if (pid != 0 && entry->pid == pid) {
+      return entry;
+    }
+  }
+  return nullptr;
+}
+
+bool EnsurePendingChildEnrolled(
+    const std::shared_ptr<PendingSuspendedChild>& entry,
+    DWORD* out_win32_error) {
+  if (entry == nullptr) {
+    return true;
+  }
+  std::lock_guard<std::mutex> elock(entry->enroll_mu);
+  if (entry->state == PendingEnrollState::kDone) {
+    return true;
+  }
+  if (entry->state == PendingEnrollState::kFailed) {
+    const DWORD err = entry->failure_win32_error;
+    const bool already_dead =
+        entry->hProcess != nullptr &&
+        WaitForSingleObject(entry->hProcess, 0) == WAIT_OBJECT_0;
+    const bool killed =
+        entry->hProcess != nullptr && TerminateProcess(entry->hProcess, err);
+    if (already_dead || killed) {
+      RemovePendingChildEntry(entry);
+    }
+    if (out_win32_error != nullptr) {
+      *out_win32_error = err;
+    }
+    return false;
+  }
+
+  // If the suspended child was already terminated/cancelled before ever being
+  // resumed, clean up silently without reporting an unmanaged-child failure.
+  if (entry->hProcess != nullptr &&
+      WaitForSingleObject(entry->hProcess, 0) == WAIT_OBJECT_0) {
+    entry->state = PendingEnrollState::kDone;
+    RemovePendingChildEntry(entry);
+    return true;
+  }
+
+  ControlReply reply = {};
+  const bool rpc_ok = CallControlPipe(
+      ControlMsgType::kEnrollChildApc, entry->pid,
+      reinterpret_cast<uint64_t>(entry->hProcess),
+      reinterpret_cast<uint64_t>(entry->hThread), entry->imagePath.c_str(), 0,
+      &reply);
+  const bool ok =
+      rpc_ok &&
+      (reply.status == static_cast<uint32_t>(ControlReplyStatus::kOk) ||
+       reply.status == static_cast<uint32_t>(ControlReplyStatus::kExcluded) ||
+       reply.status == static_cast<uint32_t>(ControlReplyStatus::kChildExited));
+  if (ok) {
+    entry->state = PendingEnrollState::kDone;
+    RemovePendingChildEntry(entry);
+    return true;
+  }
+
+  const DWORD err = (rpc_ok && reply.win32Error != 0) ? reply.win32Error
+                                                      : ERROR_ACCESS_DENIED;
+  const bool already_dead =
+      entry->hProcess != nullptr &&
+      WaitForSingleObject(entry->hProcess, 0) == WAIT_OBJECT_0;
+  if (already_dead) {
+    // Child died concurrently while suspended; zero instructions ever ran.
+    entry->state = PendingEnrollState::kDone;
+    RemovePendingChildEntry(entry);
+    return true;
+  }
+
+  // Alive child failed hook enrollment: fail closed and terminate before resume.
+  const bool killed =
+      entry->hProcess != nullptr && TerminateProcess(entry->hProcess, err);
+  entry->state = PendingEnrollState::kFailed;
+  entry->failure_win32_error = err;
+  if (killed) {
+    RemovePendingChildEntry(entry);
+  }
+  if (out_win32_error != nullptr) {
+    *out_win32_error = err;
+  }
+  return false;
+}
+
 bool EnrollCreatedChild(LPPROCESS_INFORMATION pi,
                         LPCWSTR app_name,
                         bool caller_wanted_suspended) {
@@ -2698,27 +2919,44 @@ bool EnrollCreatedChild(LPPROCESS_INFORMATION pi,
     wcsncpy_s(child_path, appflow::kMaxPathChars, app_name, _TRUNCATE);
   }
 
-  if (caller_wanted_suspended && g_orig_resume_thread != nullptr &&
-      pi->dwThreadId != 0) {
-    // Caller explicitly requested CREATE_SUSPENDED (e.g. Chromium/Edge sandbox
-    // BrokerServices which calls SetThreadToken(initial_token) before
-    // ResumeThread). Defer APC enrollment to HookedResumeThread so we never
-    // run LdrInitializeThunk prematurely under a lockdown primary token.
+  const bool has_resume_hook =
+      (g_orig_nt_resume_thread != nullptr || g_orig_resume_thread != nullptr);
+  if (caller_wanted_suspended && has_resume_hook && pi->dwThreadId != 0 &&
+      pi->hThread != nullptr) {
+    // Caller explicitly requested CREATE_SUSPENDED (e.g. Chromium/Edge/sandbox
+    // brokers calling SetThreadToken(initial_token) before ResumeThread).
+    // Duplicate BOTH hProcess and hThread (preserving full creation-time access
+    // rights and pinning both PID and TID in the kernel) and defer APC
+    // enrollment to ResumeThread / NtResumeThread / NtResumeProcess.
     HANDLE dup_proc = nullptr;
-    DuplicateHandle(GetCurrentProcess(), pi->hProcess, GetCurrentProcess(),
-                    &dup_proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    PendingSuspendedChild pending;
-    pending.pid = pi->dwProcessId;
-    pending.hProcess = dup_proc;
-    pending.imagePath = child_path;
-    std::lock_guard<std::mutex> lock(g_pending_children_mu);
-    auto it = g_pending_suspended_children.find(pi->dwThreadId);
-    if (it != g_pending_suspended_children.end() &&
-        it->second.hProcess != nullptr) {
-      CloseHandle(it->second.hProcess);
+    HANDLE dup_thread = nullptr;
+    const BOOL proc_dup_ok =
+        DuplicateHandle(GetCurrentProcess(), pi->hProcess, GetCurrentProcess(),
+                        &dup_proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    const BOOL thread_dup_ok =
+        DuplicateHandle(GetCurrentProcess(), pi->hThread, GetCurrentProcess(),
+                        &dup_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    if (proc_dup_ok && dup_proc != nullptr && thread_dup_ok &&
+        dup_thread != nullptr) {
+      auto pending = std::make_shared<PendingSuspendedChild>();
+      pending->pid = pi->dwProcessId;
+      pending->tid = pi->dwThreadId;
+      pending->hProcess = dup_proc;
+      pending->hThread = dup_thread;
+      pending->imagePath = child_path;
+      std::lock_guard<std::mutex> lock(g_pending_children_mu);
+      PruneExitedPendingChildrenLocked();
+      g_pending_suspended_children[pi->dwThreadId] = std::move(pending);
+      g_pending_children_count.store(g_pending_suspended_children.size(),
+                                     std::memory_order_release);
+      return true;
     }
-    g_pending_suspended_children[pi->dwThreadId] = std::move(pending);
-    return true;
+    if (dup_thread != nullptr) {
+      CloseHandle(dup_thread);
+    }
+    if (dup_proc != nullptr) {
+      CloseHandle(dup_proc);
+    }
   }
 
   ControlReply reply = {};
@@ -2729,10 +2967,17 @@ bool EnrollCreatedChild(LPPROCESS_INFORMATION pi,
 
   if (rpc_ok &&
       (reply.status == static_cast<uint32_t>(ControlReplyStatus::kOk) ||
-       reply.status == static_cast<uint32_t>(ControlReplyStatus::kExcluded))) {
+       reply.status == static_cast<uint32_t>(ControlReplyStatus::kExcluded) ||
+       reply.status ==
+           static_cast<uint32_t>(ControlReplyStatus::kChildExited))) {
     if (!caller_wanted_suspended && pi->hThread != nullptr) {
       if (g_orig_resume_thread != nullptr) {
+        t_in_resume_hook = true;
         g_orig_resume_thread(pi->hThread);
+        t_in_resume_hook = false;
+      } else if (g_orig_nt_resume_thread != nullptr) {
+        ULONG prev_count = 0;
+        g_orig_nt_resume_thread(pi->hThread, &prev_count);
       } else {
         ResumeThread(pi->hThread);
       }
@@ -2760,46 +3005,61 @@ bool EnrollCreatedChild(LPPROCESS_INFORMATION pi,
 }
 
 DWORD WINAPI HookedResumeThread(HANDLE hThread) {
-  if (g_initialized.load(std::memory_order_acquire) && hThread != nullptr) {
-    const DWORD tid = GetThreadId(hThread);
-    PendingSuspendedChild pending;
-    bool found = false;
-    if (tid != 0) {
-      std::lock_guard<std::mutex> lock(g_pending_children_mu);
-      auto it = g_pending_suspended_children.find(tid);
-      if (it != g_pending_suspended_children.end()) {
-        pending = std::move(it->second);
-        g_pending_suspended_children.erase(it);
-        found = true;
-      }
-    }
-    if (found) {
-      ControlReply reply = {};
-      const bool rpc_ok = CallControlPipe(
-          ControlMsgType::kEnrollChildApc, pending.pid,
-          reinterpret_cast<uint64_t>(pending.hProcess),
-          reinterpret_cast<uint64_t>(hThread), pending.imagePath.c_str(), 0,
-          &reply);
-      const bool ok =
-          rpc_ok &&
-          (reply.status == static_cast<uint32_t>(ControlReplyStatus::kOk) ||
-           reply.status ==
-               static_cast<uint32_t>(ControlReplyStatus::kExcluded));
+  if (g_initialized.load(std::memory_order_acquire) && !t_in_resume_hook &&
+      hThread != nullptr &&
+      g_pending_children_count.load(std::memory_order_acquire) > 0) {
+    auto pending = LookupPendingChildForThread(hThread);
+    if (pending != nullptr) {
+      t_in_resume_hook = true;
+      DWORD enroll_err = ERROR_ACCESS_DENIED;
+      const bool ok = EnsurePendingChildEnrolled(pending, &enroll_err);
       if (!ok) {
-        if (pending.hProcess != nullptr) {
-          TerminateProcess(pending.hProcess, ERROR_ACCESS_DENIED);
-          CloseHandle(pending.hProcess);
-        }
-        SetLastError((rpc_ok && reply.win32Error != 0) ? reply.win32Error
-                                                       : ERROR_ACCESS_DENIED);
+        t_in_resume_hook = false;
+        SetLastError(enroll_err);
         return static_cast<DWORD>(-1);
       }
-      if (pending.hProcess != nullptr) {
-        CloseHandle(pending.hProcess);
-      }
+      const DWORD prev = g_orig_resume_thread(hThread);
+      t_in_resume_hook = false;
+      return prev;
     }
   }
   return g_orig_resume_thread(hThread);
+}
+
+LONG NTAPI HookedNtResumeThread(HANDLE ThreadHandle, PULONG SuspendCount) {
+  if (g_initialized.load(std::memory_order_acquire) && !t_in_resume_hook &&
+      ThreadHandle != nullptr &&
+      g_pending_children_count.load(std::memory_order_acquire) > 0) {
+    auto pending = LookupPendingChildForThread(ThreadHandle);
+    if (pending != nullptr) {
+      t_in_resume_hook = true;
+      DWORD enroll_err = ERROR_ACCESS_DENIED;
+      const bool ok = EnsurePendingChildEnrolled(pending, &enroll_err);
+      t_in_resume_hook = false;
+      if (!ok) {
+        return static_cast<LONG>(0xC0000022L);  // STATUS_ACCESS_DENIED
+      }
+    }
+  }
+  return g_orig_nt_resume_thread(ThreadHandle, SuspendCount);
+}
+
+LONG NTAPI HookedNtResumeProcess(HANDLE ProcessHandle) {
+  if (g_initialized.load(std::memory_order_acquire) && !t_in_resume_hook &&
+      ProcessHandle != nullptr &&
+      g_pending_children_count.load(std::memory_order_acquire) > 0) {
+    auto pending = LookupPendingChildForProcess(ProcessHandle);
+    if (pending != nullptr) {
+      t_in_resume_hook = true;
+      DWORD enroll_err = ERROR_ACCESS_DENIED;
+      const bool ok = EnsurePendingChildEnrolled(pending, &enroll_err);
+      t_in_resume_hook = false;
+      if (!ok) {
+        return static_cast<LONG>(0xC0000022L);  // STATUS_ACCESS_DENIED
+      }
+    }
+  }
+  return g_orig_nt_resume_process(ProcessHandle);
 }
 
 BOOL WINAPI HookedCreateProcessInternalW(
@@ -2904,6 +3164,8 @@ void UninstallAllHooks() {
   g_initialized.store(false, std::memory_order_release);
   g_detour_winhttp_ie_proxy.Uninstall();
   g_detour_update_proc_thread_attribute.Uninstall();
+  g_detour_nt_resume_process.Uninstall();
+  g_detour_nt_resume_thread.Uninstall();
   g_detour_resume_thread.Uninstall();
   g_detour_create_process_internal_w.Uninstall();
   g_detour_create_process_w.Uninstall();
@@ -3170,6 +3432,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI AppFlowInitialize(LPVOID param) {
       g_detour_resume_thread.Install(
           fn_resume, reinterpret_cast<void*>(&HookedResumeThread),
           reinterpret_cast<void**>(&g_orig_resume_thread));
+    }
+    g_compare_object_handles = reinterpret_cast<CompareObjectHandlesFn>(
+        GetProcAddress(kernelbase, "CompareObjectHandles"));
+  }
+  HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  if (ntdll != nullptr) {
+    void* fn_nt_resume_thread =
+        reinterpret_cast<void*>(GetProcAddress(ntdll, "NtResumeThread"));
+    if (fn_nt_resume_thread != nullptr) {
+      g_detour_nt_resume_thread.Install(
+          fn_nt_resume_thread, reinterpret_cast<void*>(&HookedNtResumeThread),
+          reinterpret_cast<void**>(&g_orig_nt_resume_thread));
+    }
+    void* fn_nt_resume_proc =
+        reinterpret_cast<void*>(GetProcAddress(ntdll, "NtResumeProcess"));
+    if (fn_nt_resume_proc != nullptr) {
+      g_detour_nt_resume_process.Install(
+          fn_nt_resume_proc, reinterpret_cast<void*>(&HookedNtResumeProcess),
+          reinterpret_cast<void**>(&g_orig_nt_resume_process));
     }
   }
   if (!process_hook_ok) {

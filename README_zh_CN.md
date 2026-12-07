@@ -22,7 +22,7 @@ QuanClash 是一个面向 **Windows** 与 **Android** 的代理客户端，数�
 [mihomo](https://github.com/MetaCubeX/mihomo)（Clash.Meta）：
 
 - **Windows 桌面端**：围绕窗口、托盘和桌面工作流打造，提供 Windows 11 Fluent
-  质感标题栏、应用内毛玻璃视觉体系、自适应顶部/侧边导航、固定仪表盘布局、无需打开主窗口即可启停与切节点的托盘面板，以及全新的 **应用流（AppFlow）**——按应用分别指定 Mihomo 出口并自动继承到子进程树。
+  质感标题栏、应用内毛玻璃视觉体系、自适应顶部/侧边导航、固定仪表盘布局、无需打开主窗口即可启停与切节点的托盘面板，以及全新的 **应用流（AppFlow）**——按应用分别指定 Mihomo 出口。
 - **Android 移动端（Mobile v4）**：以单画布 3D 点阵地球、黑曜暗紫琉璃主控球与
   **液态玻璃 L-Dock 正交滑动坞**为核心，在保留极简单手操控的同时提供与桌面端完整对齐的毛玻璃功能面板。
 
@@ -35,12 +35,19 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
   <img src="snapshots/quanclash-appflow.gif" alt="QuanClash Windows 应用流（AppFlow）演示" width="920">
 </p>
 
-无需开启系统代理或 TUN，即可为不同 Windows x64 应用分别绑定现有 Mihomo 节点或代理组，并自动接管其完整子进程树：
+无需开启系统代理或 TUN，即可为不同 Windows x64 应用分别绑定现有 Mihomo 节点或代理组，并自动接管其子进程树：
 
 - **多应用并行分流**：可同时启动多个应用（如 Edge 走日本节点、Chrome 走德国节点、Git Bash 走香港节点），互不干扰，且完全不改动 Windows 全局代理、DNS 或系统路由。
-- **TCP + UDP/QUIC + 进程内 Fake-IP DNS**：复用 Mihomo 私有回环 SOCKS5（TCP + `UDP ASSOCIATE`）入站，自动覆盖 HTTP/3 QUIC 与普通 UDP 流量，并通过进程内共享 Fake-IP 将域名交给所选出口远程解析。
+- **TCP + UDP/QUIC + 进程内 Fake-IP DNS**：复用 Mihomo 私有回环 SOCKS5（TCP + `UDP ASSOCIATE`）入站，覆盖 HTTP/3 QUIC 与普通 UDP 流量，并通过进程内共享 Fake-IP 将域名交给所选出口远程解析。
 - **递归子进程继承**：浏览器多进程沙箱、命令行派生子进程均自动继承主应用出口，无需逐个配置。
 - **便捷选节点**：出口列表内置一键批量测速、单节点快捷测速与节点质量/纯净度风险检测。
+
+适用范围与边界：
+
+- 仅限由 QuanClash 启动的 Windows x64 应用及其子进程；不支持附加已运行进程，也不支持 32 位/ARM64 与提权或受保护进程。
+- UDP/QUIC 需要所选节点支持 UDP；节点不支持时，该应用的 UDP 会失败或回退 TCP，不会退回直连。
+- DNS 接管覆盖 Winsock 的 `getaddrinfo` 系列路径；使用自带 DoH/DoT 或私有解析的应用可能绕过域名接管，但其连接仍走所选出口。
+- 检测到同类浏览器已有实例时，会以独立配置目录启动，登录态与书签和日常浏览器分离。
 
 ## Android 移动端（Mobile v4）
 
@@ -49,13 +56,13 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 </p>
 
 - **3D 点阵地球画布**：基于 Natural Earth 110m 的 3D 点阵地球，随当前活跃代理节点地理位置实时聚焦旋转，支持上滑连接、下滑断开。
-- **黑曜暗紫主控球 & 液态玻璃 L-Dock**：轻按右下角 QuanClash 琉璃云球直接切换出站模式，并呈现三种专属鎏金光效（规则新月弧、全局 360° 鎏金光环、直连极简星芒）；长按后自动向左展开液态玻璃胶囊导航（代理 / 配置 / 监控 / 设置）、向上展开三模式滑轨（全局 / 规则 / 直连），单手拇指滑动直达。
+- **黑曜暗紫主控球 & 液态玻璃 L-Dock**：轻按右下角 QuanClash 琉璃云球直接切换出站模式，并呈现三种专属鎏金光效（规则新月弧、全局 360° 鎏金光环、直连极简星芒）；长按后自动向左展开液态玻璃胶囊导航（代理 / 链路 / 配置 / 监控 / 设置）、向上展开三模式滑轨（全局 / 规则 / 直连），单手拇指滑动直达。
 - **深色 OLED / 浅色瓷白主题 & 液态玻璃开关**：支持纯黑 `#000000` OLED、浅色瓷白与跟随系统切换；Android 全系统开关升级为液态玻璃透明透镜滑块。
 - **桌面级完整功能对齐**：毛玻璃底部面板完整覆盖代理搜索/排序/按地区分组/一键收起展开/全部测速/节点风险检测、配置导入/编辑/定时更新、实时监控与流量卡片、DNS 诊断、按需连接、备份恢复与 Geo 资源管理。
 
 ## 为什么选择 QuanClash？
 
-- **Windows 应用流（AppFlow）**：无需开系统代理或 TUN，直接为不同应用分配各自的 Mihomo 节点或代理组，多应用并行独立走代理，自动覆盖子进程与 TCP/UDP/QUIC。
+- **Windows 应用流（AppFlow）**：按应用独立分流，多应用并行且互不干扰。
 - **Windows 桌面优先体验**：Windows 11 Fluent 标题栏、随窗口尺寸自适应的导航布局，以及开箱即用的托盘快捷工作流。
 - **Android Mobile v4 单手交互**：告别层层嵌套的传统 Tab，单画布 3D 地球 + 液态玻璃 L-Dock 让高频操作一滑即达。
 - **DNS 安全是设计的一部分**：双端均提供显式的 `compatible`、`proxyOnly`、`custom` 安全模式及只读 DNS 路径诊断。
@@ -71,8 +78,9 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 
 ## 核心功能
 
-- **应用流（AppFlow）**：Windows 桌面端按应用指定 Mihomo 节点或代理组，支持多应用并行、TCP/UDP/QUIC 与进程内 Fake-IP DNS 转发、子进程自动继承、已安装应用自动发现，以及内嵌快捷测速与节点纯净度检测。
-- **Windows 桌面端**：毛玻璃界面、Windows 11 Fluent 标题栏、浅色/深色/纯黑模式、自适应导航栏、固定仪表盘与 magpie 式托盘面板。
+- **应用流（AppFlow）**：Windows 按应用指定节点/代理组，支持子进程继承、TCP/UDP/QUIC、Fake-IP DNS、应用自动发现与节点测速/纯净度检测。
+- **代理链（Proxy Chains）**：按配置保存多跳入口/出口组或单节点直连，桌面端与 Android 在规则/全局模式下展示当前链路。
+- **Windows 桌面端**：毛玻璃界面、Windows 11 Fluent 标题栏、浅色/深色/纯黑模式、自适应导航栏、固定仪表盘与弹出式托盘面板。
 - **Android 移动端**：Mobile v4 3D 点阵地球、液态玻璃 L-Dock、透明透镜液态开关、原生单色 QuanClash 状态栏与快捷磁贴图标，以及全功能毛玻璃面板。
 - **核心与分流**：订阅配置管理、规则/脚本覆写、WebDAV 同步、系统代理、TUN 虚拟网卡、Android 分应用代理与按需连接。
 - **DNS 与节点质量**：TCP/UDP DNS 及显式 DNS 安全模式（`compatible`、`proxyOnly`、`custom`）、只读 DNS 路径诊断，以及独立于延迟排序的手动节点质量检测（Cloudflare 与可选 IPPure）。
@@ -105,7 +113,7 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
    dart setup.dart macos
    ```
 
-   - **Windows**：安装 GCC 与 Inno Setup。
+   - **Windows**：安装 GCC、Visual Studio C++ 构建工具（MSVC + CMake）与 Inno Setup；`plugins/rust_api` 还需要 Rust 工具链。
    - **Android**：安装 JDK 17、Android SDK/NDK，并设置 `ANDROID_NDK`。
    - **Linux**：先安装 GTK 与 keybinder 依赖：
      `sudo apt-get install libayatana-appindicator3-dev libkeybinder-3.0-dev`
@@ -116,7 +124,7 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 - `lib/`：Flutter 应用（Windows 桌面端、Android Mobile v4、管理器、Provider、核心通信）。
 - `core/`：mihomo 内核的 Go 封装，以及 QuanClash 自有动作。
 - `core/Clash.Meta/`：mihomo 子模块（GPL-3.0）。
-- `plugins/`：本地 Flutter 插件（Rust API、构建工具、平台辅助）。
+- `plugins/`：本地 Flutter 插件（Rust API、构建工具、Windows 应用流捕获插件与平台辅助）。
 
 ## 参与贡献
 
@@ -134,5 +142,4 @@ QuanClash 以 **GNU General Public License v3.0** 发布，详见
   Copyright (C) chen08209 及贡献者，GPL-3.0。
 - 数据面：[mihomo / Clash.Meta](https://github.com/MetaCubeX/mihomo)，GPL-3.0。
 
-本分支的修改包括品牌替换、Windows 桌面界面重做、Android Mobile v4 单画布重构、
-DNS 安全配置与诊断、节点质量检测、增量连接检查以及 TrafficClass 基础工作；具体变更记录在 git 历史中。
+本分支的修改包括品牌替换、Windows 桌面界面重做、Windows 应用流（AppFlow）、代理链（Proxy Chains）、Android Mobile v4 单画布重构、DNS 安全配置与诊断、节点质量检测、增量连接检查以及 TrafficClass 基础工作；具体变更记录在 git 历史中。
