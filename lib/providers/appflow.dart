@@ -993,8 +993,9 @@ class AppFlowSessionsNotifier
       }
       final app = byId[entry.appId];
       if (app == null || entry.sessionId.isEmpty) continue;
-      final target = entry.activeTargetProxy.isNotEmpty
-          ? entry.activeTargetProxy
+      final activeTarget = entry.activeTargetProxy?.trim() ?? '';
+      final target = activeTarget.isNotEmpty
+          ? activeTarget
           : (app.targetProxy?.trim() ?? '');
       if (target.isEmpty) continue;
       specs.add(

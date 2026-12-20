@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
-import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
 
@@ -180,9 +179,7 @@ class _MacCommandPaletteDialogState
           kind: _PaletteItemKind.page,
           title: labelText,
           subtitle: item.label.name,
-          icon: (item.icon is Icon)
-              ? ((item.icon as Icon).icon ?? QuanXIcons.gauge)
-              : QuanXIcons.gauge,
+          icon: item.icon.icon ?? QuanXIcons.gauge,
           trailingText: shortcut,
           searchBlob: 'page nav $labelText ${item.label.name}',
           onExecute: () {

@@ -1,12 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:appflow/appflow.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quanclash/common/common.dart';
-import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
@@ -1178,10 +1175,10 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
   }
 
   Future<void> _pickManual() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       dialogTitle: '选择 macOS 应用或可执行文件',
     );
-    final path = result?.files.single.path;
+    final path = picked?.path;
     if (path == null || path.isEmpty || !mounted) return;
     final inspected = await widget.backend.inspectExecutable(path);
     if (!mounted) return;
