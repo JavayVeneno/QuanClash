@@ -17,9 +17,23 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
     private weak var sidebarEffectView: NSVisualEffectView?
     private var sidebarWidth: CGFloat = 220
     private var titlebarHeight: CGFloat = 52
+    private var railMargin: CGFloat = 10
     private var trafficLightLeading: CGFloat = 16
     private var glassConfigured = false
     private var observers: [NSObjectProtocol] = []
+    private var sfSymbolCache: [String: Data] = [:]
+
+    private var osMajorVersion: Int {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    }
+
+    private var nativeWindowCornerRadius: CGFloat {
+        // macOS 26 Tahoe uses generous ~24pt window corners; macOS 14/15 use ~12pt.
+        if osMajorVersion >= 26 {
+            return 24.0
+        }
+        return 12.0
+    }
 
     public init(_ registrar: FlutterPluginRegistrar, _ channel: FlutterMethodChannel) {
         self.registrar = registrar
@@ -51,8 +65,10 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
         case "configureMacOSGlass":
             let tbHeight = CGFloat((args["titlebarHeight"] as? NSNumber)?.doubleValue ?? 52.0)
             let sbWidth = CGFloat((args["sidebarWidth"] as? NSNumber)?.doubleValue ?? 220.0)
+            let rMargin = CGFloat((args["railMargin"] as? NSNumber)?.doubleValue ?? (osMajorVersion >= 26 ? 10.0 : 8.0))
             let materialName = (args["material"] as? String) ?? "underWindowBackground"
             DispatchQueue.main.async {
+                self.railMargin = max(0, rMargin)
                 self.configureMacOSGlass(
                     titlebarHeight: tbHeight,
                     sidebarWidth: sbWidth,
@@ -89,7 +105,25 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
                 result([
                     "isKeyWindow": isKey,
                     "reduceTransparency": reduceTransparency,
+                    "osMajorVersion": self.osMajorVersion,
+                    "windowCornerRadius": Double(self.nativeWindowCornerRadius),
                 ])
+            }
+
+        case "renderSFSymbol":
+            let name = (args["name"] as? String) ?? ""
+            let pointSize = CGFloat((args["size"] as? NSNumber)?.doubleValue ?? 16.0)
+            let weightName = (args["weight"] as? String) ?? "medium"
+            if name.isEmpty {
+                result(nil)
+                return
+            }
+            DispatchQueue.main.async {
+                if let png = self.renderSFSymbolPNG(name: name, pointSize: pointSize, weightName: weightName) {
+                    result(FlutterStandardTypedData(bytes: png))
+                } else {
+                    result(nil)
+                }
             }
 
         case "getMenuBarAnchor":
@@ -155,24 +189,10 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
             backdropEffectView?.material = parseMaterial(materialName)
         }
 
-        if sidebarEffectView == nil {
-            let sidebar = NSVisualEffectView(frame: NSRect(
-                x: 0,
-                y: 0,
-                width: self.sidebarWidth,
-                height: contentView.bounds.height
-            ))
-            sidebar.autoresizingMask = [.height]
-            sidebar.blendingMode = .behindWindow
-            sidebar.material = .sidebar
-            sidebar.state = .followsWindowActiveState
-            if let backdrop = backdropEffectView {
-                contentView.addSubview(sidebar, positioned: .above, relativeTo: backdrop)
-            } else {
-                contentView.addSubview(sidebar, positioned: .below, relativeTo: contentView.subviews.first)
-            }
-            sidebarEffectView = sidebar
-        }
+        // Keep only root behind-window vibrancy so the inset floating Liquid Glass
+        // Side Rail renders cleanly without a boxy full-bleed sidebar seam behind it.
+        sidebarEffectView?.removeFromSuperview()
+        sidebarEffectView = nil
 
         glassConfigured = true
         layoutEffectViews()
@@ -209,16 +229,84 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
         let buttonSize = closeBtn.frame.size
         let spacing: CGFloat = 20
         let containerHeight = titlebarContainer.bounds.height
-        // Vertically center inside the unified toolbar region from the top of the window.
-        let targetY = containerHeight - (titlebarHeight / 2.0) - (buttonSize.height / 2.0)
+        // Center traffic lights inside the floating Side Rail top header (railMargin + 22pt).
+        let centerFromTop = railMargin + 22.0
+        let targetY = containerHeight - centerFromTop - (buttonSize.height / 2.0)
+        let leadingX = railMargin + 14.0
 
         for (index, kind) in buttons.enumerated() {
             guard let btn = window.standardWindowButton(kind) else { continue }
             var frame = btn.frame
-            frame.origin.x = trafficLightLeading + CGFloat(index) * spacing
+            frame.origin.x = leadingX + CGFloat(index) * spacing
             frame.origin.y = max(4, targetY)
             btn.setFrameOrigin(frame.origin)
         }
+    }
+
+    private func renderSFSymbolPNG(name: String, pointSize: CGFloat, weightName: String) -> Data? {
+        let key = "\(name)_\(Int(pointSize.rounded()))_\(weightName)"
+        if let cached = sfSymbolCache[key] {
+            return cached
+        }
+        guard #available(macOS 11.0, *) else { return nil }
+        let weight: NSFont.Weight
+        switch weightName {
+        case "regular": weight = .regular
+        case "semibold": weight = .semibold
+        case "bold": weight = .bold
+        default: weight = .medium
+        }
+        let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil),
+              let symbol = base.withSymbolConfiguration(config) else {
+            return nil
+        }
+
+        // Render as crisp 2x Retina monochrome white mask so Flutter tinting
+        // via BlendMode.srcIn produces razor-sharp native SF Symbols in any color.
+        let canvasPt = max(pointSize + 6.0, 20.0)
+        let px = Int((canvasPt * 2.0).rounded())
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: px,
+            pixelsHigh: px,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return nil
+        }
+        rep.size = NSSize(width: canvasPt, height: canvasPt)
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSColor.clear.set()
+        NSRect(origin: .zero, size: rep.size).fill()
+
+        let symSize = symbol.size
+        let scale = min((canvasPt - 2.0) / max(symSize.width, 1.0), (canvasPt - 2.0) / max(symSize.height, 1.0), 1.0)
+        let drawW = symSize.width * scale
+        let drawH = symSize.height * scale
+        let drawRect = NSRect(
+            x: (canvasPt - drawW) / 2.0,
+            y: (canvasPt - drawH) / 2.0,
+            width: drawW,
+            height: drawH
+        )
+        symbol.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        NSColor.white.set()
+        NSRect(origin: .zero, size: rep.size).fill(using: .sourceAtop)
+        NSGraphicsContext.restoreGraphicsState()
+
+        guard let data = rep.representation(using: .png, properties: [:]) else {
+            return nil
+        }
+        sfSymbolCache[key] = data
+        return data
     }
 
     private func parseMaterial(_ name: String) -> NSVisualEffectView.Material {

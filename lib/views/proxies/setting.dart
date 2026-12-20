@@ -306,7 +306,65 @@ class ProxiesSettingDialog extends StatelessWidget {
           maxWidth: 560,
           maxHeight: maxHeight > 320 ? maxHeight : 320,
         ),
-        child: Container(
+        child: system.isMacOS
+            ? MacGlassSurface(
+                radius: MacGlassRadii.hero,
+                blur: true,
+                blurSigma: 28,
+                enableHoverSheen: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: DashboardPalette.primary.withValues(
+                                alpha: 0.14,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Center(
+                              child: MacIcon(
+                                MacSFSymbols.sliders,
+                                fallback: QuanXIcons.slidersHorizontal,
+                                size: 17,
+                                color: DashboardPalette.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              l10n.settings,
+                              style: context.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: MacIcon(
+                              MacSFSymbols.close,
+                              fallback: QuanXIcons.x,
+                              size: 15,
+                              color: quanX.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: quanX.separator),
+                    const Flexible(child: ProxiesSetting()),
+                  ],
+                ),
+              )
+            : Container(
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(20),

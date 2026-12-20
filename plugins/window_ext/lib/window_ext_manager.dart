@@ -9,10 +9,14 @@ class MacOSWindowVisualState {
   const MacOSWindowVisualState({
     required this.isKeyWindow,
     required this.reduceTransparency,
+    this.osMajorVersion = 15,
+    this.windowCornerRadius = 12.0,
   });
 
   final bool isKeyWindow;
   final bool reduceTransparency;
+  final int osMajorVersion;
+  final double windowCornerRadius;
 }
 
 class WindowExtManager {
@@ -71,12 +75,14 @@ class WindowExtManager {
   Future<bool> configureMacOSGlass({
     double titlebarHeight = 52,
     double sidebarWidth = 220,
+    double? railMargin,
     String material = 'underWindowBackground',
   }) async {
     try {
       final res = await _channel.invokeMethod<bool>('configureMacOSGlass', {
         'titlebarHeight': titlebarHeight,
         'sidebarWidth': sidebarWidth,
+        if (railMargin != null) 'railMargin': railMargin,
         'material': material,
       });
       return res ?? false;
@@ -113,12 +119,31 @@ class WindowExtManager {
       return MacOSWindowVisualState(
         isKeyWindow: (res?['isKeyWindow'] as bool?) ?? true,
         reduceTransparency: (res?['reduceTransparency'] as bool?) ?? false,
+        osMajorVersion: (res?['osMajorVersion'] as num?)?.toInt() ?? 15,
+        windowCornerRadius:
+            (res?['windowCornerRadius'] as num?)?.toDouble() ?? 12.0,
       );
     } catch (_) {
       return const MacOSWindowVisualState(
         isKeyWindow: true,
         reduceTransparency: false,
       );
+    }
+  }
+
+  Future<Uint8List?> renderSFSymbol(
+    String name, {
+    double size = 16,
+    String weight = 'medium',
+  }) async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('renderSFSymbol', {
+        'name': name,
+        'size': size,
+        'weight': weight,
+      });
+    } catch (_) {
+      return null;
     }
   }
 

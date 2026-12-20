@@ -1,12 +1,14 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'glass.dart';
 import 'system.dart';
 
-/// Tracks live macOS window key-focus & accessibility "Reduce Transparency"
-/// states driven by `WindowExtPlugin` without triggering broad Riverpod rebuilds.
+/// Tracks live macOS window key-focus, accessibility "Reduce Transparency",
+/// OS version, and native window corner radius driven by `WindowExtPlugin`
+/// without triggering broad Riverpod rebuilds.
 class MacWindowVisualState {
   MacWindowVisualState._();
 
@@ -14,6 +16,48 @@ class MacWindowVisualState {
   static final ValueNotifier<bool> reduceTransparency = ValueNotifier<bool>(
     false,
   );
+  static final ValueNotifier<int> osMajorVersion = ValueNotifier<int>(15);
+  static final ValueNotifier<double> windowCornerRadius = ValueNotifier<double>(
+    14.0,
+  );
+
+  /// Inset margin around the floating Liquid Glass Side Rail.
+  static double get railMargin => osMajorVersion.value >= 26 ? 10.0 : 8.0;
+
+  /// Exact concentric corner radius for the floating Side Rail:
+  /// `R_rail = R_window - railMargin`.
+  static double get concentricRailRadius =>
+      (windowCornerRadius.value - railMargin).clamp(10.0, 20.0);
+
+  /// Exact concentric corner radius for selected nav pills inside the Side Rail:
+  /// `R_nav = R_rail - padding`.
+  static double get concentricNavRadius =>
+      (concentricRailRadius - 5.0).clamp(8.0, 14.0);
+}
+
+/// Loads and caches the Impeller (Metal) Liquid Glass GLSL FragmentProgram.
+class _MacLiquidGlassShader {
+  static ui.FragmentProgram? _program;
+  static bool _loading = false;
+  static bool _failed = false;
+  static final ValueNotifier<int> readyTick = ValueNotifier<int>(0);
+
+  static ui.FragmentProgram? get program {
+    if (_program == null && !_loading && !_failed) {
+      _loading = true;
+      ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag')
+          .then((p) {
+            _program = p;
+            _loading = false;
+            readyTick.value++;
+          })
+          .catchError((_) {
+            _failed = true;
+            _loading = false;
+          });
+    }
+    return _program;
+  }
 }
 
 /// Apple Concentric Squircle Radii (`R_outer = R_inner + padding`).
@@ -22,15 +66,17 @@ class MacGlassRadii {
 
   static const double hero = 20;
   static const double popover = 18;
-  static const double card = 16;
+  static const double card = 14;
   static const double panel = 14;
   static const double nav = 10;
-  static const double control = 9;
+  static const double control = 10;
   static const double chip = 8;
   static const double pill = 999;
 }
 
-/// Optical color tokens calibrated for real macOS behind-window `NSVisualEffectView`.
+/// Optical color tokens strictly separated into:
+/// 1. Control & Navigation Layer (`glassTop` / `glassBottom` / `specularRim*`)
+/// 2. Content Layer (`contentFill` / `contentHover` / `contentBorder` — crisp, high-contrast, NO glass-on-glass)
 @immutable
 class MacGlassTokens {
   const MacGlassTokens({
@@ -42,6 +88,9 @@ class MacGlassTokens {
     required this.cardBottom,
     required this.cardHoverTop,
     required this.cardHoverBottom,
+    required this.contentFill,
+    required this.contentHover,
+    required this.contentBorder,
     required this.specularRimPeak,
     required this.specularRimEdge,
     required this.hairlineBorder,
@@ -64,6 +113,9 @@ class MacGlassTokens {
   final Color cardBottom;
   final Color cardHoverTop;
   final Color cardHoverBottom;
+  final Color contentFill;
+  final Color contentHover;
+  final Color contentBorder;
   final Color specularRimPeak;
   final Color specularRimEdge;
   final Color hairlineBorder;
@@ -79,62 +131,71 @@ class MacGlassTokens {
 
   static const MacGlassTokens lightPorcelain = MacGlassTokens(
     isDark: false,
-    sidebarWash: Color(0x52F7F8FC), // 32%
-    canvasWash: Color(0xADF5F6FB), // 68%
-    toolbarWash: Color(0xC8F7F8FC),
-    cardTop: Color(0xC2FFFFFF), // 76%
-    cardBottom: Color(0x94FFFFFF), // 58%
-    cardHoverTop: Color(0xE0FFFFFF), // 88%
-    cardHoverBottom: Color(0xB8FFFFFF), // 72%
-    specularRimPeak: Color(0xEBFFFFFF), // 92%
-    specularRimEdge: Color(0x40FFFFFF), // 25%
-    hairlineBorder: Color(0x140F172A), // 8%
-    splitSeamPrimary: Color(0x170F172A), // 9%
-    splitSeamHighlight: Color(0x73FFFFFF), // 45%
-    sunkenWell: Color(0x0E0F172A), // 5.5%
-    sunkenBorder: Color(0x0A0F172A),
-    overlayFill: Color(0xB8FFFFFF), // 72%
-    ambientShadow: Color(0x0F101828), // 6%
-    contactShadow: Color(0x0A101828), // 4%
-    hoverSheen: Color(0x12FFFFFF),
+    sidebarWash: Color(0x99F8F9FD),
+    canvasWash: Color(0xCCF3F4F9),
+    toolbarWash: Color(0xC2FFFFFF),
+    cardTop: Color(0xCCFFFFFF),
+    cardBottom: Color(0x9EFFFFFF),
+    cardHoverTop: Color(0xE8FFFFFF),
+    cardHoverBottom: Color(0xC4FFFFFF),
+    contentFill: Color(0xF7FFFFFF),
+    contentHover: Color(0xFFFFFFFF),
+    contentBorder: Color(0x140F172A),
+    specularRimPeak: Color(0xF5FFFFFF),
+    specularRimEdge: Color(0x52FFFFFF),
+    hairlineBorder: Color(0x180F172A),
+    splitSeamPrimary: Color(0x170F172A),
+    splitSeamHighlight: Color(0x73FFFFFF),
+    sunkenWell: Color(0x0E0F172A),
+    sunkenBorder: Color(0x0C0F172A),
+    overlayFill: Color(0xCCFFFFFF),
+    ambientShadow: Color(0x14101828),
+    contactShadow: Color(0x0A101828),
+    hoverSheen: Color(0x40FFFFFF),
     accent: Color(0xFF6C5CE7),
   );
 
   static const MacGlassTokens darkObsidian = MacGlassTokens(
     isDark: true,
-    sidebarWash: Color(0x5C10121A), // 36%
-    canvasWash: Color(0xA30C0E14), // 64%
-    toolbarWash: Color(0xBA0F1219),
-    cardTop: Color(0x18FFFFFF), // 9.5%
-    cardBottom: Color(0x0EFFFFFF), // 5.5%
-    cardHoverTop: Color(0x21FFFFFF), // 13%
-    cardHoverBottom: Color(0x14FFFFFF), // 8%
-    specularRimPeak: Color(0x38FFFFFF), // 22%
-    specularRimEdge: Color(0x0DFFFFFF), // 5%
-    hairlineBorder: Color(0x1CFFFFFF), // 11%
-    splitSeamPrimary: Color(0x8C000000), // 55%
-    splitSeamHighlight: Color(0x0FFFFFFF), // 6%
-    sunkenWell: Color(0x47000000), // 28%
-    sunkenBorder: Color(0x14FFFFFF), // 8%
-    overlayFill: Color(0xBA181B24), // 73%
-    ambientShadow: Color(0x61000000), // 38%
-    contactShadow: Color(0x47000000), // 28%
-    hoverSheen: Color(0x12FFFFFF),
+    sidebarWash: Color(0x5C151822),
+    canvasWash: Color(0xD410121A),
+    toolbarWash: Color(0x66161A25),
+    cardTop: Color(0x22FFFFFF),
+    cardBottom: Color(0x10FFFFFF),
+    cardHoverTop: Color(0x2BFFFFFF),
+    cardHoverBottom: Color(0x17FFFFFF),
+    contentFill: Color(0xEB1A1D27),
+    contentHover: Color(0xF5202431),
+    contentBorder: Color(0x14FFFFFF),
+    specularRimPeak: Color(0x52FFFFFF),
+    specularRimEdge: Color(0x12FFFFFF),
+    hairlineBorder: Color(0x26FFFFFF),
+    splitSeamPrimary: Color(0x8C000000),
+    splitSeamHighlight: Color(0x0FFFFFFF),
+    sunkenWell: Color(0x47000000),
+    sunkenBorder: Color(0x16FFFFFF),
+    overlayFill: Color(0xB8181C27),
+    ambientShadow: Color(0x66000000),
+    contactShadow: Color(0x47000000),
+    hoverSheen: Color(0x1CFFFFFF),
     accent: Color(0xFF7C6FF7),
   );
 
   static const MacGlassTokens pureOled = MacGlassTokens(
     isDark: true,
-    sidebarWash: Color(0xE0000000), // 88%
-    canvasWash: Color(0xF5000000), // 96%
-    toolbarWash: Color(0xEB050608),
-    cardTop: Color(0xE012141A),
-    cardBottom: Color(0xD10D0F14),
-    cardHoverTop: Color(0xF0181B23),
-    cardHoverBottom: Color(0xE011141B),
-    specularRimPeak: Color(0x24FFFFFF), // 14%
-    specularRimEdge: Color(0x08FFFFFF),
-    hairlineBorder: Color(0x1AFFFFFF), // 10%
+    sidebarWash: Color(0xE008090D),
+    canvasWash: Color(0xF5000000),
+    toolbarWash: Color(0xEB0A0C12),
+    cardTop: Color(0xE0141720),
+    cardBottom: Color(0xD10E1017),
+    cardHoverTop: Color(0xF01A1E29),
+    cardHoverBottom: Color(0xE0131620),
+    contentFill: Color(0xFF12141B),
+    contentHover: Color(0xFF191C26),
+    contentBorder: Color(0x1AFFFFFF),
+    specularRimPeak: Color(0x2EFFFFFF),
+    specularRimEdge: Color(0x0AFFFFFF),
+    hairlineBorder: Color(0x1EFFFFFF),
     splitSeamPrimary: Color(0x1AFFFFFF),
     splitSeamHighlight: Color(0x08FFFFFF),
     sunkenWell: Color(0xF2050608),
@@ -142,19 +203,22 @@ class MacGlassTokens {
     overlayFill: Color(0xE00A0B0E),
     ambientShadow: Color(0x00000000),
     contactShadow: Color(0x00000000),
-    hoverSheen: Color(0x0DFFFFFF),
+    hoverSheen: Color(0x10FFFFFF),
     accent: Color(0xFF7C6FF7),
   );
 
   static const MacGlassTokens lightAccessible = MacGlassTokens(
     isDark: false,
-    sidebarWash: Color(0xFAF2F3F7),
-    canvasWash: Color(0xFAF6F7FB),
-    toolbarWash: Color(0xFAF6F7FB),
+    sidebarWash: Color(0xFFF6F7FB),
+    canvasWash: Color(0xFFF3F4F8),
+    toolbarWash: Color(0xFFFFFFFF),
     cardTop: Color(0xFFFFFFFF),
     cardBottom: Color(0xFFFAFBFD),
     cardHoverTop: Color(0xFFFFFFFF),
     cardHoverBottom: Color(0xFFF3F5FA),
+    contentFill: Color(0xFFFFFFFF),
+    contentHover: Color(0xFFF8F9FD),
+    contentBorder: Color(0x260F172A),
     specularRimPeak: Color(0xFFFFFFFF),
     specularRimEdge: Color(0x66FFFFFF),
     hairlineBorder: Color(0x290F172A),
@@ -162,7 +226,7 @@ class MacGlassTokens {
     splitSeamHighlight: Color(0x80FFFFFF),
     sunkenWell: Color(0x170F172A),
     sunkenBorder: Color(0x1F0F172A),
-    overlayFill: Color(0xFAFFFFFF),
+    overlayFill: Color(0xFFFFFFFF),
     ambientShadow: Color(0x14101828),
     contactShadow: Color(0x0D101828),
     hoverSheen: Color(0x00FFFFFF),
@@ -171,21 +235,24 @@ class MacGlassTokens {
 
   static const MacGlassTokens darkAccessible = MacGlassTokens(
     isDark: true,
-    sidebarWash: Color(0xFA14161D),
-    canvasWash: Color(0xFA101218),
-    toolbarWash: Color(0xFA14161D),
-    cardTop: Color(0xFA1B1E27),
-    cardBottom: Color(0xFA161922),
-    cardHoverTop: Color(0xFA222633),
-    cardHoverBottom: Color(0xFA1C202B),
+    sidebarWash: Color(0xFF1A1D26),
+    canvasWash: Color(0xFF12141B),
+    toolbarWash: Color(0xFF1C202B),
+    cardTop: Color(0xFF1F2330),
+    cardBottom: Color(0xFF1A1E29),
+    cardHoverTop: Color(0xFF262B3A),
+    cardHoverBottom: Color(0xFF202533),
+    contentFill: Color(0xFF1A1D27),
+    contentHover: Color(0xFF222634),
+    contentBorder: Color(0x2BFFFFFF),
     specularRimPeak: Color(0x33FFFFFF),
     specularRimEdge: Color(0x14FFFFFF),
     hairlineBorder: Color(0x2EFFFFFF),
     splitSeamPrimary: Color(0x2EFFFFFF),
     splitSeamHighlight: Color(0x14FFFFFF),
-    sunkenWell: Color(0xFA0B0D12),
+    sunkenWell: Color(0xFF0C0E14),
     sunkenBorder: Color(0x24FFFFFF),
-    overlayFill: Color(0xFA171A23),
+    overlayFill: Color(0xFF1B1F2A),
     ambientShadow: Color(0x55000000),
     contactShadow: Color(0x33000000),
     hoverSheen: Color(0x00FFFFFF),
@@ -226,10 +293,128 @@ TextStyle macMonoStyle(
   );
 }
 
-/// Core macOS Liquid Glass card / surface container.
+/// STRICT CONTENT LAYER SURFACE (Zero glass-on-glass!).
 ///
-/// Renders translucent gradient fill + 0.5px Retina hairline border + 1px Top
-/// Specular Rim + zero-jank isolated `RepaintBoundary` Hover Specular Sheen.
+/// Used for proxy node cards, dashboard telemetry cards, AppFlow lists, and
+/// connection/log tables so data always stays sharp and ultra-readable while
+/// Control & Navigation surfaces float above in Liquid Glass.
+class MacContentSurface extends StatefulWidget {
+  const MacContentSurface({
+    super.key,
+    required this.child,
+    this.radius = MacGlassRadii.card,
+    this.padding,
+    this.onTap,
+    this.selected = false,
+    this.accentColor,
+  });
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback? onTap;
+  final bool selected;
+  final Color? accentColor;
+
+  @override
+  State<MacContentSurface> createState() => _MacContentSurfaceState();
+}
+
+class _MacContentSurfaceState extends State<MacContentSurface> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = MacGlassTokens.of(context);
+    final accent = widget.accentColor ?? tokens.accent;
+    final interactive = widget.onTap != null;
+    final borderRadius = BorderRadius.circular(widget.radius);
+
+    final baseFill = _hovered && interactive
+        ? tokens.contentHover
+        : tokens.contentFill;
+    final fill = widget.selected
+        ? Color.alphaBlend(
+            accent.withValues(alpha: tokens.isDark ? 0.16 : 0.065),
+            baseFill,
+          )
+        : baseFill;
+    final border = widget.selected
+        ? accent.withValues(alpha: tokens.isDark ? 0.65 : 0.55)
+        : (_hovered && interactive
+              ? (tokens.isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.black.withValues(alpha: 0.13))
+              : tokens.contentBorder);
+
+    Widget content = AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOut,
+      padding: widget.padding,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: borderRadius,
+        border: Border.all(color: border, width: widget.selected ? 1.0 : 0.85),
+        boxShadow: [
+          if (!tokens.isDark)
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: widget.selected ? 0.06 : 0.035,
+              ),
+              blurRadius: widget.selected ? 10 : 5,
+              offset: const Offset(0, 2),
+            ),
+          if (widget.selected && tokens.isDark)
+            BoxShadow(
+              color: accent.withValues(alpha: 0.16),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
+            ),
+        ],
+      ),
+      child: widget.child,
+    );
+
+    content = ClipRRect(
+      borderRadius: borderRadius,
+      child: Material(type: MaterialType.transparency, child: content),
+    );
+
+    if (interactive) {
+      content = AnimatedScale(
+        scale: _pressed ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() {
+            _hovered = false;
+            _pressed = false;
+          }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: widget.onTap,
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    return content;
+  }
+}
+
+/// CONTROL & NAVIGATION LAYER: Apple macOS 26 Tahoe Liquid Glass surface.
+///
+/// Combines shared `BackdropFilter.grouped` (when inside a `BackdropGroup`)
+/// with the Impeller (Metal) GLSL lensing & specular highlight fragment shader,
+/// cursor-following radial sheen, jelly spring press feedback, and automatic
+/// graceful degradation when unfocused or Reduce Transparency is enabled.
 class MacGlassSurface extends StatefulWidget {
   const MacGlassSurface({
     super.key,
@@ -237,8 +422,9 @@ class MacGlassSurface extends StatefulWidget {
     this.radius = MacGlassRadii.card,
     this.padding,
     this.onTap,
-    this.blur = false,
+    this.blur = true,
     this.blurSigma = 24,
+    this.backdropKey,
     this.accentTint,
     this.accentTintAlpha = 0.035,
     this.borderColor,
@@ -253,6 +439,7 @@ class MacGlassSurface extends StatefulWidget {
   final VoidCallback? onTap;
   final bool blur;
   final double blurSigma;
+  final BackdropKey? backdropKey;
   final Color? accentTint;
   final double accentTintAlpha;
   final Color? borderColor;
@@ -294,34 +481,57 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: MacWindowVisualState.reduceTransparency,
-      builder: (context, reduced, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        MacWindowVisualState.reduceTransparency,
+        MacWindowVisualState.isKeyWindow,
+        _MacLiquidGlassShader.readyTick,
+      ]),
+      builder: (context, _) {
+        final reduced = MacWindowVisualState.reduceTransparency.value;
+        final isKey = MacWindowVisualState.isKeyWindow.value;
         final tokens = MacGlassTokens.of(context, reduceTransparency: reduced);
-        final tintColor = widget.accentTint ?? Theme.of(context).colorScheme.primary;
+        final tintColor =
+            widget.accentTint ?? Theme.of(context).colorScheme.primary;
         final isInteractive = widget.onTap != null;
+
+        // Smooth unfocused degradation: slightly firmer, less vibrant glass.
+        final topBase = !isKey && !reduced
+            ? (tokens.isDark
+                  ? const Color(0xD81E212C)
+                  : const Color(0xE6F4F5FA))
+            : (_hovered && isInteractive ? tokens.cardHoverTop : tokens.cardTop);
+        final bottomBase = !isKey && !reduced
+            ? (tokens.isDark
+                  ? const Color(0xD8191C26)
+                  : const Color(0xE6EEF0F7))
+            : (_hovered && isInteractive
+                  ? tokens.cardHoverBottom
+                  : tokens.cardBottom);
+
         final topColor = Color.alphaBlend(
           tintColor.withValues(alpha: widget.accentTintAlpha),
-          _hovered && isInteractive ? tokens.cardHoverTop : tokens.cardTop,
+          topBase,
         );
         final bottomColor = Color.alphaBlend(
           tintColor.withValues(alpha: widget.accentTintAlpha * 0.65),
-          _hovered && isInteractive ? tokens.cardHoverBottom : tokens.cardBottom,
+          bottomBase,
         );
         final borderRadius = BorderRadius.circular(widget.radius);
+        final program = reduced ? null : _MacLiquidGlassShader.program;
 
         Widget inner = Stack(
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
+              duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,
               decoration: BoxDecoration(
                 borderRadius: borderRadius,
                 gradient:
                     widget.gradient ??
                     LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                       colors: [topColor, bottomColor],
                     ),
                 border: Border.all(
@@ -332,33 +542,38 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
               padding: widget.padding,
               child: widget.child,
             ),
-            // 1px Top Specular Rim + isolated hover sheen in its own RepaintBoundary.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _MacGlassSpecularPainter(
-                      radius: widget.radius,
-                      rimPeak: tokens.specularRimPeak,
-                      rimEdge: tokens.specularRimEdge,
-                      sheenColor: tokens.hoverSheen,
-                      pointerListenable: _pointerNotifier,
+            if (!reduced)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _MacLiquidGlassOpticalPainter(
+                        program: program,
+                        radius: widget.radius,
+                        isDark: tokens.isDark,
+                        isActive: isKey,
+                        hovered: _hovered,
+                        rimPeak: tokens.specularRimPeak,
+                        rimEdge: tokens.specularRimEdge,
+                        sheenColor: tokens.hoverSheen,
+                        pointerListenable: _pointerNotifier,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         );
 
         if (widget.blur && !reduced) {
-          inner = BackdropFilter(
-            filter: ui.ImageFilter.blur(
-              sigmaX: widget.blurSigma,
-              sigmaY: widget.blurSigma,
-            ),
-            child: inner,
-          );
+          final sigma = isKey ? widget.blurSigma : widget.blurSigma * 0.45;
+          final filter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+          inner = widget.backdropKey != null
+              ? BackdropFilter.grouped(
+                  filter: filter,
+                  child: inner,
+                )
+              : BackdropFilter(filter: filter, child: inner);
         }
 
         inner = ClipRRect(
@@ -372,9 +587,11 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
               borderRadius: borderRadius,
               boxShadow: [
                 BoxShadow(
-                  color: tokens.ambientShadow,
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+                  color: tokens.ambientShadow.withValues(
+                    alpha: isKey ? tokens.ambientShadow.a : tokens.ambientShadow.a * 0.5,
+                  ),
+                  blurRadius: isKey ? 24 : 12,
+                  offset: Offset(0, isKey ? 8 : 4),
                 ),
                 BoxShadow(
                   color: tokens.contactShadow,
@@ -388,10 +605,11 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
         }
 
         if (isInteractive) {
+          // Subtle jelly spring press feedback
           inner = AnimatedScale(
-            scale: _pressed ? 0.985 : 1.0,
-            duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOut,
+            scale: _pressed ? 0.968 : 1.0,
+            duration: Duration(milliseconds: _pressed ? 90 : 220),
+            curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapDown: (_) => setState(() => _pressed = true),
@@ -421,16 +639,24 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
   }
 }
 
-class _MacGlassSpecularPainter extends CustomPainter {
-  _MacGlassSpecularPainter({
+class _MacLiquidGlassOpticalPainter extends CustomPainter {
+  _MacLiquidGlassOpticalPainter({
+    required this.program,
     required this.radius,
+    required this.isDark,
+    required this.isActive,
+    required this.hovered,
     required this.rimPeak,
     required this.rimEdge,
     required this.sheenColor,
     required this.pointerListenable,
   }) : super(repaint: pointerListenable);
 
+  final ui.FragmentProgram? program;
   final double radius;
+  final bool isDark;
+  final bool isActive;
+  final bool hovered;
   final Color rimPeak;
   final Color rimEdge;
   final Color sheenColor;
@@ -439,8 +665,25 @@ class _MacGlassSpecularPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 4 || size.height <= 4) return;
+    final pos = pointerListenable.value;
 
-    // 1px Top Specular Rim inset cleanly along the top edge.
+    // Prefer Impeller (Metal) GLSL fragment shader for genuine SDF edge lensing
+    // refraction, top-left specular highlight, bottom bounce, and cursor sheen.
+    if (program != null) {
+      final shader = program!.fragmentShader();
+      shader.setFloat(0, size.width);
+      shader.setFloat(1, size.height);
+      shader.setFloat(2, radius);
+      shader.setFloat(3, pos?.dx ?? -1.0);
+      shader.setFloat(4, pos?.dy ?? -1.0);
+      shader.setFloat(5, isDark ? 1.0 : 0.0);
+      shader.setFloat(6, isActive ? 1.0 : 0.0);
+      shader.setFloat(7, hovered ? 1.0 : 0.0);
+      canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+      return;
+    }
+
+    // Fallback painter (e.g. headless widget tests or before shader asset loads).
     final inset = (radius * 0.45).clamp(6.0, size.width * 0.25);
     final rimRect = Rect.fromLTWH(inset, 0.75, size.width - inset * 2, 1.0);
     final rimPaint = Paint()
@@ -458,10 +701,8 @@ class _MacGlassSpecularPainter extends CustomPainter {
       rimPaint,
     );
 
-    // Subtle radial specular sheen following cursor without rebuilding child tree.
-    final pos = pointerListenable.value;
-    if (pos != null && sheenColor.a > 0) {
-      final sheenRadius = (size.shortestSide * 0.85).clamp(72.0, 180.0);
+    if (pos != null && sheenColor.a > 0 && isActive) {
+      final sheenRadius = (size.shortestSide * 0.95).clamp(72.0, 180.0);
       final sheenPaint = Paint()
         ..shader = ui.Gradient.radial(
           pos,
@@ -473,15 +714,64 @@ class _MacGlassSpecularPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MacGlassSpecularPainter oldDelegate) {
-    return oldDelegate.radius != radius ||
+  bool shouldRepaint(covariant _MacLiquidGlassOpticalPainter oldDelegate) {
+    return oldDelegate.program != program ||
+        oldDelegate.radius != radius ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.isActive != isActive ||
+        oldDelegate.hovered != hovered ||
         oldDelegate.rimPeak != rimPeak ||
         oldDelegate.rimEdge != rimEdge ||
         oldDelegate.sheenColor != sheenColor;
   }
 }
 
-/// 40×22pt Apple macOS Sequoia/Tahoe liquid toggle switch with press stretch.
+/// Smooth top fade mask (Scroll Edge Effect) so scrollable content glides cleanly
+/// beneath floating Liquid Glass toolbars without a hard clipping line.
+class MacScrollEdgeEffect extends StatelessWidget {
+  const MacScrollEdgeEffect({
+    super.key,
+    required this.child,
+    this.topFadeHeight = 28.0,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final double topFadeHeight;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final h = bounds.height <= 0 ? 1.0 : bounds.height;
+        final stop1 = (topFadeHeight * 0.45 / h).clamp(0.0, 0.2);
+        final stop2 = (topFadeHeight / h).clamp(stop1 + 0.001, 0.25);
+        return ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, bounds.height),
+          const [
+            Color(0x00000000),
+            Color(0x55000000),
+            Color(0xFF000000),
+            Color(0xFF000000),
+          ],
+          [0.0, stop1, stop2, 1.0],
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Apple macOS 26 Tahoe Liquid Glass Transparent Lens Switch.
+///
+/// Features a translucent glass track and an elongated pill thumb that supports
+/// both click and horizontal drag, blooming into a crystal-clear transparent
+/// optical glass lens (`BackdropFilter` + specular top/bottom rim + soft edge
+/// frost) on press, drag, or toggle so the colored track shines straight through!
 class MacGlassToggle extends StatefulWidget {
   const MacGlassToggle({
     super.key,
@@ -500,78 +790,212 @@ class MacGlassToggle extends StatefulWidget {
   State<MacGlassToggle> createState() => _MacGlassToggleState();
 }
 
-class _MacGlassToggleState extends State<MacGlassToggle> {
-  bool _pressed = false;
+class _MacGlassToggleState extends State<MacGlassToggle>
+    with TickerProviderStateMixin {
+  static const double _trackWidth = 46;
+  static const double _trackHeight = 24;
+  static const double _thumbRestWidth = 26;
+  static const double _thumbRestHeight = 18;
+  static const double _thumbLensWidth = 34;
+  static const double _thumbLensHeight = 26;
+  static const double _trackPadding = 3;
+
+  late final AnimationController _posController = AnimationController(
+    vsync: this,
+    value: widget.value ? 1.0 : 0.0,
+    duration: const Duration(milliseconds: 240),
+  );
+
+  late final AnimationController _lensController = AnimationController(
+    vsync: this,
+    value: 0.0,
+    duration: const Duration(milliseconds: 160),
+    reverseDuration: const Duration(milliseconds: 230),
+  );
+
+  bool _dragging = false;
+  bool _crossedHalf = false;
+
+  bool get _enabled => !widget.disabled && widget.onChanged != null;
+
+  @override
+  void didUpdateWidget(covariant MacGlassToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value && !_dragging) {
+      _posController.animateTo(
+        widget.value ? 1.0 : 0.0,
+        curve: Curves.easeOutBack,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _posController.dispose();
+    _lensController.dispose();
+    super.dispose();
+  }
+
+  void _triggerTapToggle() {
+    if (!_enabled) return;
+    HapticFeedback.selectionClick();
+    _lensController.forward().then((_) {
+      if (mounted && !_dragging) {
+        _lensController.reverse();
+      }
+    });
+    widget.onChanged!(!widget.value);
+  }
+
+  void _handleDragStart(DragStartDetails _) {
+    if (!_enabled) return;
+    _dragging = true;
+    _crossedHalf = _posController.value >= 0.5;
+    _lensController.forward();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (!_enabled || !_dragging) return;
+    const travel = _trackWidth - _thumbRestWidth - _trackPadding * 2;
+    final next = (_posController.value + details.delta.dx / travel).clamp(
+      0.0,
+      1.0,
+    );
+    _posController.value = next;
+    final overHalf = next >= 0.5;
+    if (overHalf != _crossedHalf) {
+      _crossedHalf = overHalf;
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (!_enabled || !_dragging) return;
+    _dragging = false;
+    _lensController.reverse();
+    final vx = details.primaryVelocity ?? 0;
+    final nextValue = vx.abs() > 120 ? vx > 0 : _posController.value >= 0.5;
+    _posController.animateTo(
+      nextValue ? 1.0 : 0.0,
+      curve: Curves.easeOutBack,
+    );
+    if (nextValue != widget.value) {
+      widget.onChanged!(nextValue);
+    }
+  }
+
+  void _handleDragCancel() {
+    if (!_dragging) return;
+    _dragging = false;
+    _lensController.reverse();
+    _posController.animateTo(
+      widget.value ? 1.0 : 0.0,
+      curve: Curves.easeOutBack,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = MacGlassTokens.of(context);
-    final active = widget.activeColor ?? tokens.accent;
-    final enabled = !widget.disabled && widget.onChanged != null;
-    final trackColor = widget.value
-        ? active
-        : (tokens.isDark
-              ? Colors.white.withValues(alpha: 0.16)
-              : const Color(0x260F172A));
+    final reduced = MacWindowVisualState.reduceTransparency.value;
+    final active = widget.activeColor ?? const Color(0xFF34C759);
+    final offTrack = tokens.isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : const Color(0x280F172A);
 
     return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-        onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-        onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-        onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-        child: Opacity(
-          opacity: enabled ? 1.0 : 0.45,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            width: 40,
-            height: 22,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(MacGlassRadii.pill),
-              color: trackColor,
-              border: Border.all(
-                color: widget.value
-                    ? Colors.white.withValues(alpha: 0.22)
-                    : tokens.hairlineBorder,
-                width: 0.75,
-              ),
-              boxShadow: widget.value
-                  ? [
-                      BoxShadow(
-                        color: active.withValues(alpha: 0.30),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+      cursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: Opacity(
+        opacity: _enabled ? 1.0 : 0.45,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _enabled ? (_) => _lensController.forward() : null,
+          onTapCancel: _enabled
+              ? () {
+                  if (!_dragging) _lensController.reverse();
+                }
+              : null,
+          onTap: _triggerTapToggle,
+          onHorizontalDragStart: _handleDragStart,
+          onHorizontalDragUpdate: _handleDragUpdate,
+          onHorizontalDragEnd: _handleDragEnd,
+          onHorizontalDragCancel: _handleDragCancel,
+          child: SizedBox(
+            width: _trackWidth + 6,
+            height: _thumbLensHeight + 2,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_posController, _lensController]),
+              builder: (context, _) {
+                final pos = _posController.value.clamp(0.0, 1.0);
+                final lens = reduced
+                    ? 0.0
+                    : Curves.easeOutCubic.transform(_lensController.value);
+                final trackColor = Color.lerp(offTrack, active, pos)!;
+
+                final thumbW = ui.lerpDouble(
+                  _thumbRestWidth,
+                  _thumbLensWidth,
+                  lens,
+                )!;
+                final thumbH = ui.lerpDouble(
+                  _thumbRestHeight,
+                  _thumbLensHeight,
+                  lens,
+                )!;
+
+                const minCenterX = 3.0 + _trackPadding + _thumbRestWidth / 2;
+                const maxCenterX =
+                    3.0 + _trackWidth - _trackPadding - _thumbRestWidth / 2;
+                final centerX = ui.lerpDouble(minCenterX, maxCenterX, pos)!;
+                const centerY = (_thumbLensHeight + 2) / 2;
+
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Translucent Liquid Glass Track
+                    Positioned(
+                      left: 3,
+                      top: centerY - _trackHeight / 2,
+                      width: _trackWidth,
+                      height: _trackHeight,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: trackColor,
+                          borderRadius: BorderRadius.circular(_trackHeight / 2),
+                          border: Border.all(
+                            color: pos > 0.5
+                                ? Colors.white.withValues(alpha: 0.28)
+                                : tokens.hairlineBorder,
+                            width: 0.75,
+                          ),
+                          boxShadow: pos > 0.5
+                              ? [
+                                  BoxShadow(
+                                    color: active.withValues(alpha: 0.34),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
                       ),
-                    ]
-                  : null,
-            ),
-            child: AnimatedAlign(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutBack,
-              alignment: widget.value
-                  ? Alignment.centerRight
-                  : Alignment.centerLeft,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 110),
-                curve: Curves.easeOut,
-                width: _pressed ? 22 : 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(MacGlassRadii.pill),
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      blurRadius: 3,
-                      offset: const Offset(0, 1),
+                    ),
+                    // Crystal-Clear Liquid Glass Lens Thumb
+                    Positioned(
+                      left: centerX - thumbW / 2,
+                      top: centerY - thumbH / 2,
+                      width: thumbW,
+                      height: thumbH,
+                      child: _MacLiquidSwitchThumb(
+                        lens: lens,
+                        isDark: tokens.isDark,
+                        width: thumbW,
+                        height: thumbH,
+                      ),
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -580,7 +1004,156 @@ class _MacGlassToggleState extends State<MacGlassToggle> {
   }
 }
 
-/// Concaved glass segmented control with spring-sliding specular glass thumb.
+class _MacLiquidSwitchThumb extends StatelessWidget {
+  const _MacLiquidSwitchThumb({
+    required this.lens,
+    required this.isDark,
+    required this.width,
+    required this.height,
+  });
+
+  final double lens;
+  final bool isDark;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = height / 2;
+    // Rest: lustrous translucent-edge pearl pill (0.94); Pressed/Dragging:
+    // crystal-clear optical glass lens (0.14) letting the track refract through!
+    final centerAlpha = ui.lerpDouble(0.95, isDark ? 0.14 : 0.16, lens)!;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: (isDark ? 0.44 : 0.20) + 0.12 * lens,
+            ),
+            blurRadius: ui.lerpDouble(4, 12, lens)!,
+            offset: Offset(0, ui.lerpDouble(1.2, 3.5, lens)!),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: lens > 0.02
+            ? BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: 1.6 * lens,
+                  sigmaY: 1.6 * lens,
+                ),
+                child: CustomPaint(
+                  size: Size(width, height),
+                  painter: _MacLiquidLensThumbPainter(
+                    lens: lens,
+                    centerAlpha: centerAlpha,
+                    isDark: isDark,
+                  ),
+                ),
+              )
+            : CustomPaint(
+                size: Size(width, height),
+                painter: _MacLiquidLensThumbPainter(
+                  lens: lens,
+                  centerAlpha: centerAlpha,
+                  isDark: isDark,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _MacLiquidLensThumbPainter extends CustomPainter {
+  const _MacLiquidLensThumbPainter({
+    required this.lens,
+    required this.centerAlpha,
+    required this.isDark,
+  });
+
+  final double lens;
+  final double centerAlpha;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(size.height / 2),
+    );
+
+    final baseColor = isDark ? const Color(0xFFF6F7FB) : Colors.white;
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = baseColor.withValues(alpha: centerAlpha),
+    );
+
+    // Subtle specular glass rim always present, blooming brightly on lens press
+    final rimAlpha = ui.lerpDouble(0.32, 0.96, lens)!;
+    if (lens > 0.02) {
+      final edgeFrost = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.6 * lens
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          [
+            Colors.white.withValues(alpha: (isDark ? 0.56 : 0.76) * lens),
+            Colors.white.withValues(alpha: 0.14 * lens),
+            Colors.white.withValues(alpha: (isDark ? 0.44 : 0.66) * lens),
+          ],
+          const [0.0, 0.5, 1.0],
+        )
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+      canvas.drawRRect(rrect.deflate(1.4), edgeFrost);
+    }
+
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = ui.lerpDouble(0.8, 1.5, lens)!
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(0, size.height),
+        [
+          Colors.white.withValues(alpha: rimAlpha),
+          Colors.white.withValues(alpha: rimAlpha * 0.35),
+          Colors.white.withValues(alpha: rimAlpha * 0.85),
+        ],
+        const [0.0, 0.48, 1.0],
+      );
+    canvas.drawRRect(rrect.deflate(0.7), rimPaint);
+
+    // Top inner specular highlight pill
+    final highlightRect = Rect.fromLTWH(
+      size.height * 0.32,
+      2.0,
+      size.width - size.height * 0.64,
+      1.8,
+    );
+    if (highlightRect.width > 4) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(highlightRect, const Radius.circular(2)),
+        Paint()
+          ..color = Colors.white.withValues(
+            alpha: ui.lerpDouble(0.28, 0.62, lens)!,
+          )
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.9),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MacLiquidLensThumbPainter oldDelegate) =>
+      oldDelegate.lens != lens ||
+      oldDelegate.centerAlpha != centerAlpha ||
+      oldDelegate.isDark != isDark;
+}
+
+/// Concaved glass segmented control with spring-sliding specular Liquid Glass thumb.
 class MacGlassSegmentedControl<T> extends StatelessWidget {
   const MacGlassSegmentedControl({
     super.key,
@@ -589,6 +1162,7 @@ class MacGlassSegmentedControl<T> extends StatelessWidget {
     required this.labelBuilder,
     required this.onSelected,
     this.height = 34,
+    this.pillShape = false,
   });
 
   final List<T> items;
@@ -596,18 +1170,21 @@ class MacGlassSegmentedControl<T> extends StatelessWidget {
   final String Function(T item) labelBuilder;
   final ValueChanged<T> onSelected;
   final double height;
+  final bool pillShape;
 
   @override
   Widget build(BuildContext context) {
     final tokens = MacGlassTokens.of(context);
     final selectedIndex = items.indexOf(selected).clamp(0, items.length - 1);
+    final outerRadius = pillShape ? MacGlassRadii.pill : MacGlassRadii.nav;
+    final thumbRadius = pillShape ? MacGlassRadii.pill : MacGlassRadii.chip;
 
     return Container(
       height: height,
       padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         color: tokens.sunkenWell,
-        borderRadius: BorderRadius.circular(MacGlassRadii.nav),
+        borderRadius: BorderRadius.circular(outerRadius),
         border: Border.all(color: tokens.sunkenBorder, width: 0.75),
       ),
       child: LayoutBuilder(
@@ -616,42 +1193,43 @@ class MacGlassSegmentedControl<T> extends StatelessWidget {
           final slotWidth = constraints.maxWidth / count;
           return Stack(
             children: [
+              // Spring physics sliding Liquid Glass thumb
               AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+                duration: const Duration(milliseconds: 340),
+                curve: Curves.easeOutBack,
                 left: selectedIndex * slotWidth,
                 top: 0,
                 bottom: 0,
                 width: slotWidth,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(MacGlassRadii.chip),
+                    borderRadius: BorderRadius.circular(thumbRadius),
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: tokens.isDark
                           ? [
-                              Colors.white.withValues(alpha: 0.16),
-                              Colors.white.withValues(alpha: 0.10),
+                              Colors.white.withValues(alpha: 0.24),
+                              Colors.white.withValues(alpha: 0.11),
                             ]
                           : [
-                              Colors.white.withValues(alpha: 0.96),
+                              Colors.white.withValues(alpha: 0.98),
                               Colors.white.withValues(alpha: 0.84),
                             ],
                     ),
                     border: Border.all(
                       color: tokens.isDark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : Colors.black.withValues(alpha: 0.06),
+                          ? Colors.white.withValues(alpha: 0.26)
+                          : Colors.black.withValues(alpha: 0.08),
                       width: 0.75,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(
-                          alpha: tokens.isDark ? 0.28 : 0.08,
+                          alpha: tokens.isDark ? 0.30 : 0.09,
                         ),
-                        blurRadius: 6,
-                        offset: const Offset(0, 1.5),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
@@ -702,7 +1280,8 @@ class MacGlassSegmentedControl<T> extends StatelessWidget {
   }
 }
 
-/// Compact macOS Tahoe capsule pill (Live Status Pill, ⌘K search, badges).
+/// Compact macOS 26 Tahoe Liquid Glass capsule pill (Live Status Pill, ⌘K,
+/// toolbar buttons, and speedtest pill) with jelly spring press & specular rim.
 class MacGlassPill extends StatefulWidget {
   const MacGlassPill({
     super.key,
@@ -710,12 +1289,14 @@ class MacGlassPill extends StatefulWidget {
     this.onTap,
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     this.accentTint,
+    this.useBackdrop = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final Color? accentTint;
+  final bool useBackdrop;
 
   @override
   State<MacGlassPill> createState() => _MacGlassPillState();
@@ -723,49 +1304,85 @@ class MacGlassPill extends StatefulWidget {
 
 class _MacGlassPillState extends State<MacGlassPill> {
   bool _hovered = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final tokens = MacGlassTokens.of(context);
-    final baseFill = tokens.isDark
-        ? Colors.white.withValues(alpha: _hovered ? 0.13 : 0.08)
-        : Colors.white.withValues(alpha: _hovered ? 0.88 : 0.72);
-    final fill = widget.accentTint != null
-        ? Color.alphaBlend(widget.accentTint!.withValues(alpha: 0.12), baseFill)
-        : baseFill;
+    final reduced = MacWindowVisualState.reduceTransparency.value;
+    final baseTop = tokens.isDark
+        ? Colors.white.withValues(alpha: _hovered ? 0.18 : 0.11)
+        : Colors.white.withValues(alpha: _hovered ? 0.92 : 0.78);
+    final baseBottom = tokens.isDark
+        ? Colors.white.withValues(alpha: _hovered ? 0.10 : 0.06)
+        : Colors.white.withValues(alpha: _hovered ? 0.80 : 0.62);
+    final fillTop = widget.accentTint != null
+        ? Color.alphaBlend(widget.accentTint!.withValues(alpha: 0.16), baseTop)
+        : baseTop;
+    final fillBottom = widget.accentTint != null
+        ? Color.alphaBlend(
+            widget.accentTint!.withValues(alpha: 0.09),
+            baseBottom,
+          )
+        : baseBottom;
 
     Widget content = AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 140),
       padding: widget.padding,
       decoration: BoxDecoration(
-        color: fill,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [fillTop, fillBottom],
+        ),
         borderRadius: BorderRadius.circular(MacGlassRadii.pill),
         border: Border.all(
           color: widget.accentTint != null
-              ? widget.accentTint!.withValues(alpha: 0.28)
+              ? widget.accentTint!.withValues(alpha: 0.36)
               : tokens.hairlineBorder,
           width: 0.75,
         ),
         boxShadow: [
           BoxShadow(
             color: tokens.contactShadow,
-            blurRadius: 6,
-            offset: const Offset(0, 1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: widget.child,
     );
 
-    if (widget.onTap != null) {
-      content = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+    if (widget.useBackdrop && !reduced) {
+      content = ClipRRect(
+        borderRadius: BorderRadius.circular(MacGlassRadii.pill),
+        child: BackdropFilter.grouped(
+          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
           child: content,
+        ),
+      );
+    }
+
+    if (widget.onTap != null) {
+      content = AnimatedScale(
+        scale: _pressed ? 0.955 : 1.0,
+        duration: Duration(milliseconds: _pressed ? 85 : 210),
+        curve: _pressed ? Curves.easeOut : Curves.easeOutBack,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() {
+            _hovered = false;
+            _pressed = false;
+          }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTap: widget.onTap,
+            child: content,
+          ),
         ),
       );
     }

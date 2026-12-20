@@ -20,6 +20,7 @@ export 'launch.dart';
 export 'link.dart';
 export 'lock.dart';
 export 'mac_glass.dart';
+export 'mac_icons.dart';
 export 'measure.dart';
 export 'migration.dart';
 export 'mixin.dart';

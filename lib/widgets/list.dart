@@ -515,6 +515,9 @@ class CommonSwitch extends StatelessWidget {
     if (system.isAndroid) {
       return MobileV4LiquidSwitch(value: value, onChanged: onChanged);
     }
+    if (system.isMacOS) {
+      return MacGlassToggle(value: value, onChanged: onChanged);
+    }
     return Switch(value: value, onChanged: onChanged);
   }
 }

@@ -142,44 +142,34 @@ class ConnectionHeroSurface extends StatelessWidget {
         final stacked = width < 720;
         if (system.isMacOS) {
           final tokens = MacGlassTokens.of(context);
-          final auraColor = connected
+          final ctaColor = isStart
               ? const Color(0xFF34C759)
-              : (isStart ? const Color(0xFFFF9500) : tokens.accent);
-          return MacGlassSurface(
+              : tokens.accent;
+          return MacContentSurface(
             radius: MacGlassRadii.hero,
-            accentTint: tokens.accent,
-            accentTintAlpha: tokens.isDark ? 0.08 : 0.05,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: tokens.isDark
-                  ? [
-                      Color.alphaBlend(
-                        tokens.accent.withValues(alpha: 0.22),
-                        tokens.cardTop,
-                      ),
-                      tokens.cardBottom,
-                      Color.alphaBlend(
-                        auraColor.withValues(alpha: 0.14),
-                        tokens.cardBottom,
-                      ),
-                    ]
-                  : [
-                      Color.alphaBlend(
-                        tokens.accent.withValues(alpha: 0.14),
-                        tokens.cardTop,
-                      ),
-                      tokens.cardTop,
-                      Color.alphaBlend(
-                        auraColor.withValues(alpha: 0.10),
-                        tokens.cardBottom,
-                      ),
-                    ],
-              stops: const [0, 0.55, 1],
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Row(
               children: [
+                // Liquid Glass Main Connect Button with cursor specular follow & jelly press
+                MacGlassSurface(
+                  radius: 16,
+                  blur: true,
+                  blurSigma: 22,
+                  shadow: false,
+                  accentTint: ctaColor,
+                  accentTintAlpha: tokens.isDark ? 0.28 : 0.16,
+                  borderColor: ctaColor.withValues(alpha: 0.52),
+                  padding: const EdgeInsets.all(14),
+                  onTap: onToggle,
+                  child: MacIcon(
+                    MacSFSymbols.power,
+                    fallback: isStart ? QuanXIcons.pause : QuanXIcons.play,
+                    size: 22,
+                    weight: 'semibold',
+                    color: ctaColor,
+                  ),
+                ),
+                const SizedBox(width: 16),
                 Expanded(
                   child: _StatusBlock(
                     statusText: statusText,
@@ -204,7 +194,7 @@ class ConnectionHeroSurface extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: connected
-                              ? tokens.accent
+                              ? const Color(0xFF34C759)
                               : quanX.textTertiary,
                         ),
                       ),
@@ -220,12 +210,6 @@ class ConnectionHeroSurface extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                _ActionButton(
-                  isStart: isStart,
-                  actionLabel: actionLabel,
-                  onToggle: onToggle,
                 ),
               ],
             ),

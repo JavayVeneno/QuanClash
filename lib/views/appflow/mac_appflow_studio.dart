@@ -284,7 +284,12 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(QuanXIcons.plus, size: 13.5, color: tokens.accent),
+              MacIcon(
+                MacSFSymbols.plus,
+                fallback: QuanXIcons.plus,
+                size: 13,
+                color: tokens.accent,
+              ),
               const SizedBox(width: 5),
               Text(
                 '添加应用',
@@ -311,9 +316,8 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     required Map<String, AppFlowSessionState> sessions,
     required int totalManaged,
   }) {
-    return MacGlassSurface(
+    return MacContentSurface(
       radius: MacGlassRadii.card,
-      enableHoverSheen: false,
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
@@ -333,7 +337,12 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   ),
                   child: Row(
                     children: [
-                      Icon(QuanXIcons.search, size: 13.5, color: qx.textTertiary),
+                      MacIcon(
+                        MacSFSymbols.search,
+                        fallback: QuanXIcons.search,
+                        size: 13,
+                        color: qx.textTertiary,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: TextField(
@@ -634,11 +643,11 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     required bool tunEnabled,
   }) {
     if (app == null || session == null) {
-      return MacGlassSurface(
+      return MacContentSurface(
         radius: MacGlassRadii.card,
         child: Center(
           child: Text(
-            '请从左侧选择一个 macOS 应用以绑定独立出口策略',
+            '从左侧选择应用以绑定独立出站',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: qx.textSecondary,
             ),
@@ -664,9 +673,8 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
           t.subtitle.toLowerCase().contains(targetQuery);
     }).toList();
 
-    return MacGlassSurface(
+    return MacContentSurface(
       radius: MacGlassRadii.card,
-      enableHoverSheen: false,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -799,9 +807,10 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Icon(
-                        QuanXIcons.trash2,
-                        size: 15,
+                      child: MacIcon(
+                        MacSFSymbols.trash,
+                        fallback: QuanXIcons.trash2,
+                        size: 14.5,
                         color: qx.textTertiary,
                       ),
                     ),
@@ -997,9 +1006,10 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                           ],
                           if (isSelected) ...[
                             const SizedBox(width: 5),
-                            Icon(
-                              QuanXIcons.check,
-                              size: 13.5,
+                            MacIcon(
+                              MacSFSymbols.check,
+                              fallback: QuanXIcons.check,
+                              size: 13,
                               color: tokens.accent,
                             ),
                           ],

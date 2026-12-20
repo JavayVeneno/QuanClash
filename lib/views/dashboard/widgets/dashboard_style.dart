@@ -43,6 +43,7 @@ class DashboardIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sfSymbol = system.isMacOS ? MacSFSymbols.fromIconData(icon) : null;
     return Container(
       width: size,
       height: size,
@@ -50,7 +51,11 @@ class DashboardIconTile extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(size * 0.29),
       ),
-      child: Icon(icon, size: size * 0.48, color: color),
+      child: Center(
+        child: sfSymbol != null
+            ? MacIcon(sfSymbol, fallback: icon, size: size * 0.48, color: color)
+            : Icon(icon, size: size * 0.48, color: color),
+      ),
     );
   }
 }
@@ -109,7 +114,8 @@ class DashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (system.isMacOS) {
-      return MacGlassSurface(
+      // Strictly Content Layer: crisp high-contrast surface (no glass-on-glass).
+      return MacContentSurface(
         radius: MacGlassRadii.card,
         padding: padding,
         onTap: onPressed,

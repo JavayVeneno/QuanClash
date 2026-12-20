@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/panel/panel_state.dart';
+import 'package:quanclash/widgets/text.dart';
 
 import 'panel_body.dart';
 
@@ -123,7 +124,8 @@ class MacPopoverPanelBody extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     _PopoverMiniIconButton(
-                      icon: QuanXIcons.settings,
+                      symbol: MacSFSymbols.settings,
+                      fallback: QuanXIcons.settings,
                       tooltip: l10n.settings,
                       onTap: () => actions.onOpenMain(PageLabel.settings),
                     ),
@@ -171,12 +173,10 @@ class MacPopoverPanelBody extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            _PopoverCircleAction(
-                              icon: state.isStart
-                                  ? QuanXIcons.pause
-                                  : QuanXIcons.play,
-                              active: state.isStart,
-                              onTap: actions.onToggleStart,
+                            MacGlassToggle(
+                              value: state.isStart,
+                              activeColor: const Color(0xFF34C759),
+                              onChanged: (_) => actions.onToggleStart(),
                             ),
                           ],
                         ),
@@ -187,6 +187,7 @@ class MacPopoverPanelBody extends StatelessWidget {
                         items: Mode.values,
                         selected: state.outboundMode,
                         height: 32,
+                        pillShape: true,
                         labelBuilder: (m) => Intl.message(m.name),
                         onSelected: actions.onModeChanged,
                       ),
@@ -196,7 +197,8 @@ class MacPopoverPanelBody extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _ControlCenterTile(
-                              icon: QuanXIcons.shuffle,
+                              symbol: MacSFSymbols.proxies,
+                              fallback: QuanXIcons.shuffle,
                               title: l10n.systemProxy,
                               subtitle: state.systemProxy
                                   ? (state.port > 0
@@ -213,7 +215,8 @@ class MacPopoverPanelBody extends StatelessWidget {
                           const SizedBox(width: 9),
                           Expanded(
                             child: _ControlCenterTile(
-                              icon: QuanXIcons.shield,
+                              symbol: MacSFSymbols.quality,
+                              fallback: QuanXIcons.shield,
                               title: l10n.tun,
                               subtitle: state.tun ? 'VIF · utun 已接管' : 'VIF · 未开启',
                               active: state.tun,
@@ -355,7 +358,8 @@ class MacPopoverPanelBody extends StatelessWidget {
 
 class _ControlCenterTile extends StatefulWidget {
   const _ControlCenterTile({
-    required this.icon,
+    required this.symbol,
+    required this.fallback,
     required this.title,
     required this.subtitle,
     required this.active,
@@ -363,7 +367,8 @@ class _ControlCenterTile extends StatefulWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final String symbol;
+  final IconData fallback;
   final String title;
   final String subtitle;
   final bool active;
@@ -430,12 +435,15 @@ class _ControlCenterTileState extends State<_ControlCenterTile> {
                             ? Colors.white.withValues(alpha: 0.12)
                             : Colors.black.withValues(alpha: 0.07)),
                 ),
-                child: Icon(
-                  widget.icon,
-                  size: 14.5,
-                  color: widget.active
-                      ? Colors.white
-                      : context.quanX.textSecondary,
+                child: Center(
+                  child: MacIcon(
+                    widget.symbol,
+                    fallback: widget.fallback,
+                    size: 14,
+                    color: widget.active
+                        ? Colors.white
+                        : context.quanX.textSecondary,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -534,7 +542,7 @@ class _QuickProxyRowState extends State<_QuickProxyRow> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: EmojiText(
                   widget.proxy.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -559,7 +567,12 @@ class _QuickProxyRowState extends State<_QuickProxyRow> {
               ],
               if (widget.selected) ...[
                 const SizedBox(width: 6),
-                Icon(QuanXIcons.check, size: 13, color: tokens.accent),
+                MacIcon(
+                  MacSFSymbols.check,
+                  fallback: QuanXIcons.check,
+                  size: 12.5,
+                  color: tokens.accent,
+                ),
               ],
             ],
           ),
@@ -569,54 +582,16 @@ class _QuickProxyRowState extends State<_QuickProxyRow> {
   }
 }
 
-class _PopoverCircleAction extends StatelessWidget {
-  const _PopoverCircleAction({
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = MacGlassTokens.of(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active
-                ? (tokens.isDark
-                      ? Colors.white.withValues(alpha: 0.14)
-                      : Colors.black.withValues(alpha: 0.07))
-                : tokens.accent,
-          ),
-          child: Icon(
-            icon,
-            size: 13.5,
-            color: active ? context.quanX.textPrimary : Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _PopoverMiniIconButton extends StatelessWidget {
   const _PopoverMiniIconButton({
-    required this.icon,
+    required this.symbol,
+    required this.fallback,
     required this.tooltip,
     required this.onTap,
   });
 
-  final IconData icon;
+  final String symbol;
+  final IconData fallback;
   final String tooltip;
   final VoidCallback onTap;
 
@@ -630,7 +605,12 @@ class _PopoverMiniIconButton extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(4),
-            child: Icon(icon, size: 15, color: context.quanX.textSecondary),
+            child: MacIcon(
+              symbol,
+              fallback: fallback,
+              size: 14.5,
+              color: context.quanX.textSecondary,
+            ),
           ),
         ),
       ),

@@ -210,6 +210,22 @@ class CommonPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      return MacGlassSurface(
+        radius: MacGlassRadii.popover,
+        blur: true,
+        blurSigma: 26,
+        enableHoverSheen: true,
+        child: IntrinsicWidth(
+          child: _CommonPopupMenuItems(
+            items: items,
+            minWidth: minWidth,
+            minItemVerticalPadding: minItemVerticalPadding,
+            fontSize: fontSize,
+          ),
+        ),
+      );
+    }
     return GlassPanel(
       radius: 16,
       blurSigma: 20,
@@ -296,12 +312,21 @@ class _CommonPopupMenuItemsState extends State<_CommonPopupMenuItems> {
           mainAxisSize: MainAxisSize.max,
           children: [
             if (item.icon != null) ...[
-              Icon(
-                item.icon,
-                size: widget.fontSize + 4,
-                color: foregroundColor,
-              ),
-              const SizedBox(width: 16),
+              if (system.isMacOS &&
+                  MacSFSymbols.fromIconData(item.icon!) != null)
+                MacIcon(
+                  MacSFSymbols.fromIconData(item.icon!)!,
+                  fallback: item.icon!,
+                  size: widget.fontSize + 1,
+                  color: foregroundColor,
+                )
+              else
+                Icon(
+                  item.icon,
+                  size: widget.fontSize + 4,
+                  color: foregroundColor,
+                ),
+              const SizedBox(width: 14),
             ],
             Flexible(
               child: Text(

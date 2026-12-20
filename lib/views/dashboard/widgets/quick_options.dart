@@ -203,9 +203,10 @@ class _CardSwitchTrailing extends StatelessWidget {
             radius: 14,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Icon(
-                QuanXIcons.ellipsisVertical,
-                size: 16,
+              child: MacIcon(
+                MacSFSymbols.more,
+                fallback: QuanXIcons.ellipsisVertical,
+                size: 15,
                 color: context.quanX.textTertiary,
               ),
             ),

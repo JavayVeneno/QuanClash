@@ -55,13 +55,16 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 
   Future<void> _initMacOSGlass() async {
-    await windowExtManager.configureMacOSGlass(
-      titlebarHeight: 52,
-      sidebarWidth: 220,
-    );
     final visual = await windowExtManager.getWindowVisualState();
     MacWindowVisualState.isKeyWindow.value = visual.isKeyWindow;
     MacWindowVisualState.reduceTransparency.value = visual.reduceTransparency;
+    MacWindowVisualState.osMajorVersion.value = visual.osMajorVersion;
+    MacWindowVisualState.windowCornerRadius.value = visual.windowCornerRadius;
+    await windowExtManager.configureMacOSGlass(
+      titlebarHeight: 52,
+      sidebarWidth: 224,
+      railMargin: MacWindowVisualState.railMargin,
+    );
   }
 
   @override

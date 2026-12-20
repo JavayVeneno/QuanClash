@@ -95,7 +95,12 @@ class ProxyCard extends ConsumerWidget {
                     child: delay == 0
                         ? const CircularProgressIndicator(strokeWidth: 2)
                         : IconButton(
-                            icon: const Icon(QuanXIcons.zap),
+                            icon: MacIcon(
+                              MacSFSymbols.delayTest,
+                              fallback: QuanXIcons.zap,
+                              size: globalState.measure.labelSmallHeight - 1,
+                              color: context.quanX.textSecondary,
+                            ),
                             iconSize: globalState.measure.labelSmallHeight,
                             padding: EdgeInsets.zero,
                             constraints: BoxConstraints.tightFor(
@@ -256,16 +261,10 @@ class ProxyCard extends ConsumerWidget {
       ],
     );
     if (system.isMacOS) {
-      final tokens = MacGlassTokens.of(context);
-      return MacGlassSurface(
-        radius: MacGlassRadii.panel,
-        shadow: false,
-        enableHoverSheen: true,
-        accentTint: selected ? tokens.accent : null,
-        accentTintAlpha: selected ? (tokens.isDark ? 0.18 : 0.10) : 0.02,
-        borderColor: selected
-            ? tokens.accent.withValues(alpha: 0.65)
-            : tokens.hairlineBorder,
+      // Strictly Content Layer (crisp high-contrast surface, zero glass-on-glass).
+      return MacContentSurface(
+        radius: MacGlassRadii.card,
+        selected: selected,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         onTap: () {
           _changeProxy(ref);
@@ -379,15 +378,9 @@ class ProxyRow extends ConsumerWidget {
         : selected;
     if (system.isMacOS) {
       final tokens = MacGlassTokens.of(context);
-      return MacGlassSurface(
+      return MacContentSurface(
         radius: MacGlassRadii.nav,
-        shadow: false,
-        enableHoverSheen: true,
-        accentTint: selected ? tokens.accent : null,
-        accentTintAlpha: selected ? (tokens.isDark ? 0.18 : 0.10) : 0.02,
-        borderColor: selected
-            ? tokens.accent.withValues(alpha: 0.65)
-            : tokens.hairlineBorder,
+        selected: selected,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         onTap: () {
           changeProxyForNode(ref, groupName, proxy, groupType);
@@ -397,9 +390,10 @@ class ProxyRow extends ConsumerWidget {
           child: Row(
             children: [
               if (showMark) ...[
-                Icon(
-                  QuanXIcons.check,
-                  size: 14,
+                MacIcon(
+                  MacSFSymbols.check,
+                  fallback: QuanXIcons.check,
+                  size: 13.5,
                   color: tokens.accent,
                 ),
                 const SizedBox(width: 6),
@@ -527,7 +521,12 @@ class _ProxyRowDelay extends ConsumerWidget {
                 child: delay == 0
                     ? const CircularProgressIndicator(strokeWidth: 2)
                     : IconButton(
-                        icon: const Icon(QuanXIcons.zap),
+                        icon: MacIcon(
+                          MacSFSymbols.delayTest,
+                          fallback: QuanXIcons.zap,
+                          size: 14,
+                          color: context.quanX.textSecondary,
+                        ),
                         iconSize: 15,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(
@@ -642,7 +641,12 @@ class ProxyQualityButton extends ConsumerWidget {
         onPressed: () {
           openNodeQualityDialog(context, ref, proxyName);
         },
-        icon: const Icon(QuanXIcons.shield),
+        icon: MacIcon(
+          MacSFSymbols.quality,
+          fallback: QuanXIcons.shield,
+          size: size,
+          color: context.quanX.textTertiary,
+        ),
       ),
     );
   }
