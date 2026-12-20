@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -91,6 +92,11 @@ class WindowController {
 
   /// Destroys the native window and its Flutter engine.
   Future<void> close() => _callWindowMethod('window_close', {});
+
+  /// Repositions and resizes the native window (top-left logical coordinates).
+  Future<void> setFrame(Rect frame) => _callWindowMethod('window_set_frame', {
+        'frame': [frame.left, frame.top, frame.width, frame.height],
+      });
 
   @optionalTypeArgs
   Future<T?> invokeMethod<T>(String method, [dynamic arguments]) =>

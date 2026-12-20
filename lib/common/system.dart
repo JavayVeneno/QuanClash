@@ -42,20 +42,20 @@ class System {
   }
 
   Future<bool> checkIsAdmin() async {
-    final corePath = appPath.corePath.replaceAll(' ', '\\\\ ');
+    final corePath = appPath.corePath;
     if (system.isWindows) {
       final result = await windows?.checkService();
       return result == WindowsHelperServiceStatus.running;
     } else if (system.isMacOS) {
       final result = await Process.run('stat', ['-f', '%Su:%Sg %Sp', corePath]);
-      final output = result.stdout.trim();
+      final output = result.stdout.toString().trim();
       if (output.startsWith('root:admin') && output.contains('rws')) {
         return true;
       }
       return false;
     } else if (Platform.isLinux) {
       final result = await Process.run('stat', ['-c', '%U:%G %A', corePath]);
-      final output = result.stdout.trim();
+      final output = result.stdout.toString().trim();
       if (output.startsWith('root:') && output.contains('rws')) {
         return true;
       }
@@ -372,16 +372,17 @@ class MacOS {
     final currentServiceNameLine = currentService
         .split('\n')
         .firstWhere(
-          (line) => RegExp(r'^\(\d+\).*').hasMatch(line),
+          (line) => RegExp(r'^\(\d+\)\s+').hasMatch(line.trim()),
           orElse: () => '',
         );
-    final currentServiceNameLineSplits = currentServiceNameLine.trim().split(
-      ' ',
+    final match = RegExp(r'^\(\d+\)\s+(.+)$').firstMatch(
+      currentServiceNameLine.trim(),
     );
-    if (currentServiceNameLineSplits.length < 2) {
+    if (match == null) {
       return null;
     }
-    return currentServiceNameLineSplits[1];
+    final name = match.group(1)?.trim() ?? '';
+    return name.isEmpty ? null : name;
   }
 
   Future<List<String>?> get systemDns async {
@@ -395,31 +396,37 @@ class MacOS {
     ]);
     final output = result.stdout.toString().trim();
     if (output.startsWith("There aren't any DNS Servers set on")) {
-      originDns = [];
-    } else {
-      originDns = output.split('\n');
+      return [];
     }
-    return originDns;
+    return output
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
   }
 
-  Future<void> updateDns(bool restore) async {
+  Future<void> updateDns(bool restore, {String fallbackDns = '223.5.5.5'}) async {
     final serviceName = await defaultServiceName;
     if (serviceName == null) {
       return;
     }
     List<String>? nextDns;
     if (restore) {
-      nextDns = originDns;
-    } else {
-      final originDns = await systemDns;
       if (originDns == null) {
         return;
       }
-      const needAddDns = '223.5.5.5';
-      if (originDns.contains(needAddDns)) {
+      nextDns = originDns;
+      originDns = null;
+    } else {
+      final current = await systemDns;
+      if (current == null) {
         return;
       }
-      nextDns = List.from(originDns)..add(needAddDns);
+      originDns ??= List<String>.from(current);
+      if (current.contains(fallbackDns)) {
+        return;
+      }
+      nextDns = List<String>.from(current)..add(fallbackDns);
     }
     if (nextDns == null) {
       return;

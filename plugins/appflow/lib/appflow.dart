@@ -10,6 +10,14 @@ class AppFlowPluginClient {
     return AppFlowPlatform.instance.discoverInstalledApps();
   }
 
+  Future<List<AppFlowDiscoveredApp>> listRunningApps() {
+    return AppFlowPlatform.instance.listRunningApps();
+  }
+
+  Future<int> launchApp(String path) {
+    return AppFlowPlatform.instance.launchApp(path);
+  }
+
   Future<AppFlowExecutableInspection> inspectExecutable(String path) {
     return AppFlowPlatform.instance.inspectExecutable(path);
   }
@@ -59,4 +67,6 @@ class AppFlowPluginClient {
   }
 }
 
-final appFlowClient = Platform.isWindows ? AppFlowPluginClient() : null;
+final appFlowClient = (Platform.isWindows || Platform.isMacOS)
+    ? AppFlowPluginClient()
+    : null;

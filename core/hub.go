@@ -48,6 +48,7 @@ func handleInitClash(paramsString string) bool {
 	connectionUpdates.reset()
 	trafficClassPolicy.reset(false)
 	appFlowListeners.resetAllLocked()
+	appFlowRules.resetLocked()
 	isInit = true
 	return isInit
 }
@@ -92,6 +93,7 @@ func handleShutdown() bool {
 	trafficClassPolicy.reset(false)
 	connectionUpdates.reset()
 	appFlowListeners.resetAllLocked()
+	appFlowRules.resetLocked()
 	stopListeners()
 	executor.Shutdown()
 	handleForceGC()

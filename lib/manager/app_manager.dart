@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import 'mac_unified_shell.dart';
 import 'window_manager.dart';
 
 class AppStateManager extends ConsumerStatefulWidget {
@@ -169,11 +170,21 @@ class _AppTopNavContainerState extends ConsumerState<AppTopNavContainer> {
   Widget build(BuildContext context) {
     final navigationState = ref.watch(navigationStateProvider);
     final navigationItems = navigationState.navigationItems;
+    final currentIndex = navigationState.currentIndex;
+    if (system.isMacOS) {
+      return MacUnifiedShell(
+        items: navigationItems,
+        currentIndex: currentIndex,
+        onSelected: (index) {
+          _handleToPage(navigationItems[index].label);
+        },
+        child: widget.child,
+      );
+    }
     final isMobileView = navigationState.viewMode == ViewMode.mobile;
     if (isMobileView) {
       return widget.child;
     }
-    final currentIndex = navigationState.currentIndex;
     // 最大化时导航切到左侧，否则保留顶部导航。
     final useSideNav =
         system.isDesktop && ref.watch(isMaximizedProvider);

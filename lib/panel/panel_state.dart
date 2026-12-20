@@ -1,5 +1,21 @@
 import 'package:quanclash/enum/enum.dart';
 
+class PanelQuickProxy {
+  const PanelQuickProxy({required this.name, this.delay});
+
+  final String name;
+  final int? delay;
+
+  Map<String, dynamic> toJson() => {'name': name, 'delay': delay};
+
+  factory PanelQuickProxy.fromJson(Map<String, dynamic> json) {
+    return PanelQuickProxy(
+      name: json['name'] as String? ?? '',
+      delay: (json['delay'] as num?)?.toInt(),
+    );
+  }
+}
+
 /// 托盘面板窗口与主引擎之间同步的一份只读状态快照。
 ///
 /// 面板运行在独立的 Flutter 引擎里,拿不到主引擎的 Riverpod 容器,因此由主
@@ -25,6 +41,7 @@ class PanelState {
     this.primaryColor,
     this.schemeVariant = 'content',
     this.pureBlack = false,
+    this.quickProxies = const [],
   });
 
   final bool isStart;
@@ -48,6 +65,7 @@ class PanelState {
   final int? primaryColor;
   final String schemeVariant;
   final bool pureBlack;
+  final List<PanelQuickProxy> quickProxies;
 
   Mode get outboundMode =>
       mode >= 0 && mode < Mode.values.length ? Mode.values[mode] : Mode.rule;
@@ -72,6 +90,7 @@ class PanelState {
     int? primaryColor,
     String? schemeVariant,
     bool? pureBlack,
+    List<PanelQuickProxy>? quickProxies,
   }) {
     return PanelState(
       isStart: isStart ?? this.isStart,
@@ -93,6 +112,7 @@ class PanelState {
       primaryColor: primaryColor ?? this.primaryColor,
       schemeVariant: schemeVariant ?? this.schemeVariant,
       pureBlack: pureBlack ?? this.pureBlack,
+      quickProxies: quickProxies ?? this.quickProxies,
     );
   }
 
@@ -117,10 +137,25 @@ class PanelState {
       'primaryColor': primaryColor,
       'schemeVariant': schemeVariant,
       'pureBlack': pureBlack,
+      'quickProxies': quickProxies.map((e) => e.toJson()).toList(),
     };
   }
 
   factory PanelState.fromJson(Map<String, dynamic> json) {
+    final rawProxies = json['quickProxies'];
+    final quickProxies = <PanelQuickProxy>[];
+    if (rawProxies is List) {
+      for (final item in rawProxies) {
+        if (item is Map) {
+          final parsed = PanelQuickProxy.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (parsed.name.isNotEmpty) {
+            quickProxies.add(parsed);
+          }
+        }
+      }
+    }
     return PanelState(
       isStart: json['isStart'] as bool? ?? false,
       coreStatus: json['coreStatus'] as String? ?? 'disconnected',
@@ -141,6 +176,7 @@ class PanelState {
       primaryColor: (json['primaryColor'] as num?)?.toInt(),
       schemeVariant: json['schemeVariant'] as String? ?? 'content',
       pureBlack: json['pureBlack'] as bool? ?? false,
+      quickProxies: List.unmodifiable(quickProxies),
     );
   }
 }
@@ -151,6 +187,7 @@ abstract class PanelCommand {
   static const setMode = 'setMode';
   static const setSystemProxy = 'setSystemProxy';
   static const setTun = 'setTun';
+  static const selectProxy = 'selectProxy';
   static const openMain = 'openMain';
   static const hide = 'hide';
   static const exit = 'exit';

@@ -175,6 +175,24 @@ func handleAction(action *Action, result ActionResult) {
 	case getAppFlowListenersMethod:
 		result.success(handleGetAppFlowListeners())
 		return
+	case setAppFlowRulesMethod:
+		snapshot, err := handleSetAppFlowRules(action.Data)
+		if err != nil {
+			switch err {
+			case errAppFlowCoreInactive:
+				result.error("appflow core inactive")
+			case errAppFlowRulesLimitReached:
+				result.error("appflow rules limit reached")
+			default:
+				result.error(fmt.Sprintf("appflow rules update failed: %v", err))
+			}
+			return
+		}
+		result.success(snapshot)
+		return
+	case getAppFlowRulesMethod:
+		result.success(handleGetAppFlowRules())
+		return
 	case closeConnectionsMethod:
 		result.success(handleCloseConnections())
 		return

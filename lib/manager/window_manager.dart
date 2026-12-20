@@ -46,9 +46,32 @@ class _WindowContainerState extends ConsumerState<WindowManager>
     }
     windowExtManager.addListener(this);
     windowManager.addListener(this);
+    if (system.isMacOS) {
+      _initMacOSGlass();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncMaximized();
     });
+  }
+
+  Future<void> _initMacOSGlass() async {
+    await windowExtManager.configureMacOSGlass(
+      titlebarHeight: 52,
+      sidebarWidth: 220,
+    );
+    final visual = await windowExtManager.getWindowVisualState();
+    MacWindowVisualState.isKeyWindow.value = visual.isKeyWindow;
+    MacWindowVisualState.reduceTransparency.value = visual.reduceTransparency;
+  }
+
+  @override
+  void onWindowKeyStateChanged(bool isKeyWindow) {
+    MacWindowVisualState.isKeyWindow.value = isKeyWindow;
+  }
+
+  @override
+  void onReduceTransparencyChanged(bool reduceTransparency) {
+    MacWindowVisualState.reduceTransparency.value = reduceTransparency;
   }
 
   Future<void> _syncMaximized() async {
@@ -180,9 +203,8 @@ class WindowHeaderContainer extends StatelessWidget {
         }
         return Consumer(
           builder: (_, ref, child) {
-            final isMobileView = ref.watch(isMobileViewProvider);
-            final version = ref.watch(versionProvider);
-            if ((version <= 10 || !isMobileView) && system.isMacOS) {
+            if (system.isMacOS) {
+              // macOS uses the unified 52pt split-view toolbar inside AppTopNavContainer.
               return child!;
             }
             return Stack(

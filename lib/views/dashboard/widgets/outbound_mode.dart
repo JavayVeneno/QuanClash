@@ -120,6 +120,20 @@ class OutboundModeV2 extends StatelessWidget {
             final mode = ref.watch(
               patchClashConfigProvider.select((state) => state.mode),
             );
+            if (system.isMacOS) {
+              return Padding(
+                padding: const EdgeInsets.all(12),
+                child: Center(
+                  child: MacGlassSegmentedControl<Mode>(
+                    items: Mode.values,
+                    selected: mode,
+                    height: 38,
+                    labelBuilder: (item) => Intl.message(item.name),
+                    onSelected: _handleChangeMode,
+                  ),
+                ),
+              );
+            }
             final thumbColor = DashboardPalette.surface(context);
             return LayoutBuilder(
               builder: (_, constraints) {

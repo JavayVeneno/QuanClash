@@ -104,6 +104,14 @@ class PanelView extends ConsumerWidget {
       primaryColor: themeProps.primaryColor,
       schemeVariant: themeProps.schemeVariant.name,
       pureBlack: themeProps.pureBlack,
+      quickProxies: [
+        if (group != null)
+          for (final item in group.all.take(12))
+            PanelQuickProxy(
+              name: item.name,
+              delay: delayMap[testUrl]?[item.name],
+            ),
+      ],
     );
 
     final actions = PanelActions(
@@ -126,6 +134,14 @@ class PanelView extends ConsumerWidget {
         ref
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: value));
+      },
+      onSelectProxy: (groupName, proxyName) {
+        ref
+            .read(profilesActionProvider.notifier)
+            .updateCurrentSelectedMap(groupName, proxyName);
+        ref
+            .read(proxiesActionProvider.notifier)
+            .changeProxy(groupName: groupName, proxyName: proxyName);
       },
       onOpenMain: (pageLabel) => _handleOpen(ref, pageLabel),
       onHide: () => window?.hide(),

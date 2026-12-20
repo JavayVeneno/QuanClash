@@ -285,6 +285,8 @@ const _$ActionMethodEnumMap = {
   ActionMethod.openAppFlowListener: 'openAppFlowListener',
   ActionMethod.closeAppFlowListener: 'closeAppFlowListener',
   ActionMethod.getAppFlowListeners: 'getAppFlowListeners',
+  ActionMethod.setAppFlowRules: 'setAppFlowRules',
+  ActionMethod.getAppFlowRules: 'getAppFlowRules',
   ActionMethod.closeConnections: 'closeConnections',
   ActionMethod.resetConnections: 'resetConnections',
   ActionMethod.closeConnection: 'closeConnection',

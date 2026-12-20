@@ -5,7 +5,6 @@ public class FlutterMultiWindowPlugin: NSObject, FlutterPlugin {
 
     private let windowId: WindowId
     private let windowArgument: String
-    
 
     init(window: FlutterWindow) {
         self.windowId = window.windowId
@@ -68,7 +67,6 @@ public class FlutterMultiWindowPlugin: NSObject, FlutterPlugin {
         default:
             result(FlutterMethodNotImplemented)
         }
-
     }
 }
 
@@ -81,7 +79,6 @@ class MultiWindowManager: NSObject {
     var windows: [WindowId: FlutterWindow] = [:]
 
     func AttachWindow(window: NSWindow, registrar: FlutterPluginRegistrar) {
-        // check window exists
         for (_, flutterWindow) in windows {
             if flutterWindow.window == window {
                 return
@@ -99,26 +96,64 @@ class MultiWindowManager: NSObject {
 
     func CreateWindow(arguments: [String: Any?]) -> WindowId {
         let windowId = WindowId.generate()
-
         let config = WindowConfiguration.fromJson(arguments)
 
-        let window = CustomWindow(configuration: config)
+        let window: NSWindow
+        if config.frameless {
+            window = FloatingGlassPanel(configuration: config)
+        } else {
+            window = CustomWindow(configuration: config)
+        }
 
         let project = FlutterDartProject()
         project.dartEntrypointArguments = ["multi_window", windowId, config.arguments]
         let flutterViewController = FlutterViewController(project: project)
         window.contentViewController = flutterViewController
-        window.setFrame(NSRect(x: 0, y: 0, width: 800, height: 600), display: true)
 
-        window.orderFront(nil)
-        window.setIsVisible(!config.hiddenAtLaunch)
+        if config.frameless {
+            flutterViewController.backgroundColor = .clear
+            if let contentView = window.contentView {
+                contentView.wantsLayer = true
+                contentView.layer?.cornerRadius = 18
+                contentView.layer?.masksToBounds = true
+                if #available(macOS 10.15, *) {
+                    contentView.layer?.cornerCurve = .continuous
+                }
+
+                let effectView = NSVisualEffectView(frame: contentView.bounds)
+                effectView.autoresizingMask = [.width, .height]
+                effectView.blendingMode = .behindWindow
+                effectView.material = .popover
+                effectView.state = .active
+                effectView.wantsLayer = true
+                effectView.layer?.cornerRadius = 18
+                effectView.layer?.masksToBounds = true
+                if #available(macOS 10.15, *) {
+                    effectView.layer?.cornerCurve = .continuous
+                }
+                contentView.addSubview(effectView, positioned: .below, relativeTo: contentView.subviews.first)
+            }
+        }
+
+        window.setFrame(config.resolvedAppKitFrame(), display: true)
+        if config.hiddenAtLaunch {
+            window.orderOut(nil)
+            window.setIsVisible(false)
+        } else {
+            window.orderFront(nil)
+            window.setIsVisible(true)
+        }
 
         FlutterMultiWindowPlugin.onWindowCreatedCallback?(flutterViewController)
 
         let registrar = flutterViewController.registrar(forPlugin: "DesktopMultiWindowPlugin")
 
         let flutterWindow = FlutterWindow(
-            windowId: windowId, windowArgument: config.arguments, window: window)
+            windowId: windowId,
+            windowArgument: config.arguments,
+            window: window,
+            isFramelessPanel: config.frameless
+        )
         windows[windowId] = flutterWindow
 
         let channel = registerMultiWindowChannel(window: flutterWindow, with: registrar)
@@ -148,13 +183,16 @@ class MultiWindowManager: NSObject {
         }
     }
 
-    private func notifyWindowsChanged() {
+    func broadcastEvent(_ event: String, data: [String: Any]) {
         for (_, window) in windows {
-            window.notifyWindowEvent("onWindowsChanged", data: [:])
+            window.notifyWindowEvent(event, data: data)
         }
     }
 
-    // register multi window method channel for all engine. include main or created by this plugin
+    private func notifyWindowsChanged() {
+        broadcastEvent("onWindowsChanged", data: [:])
+    }
+
     private func registerMultiWindowChannel(
         window: FlutterWindow, with registrar: FlutterPluginRegistrar
     ) -> FlutterMethodChannel {
@@ -162,10 +200,8 @@ class MultiWindowManager: NSObject {
             name: "mixin.one/desktop_multi_window", binaryMessenger: registrar.messenger)
         registrar.addMethodCallDelegate(FlutterMultiWindowPlugin(window: window), channel: channel)
 
-        // register window method channel plugin
         WindowChannel.register(with: registrar)
 
         return channel
     }
-
 }

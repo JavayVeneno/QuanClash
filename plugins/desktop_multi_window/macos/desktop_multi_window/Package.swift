@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
   name: "desktop_multi_window",
   platforms: [
-    .macOS("10.11")
+    .macOS("11.0")
   ],
   products: [
     .library(name: "desktop-multi-window", targets: ["desktop_multi_window"])

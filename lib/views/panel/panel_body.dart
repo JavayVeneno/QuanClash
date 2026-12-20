@@ -4,6 +4,7 @@ import 'package:quanclash/common/glass.dart';
 import 'package:quanclash/common/num.dart';
 import 'package:quanclash/common/quanx.dart';
 import 'package:quanclash/common/quanx_icons.dart';
+import 'package:quanclash/common/system.dart';
 import 'package:quanclash/common/utils.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/panel/panel_state.dart';
@@ -11,6 +12,8 @@ import 'package:quanclash/widgets/mobius_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+
+import 'mac_popover_panel.dart';
 
 /// 面板 UI 的动作集合。
 ///
@@ -22,6 +25,7 @@ class PanelActions {
     required this.onModeChanged,
     required this.onSystemProxyChanged,
     required this.onTunChanged,
+    this.onSelectProxy,
     required this.onOpenMain,
     required this.onHide,
     required this.onExit,
@@ -31,6 +35,7 @@ class PanelActions {
   final ValueChanged<Mode> onModeChanged;
   final ValueChanged<bool> onSystemProxyChanged;
   final ValueChanged<bool> onTunChanged;
+  final void Function(String groupName, String proxyName)? onSelectProxy;
   final void Function(PageLabel? page) onOpenMain;
   final VoidCallback onHide;
   final VoidCallback onExit;
@@ -57,6 +62,9 @@ class PanelBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      return MacPopoverPanelBody(state: state, actions: actions);
+    }
     final quanX = context.quanX;
     final glass = context.glass;
     final isDark = Theme.brightnessOf(context) == Brightness.dark;

@@ -108,6 +108,14 @@ class DashboardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      return MacGlassSurface(
+        radius: MacGlassRadii.card,
+        padding: padding,
+        onTap: onPressed,
+        child: child,
+      );
+    }
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
     final radius = BorderRadius.circular(20);
     return Container(

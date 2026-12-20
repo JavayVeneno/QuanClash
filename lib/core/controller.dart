@@ -217,6 +217,20 @@ class CoreController {
     return AppFlowCoreListenersSnapshot.fromJson(response);
   }
 
+  Future<AppFlowCoreRulesSnapshot> setAppFlowRules(
+    List<AppFlowRuleSpec> rules,
+  ) async {
+    final response = await _interface.setAppFlowRules(
+      rules.map((r) => r.toJson()).toList(),
+    );
+    return AppFlowCoreRulesSnapshot.fromJson(response);
+  }
+
+  Future<AppFlowCoreRulesSnapshot> getAppFlowRules() async {
+    final response = await _interface.getAppFlowRules();
+    return AppFlowCoreRulesSnapshot.fromJson(response);
+  }
+
   /// The owner must invalidate before core/profile changes. This opt-in session
   /// prepares volatile config only; it does not activate traffic enforcement.
   TrafficClassSession createTrafficClassSession({

@@ -18,7 +18,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ColoredBox(
-        color: DashboardPalette.background(context),
+        color: system.isMacOS
+            ? Colors.transparent
+            : DashboardPalette.background(context),
         child: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,

@@ -140,6 +140,97 @@ class ConnectionHeroSurface extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final stacked = width < 720;
+        if (system.isMacOS) {
+          final tokens = MacGlassTokens.of(context);
+          final auraColor = connected
+              ? const Color(0xFF34C759)
+              : (isStart ? const Color(0xFFFF9500) : tokens.accent);
+          return MacGlassSurface(
+            radius: MacGlassRadii.hero,
+            accentTint: tokens.accent,
+            accentTintAlpha: tokens.isDark ? 0.08 : 0.05,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: tokens.isDark
+                  ? [
+                      Color.alphaBlend(
+                        tokens.accent.withValues(alpha: 0.22),
+                        tokens.cardTop,
+                      ),
+                      tokens.cardBottom,
+                      Color.alphaBlend(
+                        auraColor.withValues(alpha: 0.14),
+                        tokens.cardBottom,
+                      ),
+                    ]
+                  : [
+                      Color.alphaBlend(
+                        tokens.accent.withValues(alpha: 0.14),
+                        tokens.cardTop,
+                      ),
+                      tokens.cardTop,
+                      Color.alphaBlend(
+                        auraColor.withValues(alpha: 0.10),
+                        tokens.cardBottom,
+                      ),
+                    ],
+              stops: const [0, 0.55, 1],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _StatusBlock(
+                    statusText: statusText,
+                    statusColor: statusColor,
+                    tagline: tagline,
+                    serviceRunning: serviceRunning,
+                    connected: connected,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                MacGlassPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: connected
+                              ? tokens.accent
+                              : quanX.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        'mihomo · $runTime',
+                        style: macMonoStyle(
+                          Theme.of(context).textTheme.labelSmall,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: quanX.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _ActionButton(
+                  isStart: isStart,
+                  actionLabel: actionLabel,
+                  onToggle: onToggle,
+                ),
+              ],
+            ),
+          );
+        }
         return GlassPanel(
           radius: 20,
           blurSigma: 20,

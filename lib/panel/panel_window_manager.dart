@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
+import 'package:window_ext/window_ext.dart';
 
 /// 主引擎侧的托盘面板窗口。
 ///
@@ -20,6 +21,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 class PanelWindowManager {
   static const String windowArgument = 'panel';
   static const Size windowSize = Size(360, 430);
+  static const Size macWindowSize = Size(336, 460);
 
   static const Duration _blurGuard = Duration(milliseconds: 700);
   static const Duration _stateInterval = Duration(milliseconds: 500);
@@ -42,8 +44,8 @@ class PanelWindowManager {
   DateTime? _hiddenAt;
   bool _initialized = false;
 
-  /// 独立面板窗口目前只在 Windows 上实现;其他平台继续使用单窗口面板。
-  bool get isSupported => system.isWindows;
+  /// 独立面板窗口支持 Windows 与 macOS（macOS 使用顶部菜单栏锚定的透明 NSPanel）。
+  bool get isSupported => system.isWindows || system.isMacOS;
 
   bool get isVisible => _visible;
 
@@ -100,6 +102,10 @@ class PanelWindowManager {
     }
     await _pushState();
     try {
+      if (system.isMacOS) {
+        final anchor = await _resolveMacPanelFrame();
+        await controller.setFrame(anchor);
+      }
       await controller.show();
     } catch (e) {
       commonPrint.log('panel window show failed: $e');
@@ -172,7 +178,9 @@ class PanelWindowManager {
 
   Future<WindowController?> _create() async {
     try {
-      final frame = panelBoundsFor(await _workArea(), windowSize);
+      final frame = system.isMacOS
+          ? await _resolveMacPanelFrame()
+          : panelBoundsFor(await _workArea(), windowSize);
       final controller = await WindowController.create(
         WindowConfiguration(
           arguments: windowArgument,
@@ -189,6 +197,29 @@ class PanelWindowManager {
       commonPrint.log('panel window create failed: $e');
       return null;
     }
+  }
+
+  /// macOS 顶部菜单栏锚定位置：跟随当前点击的菜单栏图标正下方，自动规避刘海与屏幕边缘。
+  Future<Rect> _resolveMacPanelFrame() async {
+    final anchor = await windowExtManager.getMenuBarAnchor(
+      width: macWindowSize.width,
+      height: macWindowSize.height,
+      topOffset: 6,
+    );
+    if (anchor != null) {
+      return anchor;
+    }
+    final workArea = await _workArea();
+    final left = (workArea.right - macWindowSize.width - 12).clamp(
+      workArea.left + 10,
+      workArea.right - macWindowSize.width - 10,
+    );
+    return Rect.fromLTWH(
+      left.toDouble(),
+      workArea.top + 6,
+      macWindowSize.width,
+      macWindowSize.height,
+    );
   }
 
   /// 工作区的逻辑像素范围(与 [panelBoundsFor] 使用同一套坐标系)。
@@ -255,6 +286,14 @@ class PanelWindowManager {
     final delay = delayTarget == null || delayTarget.isEmpty
         ? null
         : delayMap[testUrl]?[delayTarget];
+    final quickProxies = <PanelQuickProxy>[
+      if (group != null)
+        for (final item in group.all.take(12))
+          PanelQuickProxy(
+            name: item.name,
+            delay: delayMap[testUrl]?[item.name],
+          ),
+    ];
     final themeProps = container.read(themeSettingProvider);
     final locale = utils.getEffectiveLocaleString(
           container.read(appSettingProvider).locale,
@@ -280,6 +319,7 @@ class PanelWindowManager {
       primaryColor: themeProps.primaryColor,
       schemeVariant: themeProps.schemeVariant.name,
       pureBlack: themeProps.pureBlack,
+      quickProxies: quickProxies,
     );
   }
 
@@ -344,6 +384,25 @@ class PanelWindowManager {
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: value));
         _pushStateSoon();
+        break;
+      case PanelCommand.selectProxy:
+        final args = call.arguments;
+        if (args is Map) {
+          final groupName = args['group'] as String?;
+          final proxyName = args['proxy'] as String?;
+          if (groupName != null &&
+              groupName.isNotEmpty &&
+              proxyName != null &&
+              proxyName.isNotEmpty) {
+            container
+                .read(profilesActionProvider.notifier)
+                .updateCurrentSelectedMap(groupName, proxyName);
+            container
+                .read(proxiesActionProvider.notifier)
+                .changeProxy(groupName: groupName, proxyName: proxyName);
+            _pushStateSoon();
+          }
+        }
         break;
       case PanelCommand.openMain:
         final page = call.arguments is String ? call.arguments as String : null;

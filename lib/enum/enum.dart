@@ -262,6 +262,8 @@ enum ActionMethod {
   openAppFlowListener,
   closeAppFlowListener,
   getAppFlowListeners,
+  setAppFlowRules,
+  getAppFlowRules,
   closeConnections,
   resetConnections,
   closeConnection,

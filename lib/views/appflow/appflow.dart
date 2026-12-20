@@ -14,6 +14,8 @@ import 'package:quanclash/views/proxies/card.dart';
 import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/widgets/widgets.dart';
 
+import 'mac_appflow_studio.dart';
+
 enum _EgressFilter { all, group, node }
 
 class AppFlowView extends ConsumerStatefulWidget {
@@ -120,6 +122,10 @@ class _AppFlowViewState extends ConsumerState<AppFlowView> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(appFlowEngineModeProvider) ==
+        AppFlowEngineMode.macosTunRules) {
+      return const MacAppFlowStudioView();
+    }
     final qx = context.quanX;
     final l10n = context.appLocalizations;
 

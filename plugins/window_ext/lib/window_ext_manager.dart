@@ -1,7 +1,19 @@
+import 'dart:ui' show Rect;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'window_ext_listener.dart';
+
+class MacOSWindowVisualState {
+  const MacOSWindowVisualState({
+    required this.isKeyWindow,
+    required this.reduceTransparency,
+  });
+
+  final bool isKeyWindow;
+  final bool reduceTransparency;
+}
 
 class WindowExtManager {
   WindowExtManager._() {
@@ -24,6 +36,16 @@ class WindowExtManager {
         case "shouldTerminate":
           listener.onShouldTerminate();
           break;
+        case "windowKeyStateChanged":
+          final args = call.arguments as Map<Object?, Object?>?;
+          final isKey = (args?['isKeyWindow'] as bool?) ?? true;
+          listener.onWindowKeyStateChanged(isKey);
+          break;
+        case "reduceTransparencyChanged":
+          final args = call.arguments as Map<Object?, Object?>?;
+          final reduced = (args?['reduceTransparency'] as bool?) ?? false;
+          listener.onReduceTransparencyChanged(reduced);
+          break;
       }
     }
   }
@@ -44,6 +66,86 @@ class WindowExtManager {
     await _channel.invokeMethod('setWindowCornerPreference', {
       'round': round,
     });
+  }
+
+  Future<bool> configureMacOSGlass({
+    double titlebarHeight = 52,
+    double sidebarWidth = 220,
+    String material = 'underWindowBackground',
+  }) async {
+    try {
+      final res = await _channel.invokeMethod<bool>('configureMacOSGlass', {
+        'titlebarHeight': titlebarHeight,
+        'sidebarWidth': sidebarWidth,
+        'material': material,
+      });
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> setSidebarWidth(double width) async {
+    try {
+      await _channel.invokeMethod('setSidebarWidth', {'width': width});
+    } catch (_) {}
+  }
+
+  Future<void> setWindowMaterial({
+    String material = 'underWindowBackground',
+    String sidebarMaterial = 'sidebar',
+    bool alwaysActive = false,
+  }) async {
+    try {
+      await _channel.invokeMethod('setWindowMaterial', {
+        'material': material,
+        'sidebarMaterial': sidebarMaterial,
+        'alwaysActive': alwaysActive,
+      });
+    } catch (_) {}
+  }
+
+  Future<MacOSWindowVisualState> getWindowVisualState() async {
+    try {
+      final res = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'getWindowVisualState',
+      );
+      return MacOSWindowVisualState(
+        isKeyWindow: (res?['isKeyWindow'] as bool?) ?? true,
+        reduceTransparency: (res?['reduceTransparency'] as bool?) ?? false,
+      );
+    } catch (_) {
+      return const MacOSWindowVisualState(
+        isKeyWindow: true,
+        reduceTransparency: false,
+      );
+    }
+  }
+
+  Future<Rect?> getMenuBarAnchor({
+    required double width,
+    required double height,
+    double topOffset = 6,
+  }) async {
+    try {
+      final res = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'getMenuBarAnchor',
+        {
+          'width': width,
+          'height': height,
+          'topOffset': topOffset,
+        },
+      );
+      if (res == null) return null;
+      final x = (res['x'] as num?)?.toDouble();
+      final y = (res['y'] as num?)?.toDouble();
+      final w = (res['width'] as num?)?.toDouble();
+      final h = (res['height'] as num?)?.toDouble();
+      if (x == null || y == null || w == null || h == null) return null;
+      return Rect.fromLTWH(x, y, w, h);
+    } catch (_) {
+      return null;
+    }
   }
 }
 

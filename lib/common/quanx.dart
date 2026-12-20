@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'color.dart';
 import 'glass.dart';
+import 'mac_glass.dart';
+import 'system.dart';
 
 /// Quantumult X 风格的视觉令牌与主题组装。
 ///
@@ -149,15 +151,27 @@ ThemeData quanXThemeData({
         ? typography.white
         : typography.black,
   );
-  final textTheme = baseTextTheme.apply(fontSizeFactor: 0.92);
-  const controlShape = RoundedSuperellipseBorder(
-    borderRadius: BorderRadius.all(Radius.circular(QuanXRadius.control)),
+  final isMac = system.isMacOS;
+  final textTheme = isMac
+      ? baseTextTheme.apply(
+          fontSizeFactor: 0.94,
+          fontFamily: '.SF NS Text',
+          fontFamilyFallback: const ['PingFang SC', 'Hiragino Sans GB'],
+        )
+      : baseTextTheme.apply(fontSizeFactor: 0.92);
+  final controlShape = RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.all(
+      Radius.circular(isMac ? MacGlassRadii.control : QuanXRadius.control),
+    ),
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
     textTheme: textTheme,
     pageTransitionsTheme: pageTransitionsTheme,
+    splashFactory: isMac ? NoSplash.splashFactory : null,
+    splashColor: isMac ? Colors.transparent : null,
+    highlightColor: isMac ? Colors.transparent : null,
     // 透明底色,让氛围背景透出,毛玻璃层叠才有取景对象
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colors.transparent,

@@ -142,3 +142,147 @@ class AppFlowCoreListenersSnapshot {
     );
   }
 }
+
+/// Typed models for macOS dynamic process-tree AppFlow rules evaluated inside
+/// Mihomo's TUN (utun) tunnel without restarting or dropping connections.
+class AppFlowRuleSpec {
+  final String sessionId;
+  final String appName;
+  final String bundlePath;
+  final String executablePath;
+  final String targetProxy;
+  final bool includeChildren;
+  final bool enabled;
+
+  const AppFlowRuleSpec({
+    required this.sessionId,
+    this.appName = '',
+    this.bundlePath = '',
+    required this.executablePath,
+    required this.targetProxy,
+    this.includeChildren = true,
+    this.enabled = true,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'sessionId': sessionId,
+    'appName': appName,
+    'bundlePath': bundlePath,
+    'executablePath': executablePath,
+    'targetProxy': targetProxy,
+    'includeChildren': includeChildren,
+    'enabled': enabled,
+  };
+}
+
+class AppFlowCoreRuleStatus {
+  final String sessionId;
+  final String appName;
+  final String bundlePath;
+  final String executablePath;
+  final String targetProxy;
+  final bool includeChildren;
+  final bool enabled;
+  final bool active;
+  final String invalidReason;
+  final int matchedTcpCount;
+  final int matchedUdpCount;
+  final int lastMatchedUnixMs;
+  final String lastMatchedProcess;
+
+  const AppFlowCoreRuleStatus({
+    required this.sessionId,
+    this.appName = '',
+    this.bundlePath = '',
+    this.executablePath = '',
+    required this.targetProxy,
+    this.includeChildren = true,
+    this.enabled = true,
+    required this.active,
+    this.invalidReason = '',
+    this.matchedTcpCount = 0,
+    this.matchedUdpCount = 0,
+    this.lastMatchedUnixMs = 0,
+    this.lastMatchedProcess = '',
+  });
+
+  factory AppFlowCoreRuleStatus.fromJson(Map<String, dynamic> json) {
+    final sessionId = json['sessionId'];
+    final targetProxy = json['targetProxy'];
+    final active = json['active'];
+    if (sessionId is! String ||
+        sessionId.isEmpty ||
+        targetProxy is! String ||
+        active is! bool) {
+      throw const FormatException('Invalid AppFlow rule status');
+    }
+    return AppFlowCoreRuleStatus(
+      sessionId: sessionId,
+      appName: (json['appName'] is String) ? json['appName'] as String : '',
+      bundlePath: (json['bundlePath'] is String)
+          ? json['bundlePath'] as String
+          : '',
+      executablePath: (json['executablePath'] is String)
+          ? json['executablePath'] as String
+          : '',
+      targetProxy: targetProxy,
+      includeChildren: (json['includeChildren'] is bool)
+          ? json['includeChildren'] as bool
+          : true,
+      enabled: (json['enabled'] is bool) ? json['enabled'] as bool : true,
+      active: active,
+      invalidReason: (json['invalidReason'] is String)
+          ? json['invalidReason'] as String
+          : '',
+      matchedTcpCount: (json['matchedTcpCount'] is int)
+          ? json['matchedTcpCount'] as int
+          : 0,
+      matchedUdpCount: (json['matchedUdpCount'] is int)
+          ? json['matchedUdpCount'] as int
+          : 0,
+      lastMatchedUnixMs: (json['lastMatchedUnixMs'] is int)
+          ? json['lastMatchedUnixMs'] as int
+          : 0,
+      lastMatchedProcess: (json['lastMatchedProcess'] is String)
+          ? json['lastMatchedProcess'] as String
+          : '',
+    );
+  }
+}
+
+class AppFlowCoreRulesSnapshot {
+  final bool coreActive;
+  final int configEpoch;
+  final List<AppFlowCoreRuleStatus> rules;
+
+  const AppFlowCoreRulesSnapshot({
+    required this.coreActive,
+    required this.configEpoch,
+    required this.rules,
+  });
+
+  factory AppFlowCoreRulesSnapshot.fromJson(Map<String, dynamic> json) {
+    final coreActive = json['coreActive'];
+    final rawRules = json['rules'];
+    if (coreActive is! bool || rawRules is! List) {
+      throw const FormatException('Invalid AppFlow rules snapshot');
+    }
+    final items = <AppFlowCoreRuleStatus>[];
+    for (final raw in rawRules) {
+      if (raw is Map<String, dynamic>) {
+        items.add(AppFlowCoreRuleStatus.fromJson(raw));
+      } else if (raw is Map) {
+        items.add(
+          AppFlowCoreRuleStatus.fromJson(Map<String, dynamic>.from(raw)),
+        );
+      }
+    }
+    return AppFlowCoreRulesSnapshot(
+      coreActive: coreActive,
+      configEpoch: (json['configEpoch'] is int)
+          ? json['configEpoch'] as int
+          : 0,
+      rules: List.unmodifiable(items),
+    );
+  }
+}

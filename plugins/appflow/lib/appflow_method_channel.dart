@@ -23,6 +23,36 @@ class MethodChannelAppFlow extends AppFlowPlatform {
   }
 
   @override
+  Future<List<AppFlowDiscoveredApp>> listRunningApps() async {
+    try {
+      final result = await methodChannel.invokeMethod<List<Object?>>(
+        'listRunningApps',
+      );
+      if (result == null) return const [];
+      return result
+          .whereType<Map<Object?, Object?>>()
+          .map(AppFlowDiscoveredApp.fromMap)
+          .where((item) => item.executablePath.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<int> launchApp(String path) async {
+    try {
+      return await methodChannel.invokeMethod<int>(
+            'launchApp',
+            {'path': path},
+          ) ??
+          0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  @override
   Future<AppFlowExecutableInspection> inspectExecutable(String path) async {
     final result = await methodChannel.invokeMethod<Map<Object?, Object?>>(
       'inspectExecutable',

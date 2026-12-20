@@ -60,7 +60,7 @@ class Navigation {
             ? [NavigationItemMode.desktop, NavigationItemMode.more]
             : [],
       ),
-      if (system.isWindows)
+      if (system.isWindows || system.isMacOS)
         NavigationItem(
           icon: const Icon(QuanXIcons.split),
           label: PageLabel.appFlow,

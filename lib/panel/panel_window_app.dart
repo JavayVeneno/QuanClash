@@ -89,6 +89,10 @@ class PanelWindowApp extends StatelessWidget {
       onSystemProxyChanged: (value) =>
           _send(PanelCommand.setSystemProxy, value),
       onTunChanged: (value) => _send(PanelCommand.setTun, value),
+      onSelectProxy: (groupName, proxyName) => _send(PanelCommand.selectProxy, {
+        'group': groupName,
+        'proxy': proxyName,
+      }),
       onOpenMain: (page) => _send(PanelCommand.openMain, page?.name),
       onHide: () {
         // 立即收起,同时让主引擎知道面板已关闭。

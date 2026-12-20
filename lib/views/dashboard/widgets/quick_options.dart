@@ -64,12 +64,18 @@ class TUNButton extends ConsumerWidget {
             ),
             const Spacer(),
             Text(
-              stack.name,
+              system.isMacOS ? 'VIF · utun · ${stack.name}' : stack.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: context.quanX.textSecondary,
-              ),
+              style: system.isMacOS
+                  ? macMonoStyle(
+                      context.textTheme.bodySmall,
+                      fontSize: 11.5,
+                      color: context.quanX.textSecondary,
+                    )
+                  : context.textTheme.bodySmall?.copyWith(
+                      color: context.quanX.textSecondary,
+                    ),
             ),
           ],
         ),
@@ -134,9 +140,15 @@ class SystemProxyButton extends ConsumerWidget {
               '${appLocalizations.port} $port',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: context.quanX.textSecondary,
-              ),
+              style: system.isMacOS
+                  ? macMonoStyle(
+                      context.textTheme.bodySmall,
+                      fontSize: 11.5,
+                      color: context.quanX.textSecondary,
+                    )
+                  : context.textTheme.bodySmall?.copyWith(
+                      color: context.quanX.textSecondary,
+                    ),
             ),
           ],
         ),
@@ -162,20 +174,27 @@ class _CardSwitchTrailing extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Switch(
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          value: value,
-          thumbColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) ? Colors.white : null,
+        if (system.isMacOS)
+          MacGlassToggle(
+            value: value,
+            activeColor: DashboardPalette.green,
+            onChanged: onChanged,
+          )
+        else
+          Switch(
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            value: value,
+            thumbColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.selected) ? Colors.white : null,
+            ),
+            trackColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? DashboardPalette.green
+                  : null,
+            ),
+            onChanged: onChanged,
           ),
-          trackColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? DashboardPalette.green
-                : null,
-          ),
-          onChanged: onChanged,
-        ),
         const SizedBox(width: 2),
         Tooltip(
           message: context.appLocalizations.more,

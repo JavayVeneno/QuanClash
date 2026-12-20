@@ -7,11 +7,13 @@ import 'appflow_method_channel.dart';
 class AppFlowDiscoveredApp {
   final String name;
   final String executablePath;
+  final String bundlePath;
   final String publisher;
 
   const AppFlowDiscoveredApp({
     required this.name,
     required this.executablePath,
+    this.bundlePath = '',
     this.publisher = '',
   });
 
@@ -19,6 +21,7 @@ class AppFlowDiscoveredApp {
     return AppFlowDiscoveredApp(
       name: (map['name'] as String?) ?? '',
       executablePath: (map['executablePath'] as String?) ?? '',
+      bundlePath: (map['bundlePath'] as String?) ?? '',
       publisher: (map['publisher'] as String?) ?? '',
     );
   }
@@ -179,6 +182,14 @@ abstract class AppFlowPlatform extends PlatformInterface {
     throw UnimplementedError(
       'discoverInstalledApps() has not been implemented.',
     );
+  }
+
+  Future<List<AppFlowDiscoveredApp>> listRunningApps() async {
+    return const [];
+  }
+
+  Future<int> launchApp(String path) async {
+    return 0;
   }
 
   Future<AppFlowExecutableInspection> inspectExecutable(String path) {

@@ -19,9 +19,29 @@ import 'package:quanclash/providers/config.dart';
 abstract class AppFlowBackend {
   Future<List<AppFlowDiscoveredApp>> discoverInstalledApps();
 
+  Future<List<AppFlowDiscoveredApp>> listRunningApps() async => const [];
+
+  Future<int> launchApp(String path) async => 0;
+
   Future<AppFlowExecutableInspection> inspectExecutable(String path);
 
   Future<Uint8List?> getExecutableIcon(String path) async => null;
+
+  Future<AppFlowCoreRulesSnapshot> setRules(List<AppFlowRuleSpec> rules) async {
+    return const AppFlowCoreRulesSnapshot(
+      coreActive: true,
+      configEpoch: 0,
+      rules: [],
+    );
+  }
+
+  Future<AppFlowCoreRulesSnapshot> getRules() async {
+    return const AppFlowCoreRulesSnapshot(
+      coreActive: true,
+      configEpoch: 0,
+      rules: [],
+    );
+  }
 
   Future<AppFlowListenerGrant> openListener({
     required String sessionId,
@@ -59,6 +79,30 @@ class DefaultAppFlowBackend implements AppFlowBackend {
     final client = appFlowClient;
     if (client == null) return const [];
     return client.discoverInstalledApps();
+  }
+
+  @override
+  Future<List<AppFlowDiscoveredApp>> listRunningApps() async {
+    final client = appFlowClient;
+    if (client == null) return const [];
+    return client.listRunningApps();
+  }
+
+  @override
+  Future<int> launchApp(String path) async {
+    final client = appFlowClient;
+    if (client == null || path.trim().isEmpty) return 0;
+    return client.launchApp(path);
+  }
+
+  @override
+  Future<AppFlowCoreRulesSnapshot> setRules(List<AppFlowRuleSpec> rules) {
+    return coreController.setAppFlowRules(rules);
+  }
+
+  @override
+  Future<AppFlowCoreRulesSnapshot> getRules() {
+    return coreController.getAppFlowRules();
   }
 
   @override
@@ -168,6 +212,16 @@ class DefaultAppFlowBackend implements AppFlowBackend {
   int? get coreProcessPid => coreController.coreProcessPid;
 }
 
+enum AppFlowEngineMode { windowsHook, macosTunRules }
+
+final appFlowEngineModeProvider = Provider<AppFlowEngineMode>((ref) {
+  final backend = ref.watch(appFlowBackendProvider);
+  if (backend is DefaultAppFlowBackend && system.isMacOS) {
+    return AppFlowEngineMode.macosTunRules;
+  }
+  return AppFlowEngineMode.windowsHook;
+});
+
 final appFlowBackendProvider = Provider<AppFlowBackend>((ref) {
   return const DefaultAppFlowBackend();
 });
@@ -218,8 +272,11 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
   }
 
   String _normalizePath(String path) {
-    final normalized = p.windows.normalize(path.trim());
-    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+    final trimmed = path.trim();
+    if (Platform.isWindows) {
+      return p.windows.normalize(trimmed).toLowerCase();
+    }
+    return p.posix.normalize(trimmed);
   }
 
   void _persist() {
@@ -247,7 +304,9 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
       }
     }
     final trimmedName = name.trim().isEmpty
-        ? p.windows.basenameWithoutExtension(executablePath)
+        ? (Platform.isWindows
+              ? p.windows.basenameWithoutExtension(executablePath)
+              : p.posix.basenameWithoutExtension(executablePath))
         : name.trim();
     final created = AppFlowApp(
       id: 'app_${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(9999)}',
@@ -523,6 +582,17 @@ class AppFlowSessionsNotifier
     );
 
     final backend = ref.read(appFlowBackendProvider);
+
+    if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+      await _startMacRuleSession(
+        backend: backend,
+        app: app,
+        sessionId: sessionId,
+        targetProxy: targetProxy,
+      );
+      return;
+    }
+
     AppFlowListenerGrant? grant;
 
     try {
@@ -646,6 +716,18 @@ class AppFlowSessionsNotifier
     _put(current.copyWith(status: AppFlowSessionStatus.stopping));
 
     final backend = ref.read(appFlowBackendProvider);
+    if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+      final remaining = Map<String, AppFlowSessionState>.from(state)
+        ..[appId] = AppFlowSessionState(appId: appId);
+      await _syncMacRulesToCore(backend, remaining);
+      _logEvent(
+        appId,
+        'macOS rule disabled (proxied=${current.proxiedTcpCount + current.uncoveredUdpCount})',
+      );
+      _put(AppFlowSessionState(appId: appId));
+      return;
+    }
+
     if (sessionId.isNotEmpty) {
       try {
         await backend.stopNativeSession(sessionId);
@@ -680,12 +762,18 @@ class AppFlowSessionsNotifier
     }
 
     final backend = ref.read(appFlowBackendProvider);
-    try {
-      await backend.stopAllNativeSessions();
-    } catch (_) {}
-    try {
-      await backend.closeListener(all: true);
-    } catch (_) {}
+    if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+      try {
+        await backend.setRules(const []);
+      } catch (_) {}
+    } else {
+      try {
+        await backend.stopAllNativeSessions();
+      } catch (_) {}
+      try {
+        await backend.closeListener(all: true);
+      } catch (_) {}
+    }
 
     if (!ref.mounted) return;
     final resetMap = Map<String, AppFlowSessionState>.from(state);
@@ -704,9 +792,11 @@ class AppFlowSessionsNotifier
     if (liveEntries.isEmpty) return;
 
     final backend = ref.read(appFlowBackendProvider);
-    try {
-      await backend.stopAllNativeSessions();
-    } catch (_) {}
+    if (ref.read(appFlowEngineModeProvider) != AppFlowEngineMode.macosTunRules) {
+      try {
+        await backend.stopAllNativeSessions();
+      } catch (_) {}
+    }
 
     if (!ref.mounted) return;
     final updated = Map<String, AppFlowSessionState>.from(state);
@@ -736,6 +826,10 @@ class AppFlowSessionsNotifier
     _reconciling = true;
     try {
       final backend = ref.read(appFlowBackendProvider);
+      if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+        await _reconcileMacRules(backend, runningSessions);
+        return;
+      }
       AppFlowCoreListenersSnapshot? coreSnap;
       try {
         coreSnap = await backend.getListeners();
@@ -866,6 +960,211 @@ class AppFlowSessionsNotifier
     if (lower.contains('core inactive')) return 'core_not_running';
     if (lower.contains('limit reached')) return 'listener_limit_reached';
     return 'listener_open_failed';
+  }
+
+  // ---------------------------------------------------------------------------
+  // macOS TUN / utun dynamic process-tree AppFlow orchestration
+  // ---------------------------------------------------------------------------
+
+  Future<void> launchApp(String appId) async {
+    final app = ref.read(appFlowAppsProvider.notifier).findById(appId);
+    if (app == null) return;
+    final backend = ref.read(appFlowBackendProvider);
+    await backend.launchApp(app.executablePath);
+  }
+
+  String _extractMacBundlePath(String rawPath) {
+    final lower = rawPath.toLowerCase();
+    if (lower.endsWith('.app')) return rawPath;
+    final idx = lower.indexOf('.app/');
+    if (idx >= 0) return rawPath.substring(0, idx + 4);
+    return '';
+  }
+
+  List<AppFlowRuleSpec> _buildMacRuleSpecs(
+    Map<String, AppFlowSessionState> sessions,
+  ) {
+    final apps = ref.read(appFlowAppsProvider);
+    final byId = {for (final a in apps) a.id: a};
+    final specs = <AppFlowRuleSpec>[];
+    for (final entry in sessions.values) {
+      if (!entry.isLive && entry.status != AppFlowSessionStatus.starting) {
+        continue;
+      }
+      final app = byId[entry.appId];
+      if (app == null || entry.sessionId.isEmpty) continue;
+      final target = entry.activeTargetProxy.isNotEmpty
+          ? entry.activeTargetProxy
+          : (app.targetProxy?.trim() ?? '');
+      if (target.isEmpty) continue;
+      specs.add(
+        AppFlowRuleSpec(
+          sessionId: entry.sessionId,
+          appName: app.name,
+          bundlePath: _extractMacBundlePath(app.executablePath),
+          executablePath: app.executablePath,
+          targetProxy: target,
+          includeChildren: true,
+          enabled: true,
+        ),
+      );
+    }
+    return specs;
+  }
+
+  Future<AppFlowCoreRulesSnapshot?> _syncMacRulesToCore(
+    AppFlowBackend backend,
+    Map<String, AppFlowSessionState> targetSessions,
+  ) async {
+    try {
+      return await backend.setRules(_buildMacRuleSpecs(targetSessions));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _startMacRuleSession({
+    required AppFlowBackend backend,
+    required AppFlowApp app,
+    required String sessionId,
+    required String targetProxy,
+  }) async {
+    final tunEnabled = ref.read(patchClashConfigProvider).tun.enable;
+    final provisional = AppFlowSessionState(
+      appId: app.id,
+      sessionId: sessionId,
+      status: tunEnabled
+          ? AppFlowSessionStatus.active
+          : AppFlowSessionStatus.partial,
+      activeTargetProxy: targetProxy,
+      rootAlive: true,
+      managedProcessCount: 1,
+      startedAt: DateTime.now(),
+      coverageNote: tunEnabled
+          ? 'Active via macOS utun (.app bundle + child process ancestry).'
+          : 'Rule armed — enable TUN (VIF) to capture all TCP/UDP/QUIC traffic.',
+    );
+    final nextMap = Map<String, AppFlowSessionState>.from(state)
+      ..[app.id] = provisional;
+
+    AppFlowCoreRulesSnapshot snap;
+    try {
+      snap = await backend.setRules(_buildMacRuleSpecs(nextMap));
+    } catch (e) {
+      final errCode = _mapCoreErrorCode(e.toString());
+      _logEvent(
+        app.id,
+        'macOS rule push failed code=$errCode target=$targetProxy',
+        level: LogLevel.error,
+      );
+      _put(
+        AppFlowSessionState(
+          appId: app.id,
+          sessionId: sessionId,
+          status: AppFlowSessionStatus.failed,
+          activeTargetProxy: targetProxy,
+          errorStage: 'set_rules',
+          errorCode: errCode,
+          errorMessage: e.toString(),
+        ),
+      );
+      return;
+    }
+
+    final ruleStatus = snap.rules.cast<AppFlowCoreRuleStatus?>().firstWhere(
+      (r) => r?.sessionId == sessionId,
+      orElse: () => null,
+    );
+    if (ruleStatus == null || !ruleStatus.active) {
+      final reason = ruleStatus?.invalidReason.isNotEmpty == true
+          ? ruleStatus!.invalidReason
+          : 'target_missing';
+      _put(
+        AppFlowSessionState(
+          appId: app.id,
+          sessionId: sessionId,
+          status: AppFlowSessionStatus.failed,
+          activeTargetProxy: targetProxy,
+          errorStage: 'route',
+          errorCode: reason,
+          errorMessage: 'Selected Mihomo egress is unavailable.',
+        ),
+      );
+      return;
+    }
+
+    _logEvent(
+      app.id,
+      'macOS AppFlow rule active -> $targetProxy (tun=${tunEnabled ? "on" : "armed"})',
+    );
+    _put(provisional.copyWith(configEpoch: snap.configEpoch));
+  }
+
+  Future<void> _reconcileMacRules(
+    AppFlowBackend backend,
+    List<AppFlowSessionState> runningSessions,
+  ) async {
+    AppFlowCoreRulesSnapshot snap;
+    try {
+      snap = await backend.getRules();
+    } catch (_) {
+      await handleCoreDisconnected();
+      return;
+    }
+
+    if (!snap.coreActive) {
+      await handleCoreDisconnected();
+      return;
+    }
+
+    final bySession = <String, AppFlowCoreRuleStatus>{
+      for (final r in snap.rules) r.sessionId: r,
+    };
+    final tunEnabled = ref.read(patchClashConfigProvider).tun.enable;
+
+    if (!ref.mounted) return;
+    final nextState = Map<String, AppFlowSessionState>.from(state);
+
+    for (final current in runningSessions) {
+      final coreRule = bySession[current.sessionId];
+      if (coreRule == null || !coreRule.active) {
+        final reason = coreRule?.invalidReason.isNotEmpty == true
+            ? coreRule!.invalidReason
+            : 'rule_lost';
+        nextState[current.appId] = current.copyWith(
+          status: AppFlowSessionStatus.failed,
+          rootAlive: false,
+          managedProcessCount: 0,
+          errorStage: 'route',
+          errorCode: reason,
+          errorMessage: reason == 'target_missing'
+              ? 'Selected Mihomo egress was removed after profile reload.'
+              : 'macOS AppFlow dynamic rule is no longer active.',
+        );
+        continue;
+      }
+
+      final lastProc = coreRule.lastMatchedProcess.isNotEmpty
+          ? ' · last: ${coreRule.lastMatchedProcess}'
+          : '';
+      nextState[current.appId] = current.copyWith(
+        status: tunEnabled
+            ? AppFlowSessionStatus.active
+            : AppFlowSessionStatus.partial,
+        rootAlive: true,
+        managedProcessCount: 1,
+        proxiedTcpCount: coreRule.matchedTcpCount + coreRule.matchedUdpCount,
+        coverageNote: tunEnabled
+            ? 'macOS utun active (TCP ${coreRule.matchedTcpCount} · UDP ${coreRule.matchedUdpCount}$lastProc)'
+            : 'Rule armed — enable TUN (VIF) to capture all TCP/UDP/QUIC traffic.',
+        configEpoch: snap.configEpoch,
+      );
+    }
+
+    if (ref.mounted) {
+      state = Map.unmodifiable(nextState);
+      _syncPollTimer();
+    }
   }
 }
 

@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "window_ext",
     platforms: [
-        .macOS("10.13")
+        .macOS("11.0")
     ],
     products: [
         .library(name: "window-ext", targets: ["window_ext"])

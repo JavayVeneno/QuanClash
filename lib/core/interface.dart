@@ -100,6 +100,10 @@ mixin CoreInterface {
 
   Future<Map<String, dynamic>> getAppFlowListeners();
 
+  Future<Map<String, dynamic>> setAppFlowRules(List<Map<String, dynamic>> rules);
+
+  Future<Map<String, dynamic>> getAppFlowRules();
+
   FutureOr<bool> closeConnection(String id);
 
   FutureOr<String> deleteFile(String path);
@@ -134,7 +138,8 @@ abstract class CoreHandlerInterface with CoreInterface {
       onStart: () {
         final loggedData =
             method == ActionMethod.setTrafficClasses ||
-                method == ActionMethod.openAppFlowListener
+                method == ActionMethod.openAppFlowListener ||
+                method == ActionMethod.setAppFlowRules
             ? '<redacted>'
             : data;
         commonPrint.log('Invoke ${method.name} ${DateTime.now()} $loggedData');
@@ -426,6 +431,42 @@ abstract class CoreHandlerInterface with CoreInterface {
       return Map<String, dynamic>.from(result);
     }
     throw StateError('appflow listeners unavailable');
+  }
+
+  @override
+  Future<Map<String, dynamic>> setAppFlowRules(
+    List<Map<String, dynamic>> rules,
+  ) async {
+    final result = await _invoke<dynamic>(
+      method: ActionMethod.setAppFlowRules,
+      data: jsonEncode({'rules': rules}),
+      timeout: const Duration(seconds: 5),
+    );
+    if (result is Map<String, dynamic>) {
+      return result;
+    }
+    if (result is Map) {
+      return Map<String, dynamic>.from(result);
+    }
+    if (result is String && result.isNotEmpty) {
+      throw StateError(result);
+    }
+    throw StateError('appflow rules unavailable');
+  }
+
+  @override
+  Future<Map<String, dynamic>> getAppFlowRules() async {
+    final result = await _invoke<dynamic>(
+      method: ActionMethod.getAppFlowRules,
+      timeout: const Duration(seconds: 5),
+    );
+    if (result is Map<String, dynamic>) {
+      return result;
+    }
+    if (result is Map) {
+      return Map<String, dynamic>.from(result);
+    }
+    throw StateError('appflow rules unavailable');
   }
 
   @override

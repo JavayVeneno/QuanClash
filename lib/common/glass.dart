@@ -2,6 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'mac_glass.dart';
+import 'system.dart';
+
 /// 玻璃材质令牌与基础组件。
 ///
 /// 与上游原版的「平面灰卡 + 1px 描边」不同,这里是一套**自绘毛玻璃**体系:
@@ -162,6 +165,25 @@ class GlassBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: MacWindowVisualState.reduceTransparency,
+        builder: (context, reduced, _) {
+          final tokens = MacGlassTokens.of(
+            context,
+            reduceTransparency: reduced,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Translucent wash over native AppKit behind-window NSVisualEffectView.
+              ColoredBox(color: tokens.canvasWash),
+              ?child,
+            ],
+          );
+        },
+      );
+    }
     final colorScheme = Theme.of(context).colorScheme;
     return Stack(
       fit: StackFit.expand,
