@@ -81,11 +81,13 @@ void main() {
   // Subtle top-to-bottom internal glass depth sheen
   float topSheen = pow(clamp(1.0 - uv.y, 0.0, 1.0), 2.4) * (uIsDark > 0.5 ? 0.045 : 0.14) * uActive;
 
-  vec3 color = topColor * (specTop + specLens + pointerGlow + topSheen)
-             + bounceColor * bounceGlow;
-  float alpha = clamp(specTop + specLens + bounceGlow + pointerGlow + topSheen, 0.0, 0.85);
+  float sumW = specTop + specLens + bounceGlow + pointerGlow + topSheen;
+  float alpha = clamp(sumW, 0.0, 0.85);
+  float scale = sumW > 1e-4 ? (alpha / sumW) : 0.0;
+  vec3 premulColor = (topColor * (specTop + specLens + pointerGlow + topSheen)
+                    + bounceColor * bounceGlow) * scale;
 
   // Anti-aliased edge clip
   float edgeMask = smoothstep(0.5, -0.5, d);
-  fragColor = vec4(color * alpha, alpha) * edgeMask;
+  fragColor = vec4(premulColor, alpha) * edgeMask;
 }

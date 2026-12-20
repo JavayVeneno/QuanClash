@@ -488,9 +488,24 @@ class _MacSidebar extends ConsumerWidget {
           ? '⌘,'
           : (i < 7 ? '⌘${i + 1}' : null);
 
+      final sfSymbol = switch (item.label) {
+        PageLabel.dashboard => MacSFSymbols.dashboard,
+        PageLabel.proxies => MacSFSymbols.proxies,
+        PageLabel.profiles => MacSFSymbols.profiles,
+        PageLabel.appFlow => MacSFSymbols.appFlow,
+        PageLabel.connections => MacSFSymbols.connections,
+        PageLabel.requests => MacSFSymbols.requests,
+        PageLabel.logs => MacSFSymbols.logs,
+        PageLabel.settings => MacSFSymbols.settings,
+        _ => null,
+      };
+      final Widget navIcon = sfSymbol != null && item.icon.icon != null
+          ? MacIcon(sfSymbol, fallback: item.icon.icon!)
+          : item.icon;
+
       children.add(
         _MacSidebarNavItem(
-          icon: item.icon,
+          icon: navIcon,
           label: Intl.message(item.label.name),
           shortcut: shortcut,
           selected: i == currentIndex,

@@ -1,4 +1,3 @@
-import 'package:quanclash/common/mac_icons.dart';
 import 'package:quanclash/common/quanx_icons.dart';
 import 'package:quanclash/common/system.dart';
 import 'package:quanclash/enum/enum.dart';
@@ -16,19 +15,13 @@ class Navigation {
     return [
       NavigationItem(
         keep: false,
-        icon: const MacIcon(
-          MacSFSymbols.dashboard,
-          fallback: QuanXIcons.gauge,
-        ),
+        icon: const Icon(QuanXIcons.gauge),
         label: PageLabel.dashboard,
         builder: (_) =>
             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
       ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.proxies,
-          fallback: QuanXIcons.waypoints,
-        ),
+        icon: const Icon(QuanXIcons.waypoints),
         label: PageLabel.proxies,
         builder: (_) =>
             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
@@ -37,19 +30,13 @@ class Navigation {
             : [],
       ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.profiles,
-          fallback: QuanXIcons.folderOpen,
-        ),
+        icon: const Icon(QuanXIcons.folderOpen),
         label: PageLabel.profiles,
         builder: (_) =>
             const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
       ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.requests,
-          fallback: QuanXIcons.activity,
-        ),
+        icon: const Icon(QuanXIcons.activity),
         label: PageLabel.requests,
         builder: (_) =>
             const RequestsView(key: GlobalObjectKey(PageLabel.requests)),
@@ -57,10 +44,7 @@ class Navigation {
         modes: [NavigationItemMode.desktop, NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.connections,
-          fallback: QuanXIcons.cable,
-        ),
+        icon: const Icon(QuanXIcons.cable),
         label: PageLabel.connections,
         builder: (_) =>
             const ConnectionsView(key: GlobalObjectKey(PageLabel.connections)),
@@ -68,10 +52,7 @@ class Navigation {
         modes: [NavigationItemMode.desktop, NavigationItemMode.more],
       ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.logs,
-          fallback: QuanXIcons.scrollText,
-        ),
+        icon: const Icon(QuanXIcons.scrollText),
         label: PageLabel.logs,
         builder: (_) => const LogsView(key: GlobalObjectKey(PageLabel.logs)),
         description: 'logsDesc',
@@ -81,20 +62,14 @@ class Navigation {
       ),
       if (system.isWindows || system.isMacOS)
         NavigationItem(
-          icon: const MacIcon(
-            MacSFSymbols.appFlow,
-            fallback: QuanXIcons.split,
-          ),
+          icon: const Icon(QuanXIcons.split),
           label: PageLabel.appFlow,
           builder: (_) =>
               const AppFlowView(key: GlobalObjectKey(PageLabel.appFlow)),
           modes: [NavigationItemMode.desktop],
         ),
       NavigationItem(
-        icon: const MacIcon(
-          MacSFSymbols.settings,
-          fallback: QuanXIcons.settings,
-        ),
+        icon: const Icon(QuanXIcons.settings),
         label: PageLabel.settings,
         builder: (_) =>
             const SettingsView(key: GlobalObjectKey(PageLabel.settings)),
