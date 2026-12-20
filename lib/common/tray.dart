@@ -32,7 +32,16 @@ class Tray {
   }
 
   String getTryIcon({required bool isStart, required bool tunEnable}) {
-    if (system.isMacOS || !isStart) {
+    if (system.isMacOS) {
+      if (!isStart) {
+        return 'assets/images/icon/macos_status_1.png';
+      }
+      if (!tunEnable) {
+        return 'assets/images/icon/macos_status_2.png';
+      }
+      return 'assets/images/icon/macos_status_3.png';
+    }
+    if (!isStart) {
       return 'assets/images/icon/status_1.$trayIconSuffix';
     }
     if (!tunEnable) {
