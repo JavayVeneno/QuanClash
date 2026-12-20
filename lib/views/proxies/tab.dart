@@ -197,10 +197,23 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                 dividerColor: Colors.transparent,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                indicator: BoxDecoration(
-                  color: DashboardPalette.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                indicator: system.isMacOS
+                    ? BoxDecoration(
+                        color: MacGlassTokens.of(context).accent.withValues(
+                          alpha: MacGlassTokens.of(context).isDark ? 0.24 : 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(MacGlassRadii.nav),
+                        border: Border.all(
+                          color: MacGlassTokens.of(context).accent.withValues(
+                            alpha: 0.45,
+                          ),
+                          width: 0.75,
+                        ),
+                      )
+                    : BoxDecoration(
+                        color: DashboardPalette.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicatorPadding: EdgeInsets.zero,
                 labelColor: DashboardPalette.primary,
@@ -250,17 +263,19 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                   right: 8,
                   child: Container(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          DashboardPalette.background(
-                            context,
-                          ).withValues(alpha: 0),
-                          DashboardPalette.background(context),
-                        ],
-                        stops: const [0.0, 0.35],
-                      ),
+                      gradient: system.isMacOS
+                          ? null
+                          : LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                DashboardPalette.background(
+                                  context,
+                                ).withValues(alpha: 0),
+                                DashboardPalette.background(context),
+                              ],
+                              stops: const [0.0, 0.35],
+                            ),
                     ),
                     child: child!,
                   ),
@@ -514,11 +529,17 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
               width: 92,
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
               decoration: BoxDecoration(
-                color: DashboardPalette.surface(
-                  context,
-                ).withValues(alpha: 0.94),
+                color: system.isMacOS
+                    ? MacGlassTokens.of(context).overlayFill
+                    : DashboardPalette.surface(
+                        context,
+                      ).withValues(alpha: 0.94),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: quanX.separator),
+                border: Border.all(
+                  color: system.isMacOS
+                      ? MacGlassTokens.of(context).hairlineBorder
+                      : quanX.separator,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(

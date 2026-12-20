@@ -601,10 +601,10 @@ class AppIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/icon.png',
+      system.isMacOS ? 'assets/images/macos_app_icon.png' : 'assets/images/icon.png',
       width: size,
       height: size,
-      filterQuality: FilterQuality.medium,
+      filterQuality: FilterQuality.high,
     );
   }
 }

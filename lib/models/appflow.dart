@@ -15,6 +15,7 @@ class AppFlowApp {
   final String executablePath;
   final String? targetProxy;
   final int colorValue;
+  final bool enabled;
 
   const AppFlowApp({
     required this.id,
@@ -22,6 +23,7 @@ class AppFlowApp {
     required this.executablePath,
     this.targetProxy,
     this.colorValue = 0xFF6C5CE7,
+    this.enabled = false,
   });
 
   AppFlowApp copyWith({
@@ -31,6 +33,7 @@ class AppFlowApp {
     String? targetProxy,
     bool clearTargetProxy = false,
     int? colorValue,
+    bool? enabled,
   }) {
     return AppFlowApp(
       id: id ?? this.id,
@@ -38,6 +41,7 @@ class AppFlowApp {
       executablePath: executablePath ?? this.executablePath,
       targetProxy: clearTargetProxy ? null : (targetProxy ?? this.targetProxy),
       colorValue: colorValue ?? this.colorValue,
+      enabled: enabled ?? this.enabled,
     );
   }
 
@@ -47,6 +51,7 @@ class AppFlowApp {
     'executablePath': executablePath,
     'targetProxy': targetProxy,
     'colorValue': colorValue,
+    'enabled': enabled,
   };
 
   static AppFlowApp? fromJson(Map<String, Object?> json) {
@@ -63,6 +68,7 @@ class AppFlowApp {
     }
     final rawTarget = json['targetProxy'];
     final rawColor = json['colorValue'];
+    final rawEnabled = json['enabled'];
     return AppFlowApp(
       id: id,
       name: name,
@@ -71,6 +77,7 @@ class AppFlowApp {
           ? rawTarget.trim()
           : null,
       colorValue: rawColor is int ? rawColor : _defaultColorForName(name),
+      enabled: rawEnabled is bool ? rawEnabled : false,
     );
   }
 
@@ -101,12 +108,13 @@ class AppFlowApp {
         other.name == name &&
         other.executablePath == executablePath &&
         other.targetProxy == targetProxy &&
-        other.colorValue == colorValue;
+        other.colorValue == colorValue &&
+        other.enabled == enabled;
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, name, executablePath, targetProxy, colorValue);
+      Object.hash(id, name, executablePath, targetProxy, colorValue, enabled);
 }
 
 class AppFlowTargetOption {

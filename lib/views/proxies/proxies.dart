@@ -26,7 +26,9 @@ class ProxiesView extends ConsumerStatefulWidget {
 class _ProxiesViewState extends ConsumerState<ProxiesView> {
   final GlobalKey<CommonScaffoldState> _scaffoldKey = GlobalKey();
   final GlobalKey<ProxiesTabViewState> _proxiesTabKey = GlobalKey();
+  final TextEditingController _macSearchController = TextEditingController();
   bool _hasProviders = false;
+  bool _macTesting = false;
 
   Widget _buildSearchAction(BuildContext context) {
     return IconButton(
@@ -210,11 +212,257 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   }
 
   @override
+  void dispose() {
+    _macSearchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleMacDelayTest() async {
+    if (_macTesting) return;
+    setState(() => _macTesting = true);
+    try {
+      await _proxiesTabKey.currentState?.delayTestCurrentGroup();
+    } finally {
+      if (mounted) {
+        setState(() => _macTesting = false);
+      }
+    }
+  }
+
+  Widget _buildMacHeaderBar(BuildContext context) {
+    final tokens = MacGlassTokens.of(context);
+    final qx = context.quanX;
+    final appLocalizations = context.appLocalizations;
+    final mode = ref.watch(proxiesViewModeProvider);
+    final proxiesType = ref.watch(
+      proxiesStyleSettingProvider.select((state) => state.type),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Row(
+        children: [
+          // Inline Liquid Glass Search Field
+          SizedBox(
+            width: 220,
+            height: 32,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: tokens.sunkenWell,
+                borderRadius: BorderRadius.circular(MacGlassRadii.control),
+                border: Border.all(color: tokens.hairlineBorder, width: 0.75),
+              ),
+              child: Row(
+                children: [
+                  Icon(QuanXIcons.search, size: 13.5, color: qx.textTertiary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: TextField(
+                      controller: _macSearchController,
+                      onChanged: (value) {
+                        _onSearch(value);
+                        setState(() {});
+                      },
+                      style: Theme.of(context).textTheme.bodySmall,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        hintText: appLocalizations.search,
+                        hintStyle: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: qx.textTertiary),
+                      ),
+                    ),
+                  ),
+                  if (_macSearchController.text.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        _macSearchController.clear();
+                        _onSearch('');
+                        setState(() {});
+                      },
+                      child: Icon(
+                        QuanXIcons.x,
+                        size: 13,
+                        color: qx.textTertiary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          // Region / All View Mode Segmented Control
+          SizedBox(
+            width: 132,
+            child: MacGlassSegmentedControl<ProxiesGroupMode>(
+              items: const [ProxiesGroupMode.region, ProxiesGroupMode.all],
+              selected: mode,
+              height: 30,
+              labelBuilder: (item) => item == ProxiesGroupMode.region
+                  ? appLocalizations.proxiesViewRegion
+                  : appLocalizations.proxiesViewAll,
+              onSelected: (next) {
+                ref.read(proxiesViewModeProvider.notifier).updateMode(next);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          MacGlassPill(
+            onTap: () => _proxiesTabKey.currentState?.scrollToGroupSelected(),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            child: Tooltip(
+              message: appLocalizations.proxiesLocateSelected,
+              child: Icon(QuanXIcons.locate, size: 14, color: qx.textSecondary),
+            ),
+          ),
+          const SizedBox(width: 6),
+          MacGlassPill(
+            onTap: () {
+              final nextType = proxiesType == ProxiesType.list
+                  ? ProxiesType.tab
+                  : ProxiesType.list;
+              ref
+                  .read(proxiesStyleSettingProvider.notifier)
+                  .update((s) => s.copyWith(type: nextType));
+            },
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            child: Tooltip(
+              message: proxiesType == ProxiesType.list ? '网格视图' : '列表视图',
+              child: Icon(
+                proxiesType == ProxiesType.list
+                    ? QuanXIcons.layoutDashboard
+                    : QuanXIcons.list,
+                size: 14,
+                color: qx.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          MacGlassPill(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProxyChainsPage(),
+                ),
+              );
+            },
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            child: Tooltip(
+              message: appLocalizations.proxyChainTitle,
+              child: MobiusIcon(size: 14, color: qx.textSecondary),
+            ),
+          ),
+          const SizedBox(width: 6),
+          CommonPopupBox(
+            targetBuilder: (open) {
+              return MacGlassPill(
+                onTap: () => open(offset: const Offset(0, 12)),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                child: Icon(
+                  QuanXIcons.slidersHorizontal,
+                  size: 14,
+                  color: qx.textSecondary,
+                ),
+              );
+            },
+            popup: CommonPopupMenu(
+              items: [
+                PopupMenuItemData(
+                  icon: Icons.policy_outlined,
+                  label: appLocalizations.nodeQualityTitle,
+                  onPressed: () => _openNodeQuality(context),
+                ),
+                PopupMenuItemData(
+                  icon: QuanXIcons.slidersHorizontal,
+                  label: appLocalizations.settings,
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => const ProxiesSettingDialog(),
+                    );
+                  },
+                ),
+                if (_hasProviders)
+                  PopupMenuItemData(
+                    icon: QuanXIcons.listChecks,
+                    label: appLocalizations.providers,
+                    onPressed: () {
+                      showExtend(
+                        context,
+                        builder: (_) => const ProvidersView(),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          // Crisp macOS Liquid Glass Delay Test Pill (replaces Android FAB)
+          MacGlassPill(
+            accentTint: tokens.accent,
+            onTap: _macTesting ? null : _handleMacDelayTest,
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_macTesting)
+                  SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.8,
+                      color: tokens.accent,
+                    ),
+                  )
+                else
+                  Icon(QuanXIcons.zap, size: 13.5, color: tokens.accent),
+                const SizedBox(width: 6),
+                Text(
+                  _macTesting ? '测速中…' : appLocalizations.delayTest,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final proxiesType = ref.watch(
       proxiesStyleSettingProvider.select((state) => state.type),
     );
     final isLoading = ref.watch(loadingProvider(LoadingTag.proxies));
+    if (system.isMacOS) {
+      return CommonScaffold(
+        hideTitle: true,
+        hideAppBar: true,
+        key: _scaffoldKey,
+        isLoading: isLoading,
+        resizeToAvoidBottomInset: false,
+        backgroundColor: Colors.transparent,
+        appBarBackgroundColor: Colors.transparent,
+        showAppBarDivider: false,
+        title: context.appLocalizations.proxies,
+        body: Column(
+          children: [
+            _buildMacHeaderBar(context),
+            Expanded(
+              child: ProxiesTabView(
+                key: _proxiesTabKey,
+                listMode: proxiesType == ProxiesType.list,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final background = DashboardPalette.background(context);
     return CommonScaffold(
       hideTitle: true,

@@ -74,15 +74,47 @@ Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) async {
 }
 
 Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-  final delayProxies = proxies.map<Future>((proxy) async {
-    await proxyDelayTest(proxy, testUrl);
-  }).toList();
+  if (proxies.isEmpty) return;
+  final ref = globalState.container;
+  final groups = getGroups();
+  final selectedMap = ref.read(
+    currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+  );
+  final fallbackUrl = ref.read(realTestUrlProvider(testUrl));
+  final proxiesAction = ref.read(proxiesActionProvider.notifier);
 
-  final batchesDelayProxies = delayProxies.batch(100);
-  for (final batchDelayProxies in batchesDelayProxies) {
-    await Future.wait(batchDelayProxies);
+  final targets = <({String url, String name})>[];
+  final seen = <String>{};
+  for (final proxy in proxies) {
+    final state = computeRealSelectedProxyState(
+      proxy.name,
+      groups: groups,
+      selectedMap: selectedMap,
+    );
+    if (state.proxyName.isEmpty) continue;
+    final currentTestUrl = state.testUrl.takeFirstValid([fallbackUrl]);
+    final key = '$currentTestUrl\u0000${state.proxyName}';
+    if (seen.add(key)) {
+      targets.add((url: currentTestUrl, name: state.proxyName));
+    }
   }
-  globalState.container.read(sortNumProvider.notifier).add();
+  if (targets.isEmpty) return;
+
+  // Single batched Riverpod mutation to enter loading state across all cards.
+  proxiesAction.setDelays([
+    for (final t in targets) Delay(url: t.url, name: t.name, value: 0),
+  ]);
+
+  final batches = targets.batch(128);
+  for (final batch in batches) {
+    await Future.wait(
+      batch.map((t) async {
+        final result = await coreController.getDelay(t.url, t.name);
+        proxiesAction.setDelay(result);
+      }),
+    );
+  }
+  ref.read(sortNumProvider.notifier).add();
 }
 
 double getScrollToSelectedOffset({

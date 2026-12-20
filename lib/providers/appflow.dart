@@ -10,8 +10,10 @@ import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/core.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
+import 'package:quanclash/providers/action.dart';
 import 'package:quanclash/providers/app.dart';
 import 'package:quanclash/providers/config.dart';
+import 'package:quanclash/providers/state.dart';
 
 /// Abstraction over the Windows native capture plugin + Mihomo private listener
 /// actions so provider tests can exercise multi-app concurrency, fail-closed
@@ -269,6 +271,13 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
       }
     }
     state = List.unmodifiable(parsed);
+    if (system.isMacOS && parsed.any((a) => a.enabled)) {
+      Future.microtask(() {
+        if (ref.mounted) {
+          ref.read(appFlowSessionsProvider.notifier).syncMacRules();
+        }
+      });
+    }
   }
 
   String _normalizePath(String path) {
@@ -320,12 +329,30 @@ class AppFlowAppsNotifier extends Notifier<List<AppFlowApp>> {
     return created;
   }
 
-  void setTargetProxy(String appId, String targetProxy) {
+  void setTargetProxy(String appId, String targetProxy, {bool? enabled}) {
     final trimmed = targetProxy.trim();
     if (trimmed.isEmpty) return;
     state = List.unmodifiable([
       for (final item in state)
-        if (item.id == appId) item.copyWith(targetProxy: trimmed) else item,
+        if (item.id == appId)
+          item.copyWith(targetProxy: trimmed, enabled: enabled ?? item.enabled)
+        else
+          item,
+    ]);
+    _persist();
+  }
+
+  void setEnabled(String appId, bool enabled) {
+    state = List.unmodifiable([
+      for (final item in state)
+        if (item.id == appId) item.copyWith(enabled: enabled) else item,
+    ]);
+    _persist();
+  }
+
+  void setAllEnabled(bool enabled) {
+    state = List.unmodifiable([
+      for (final item in state) item.copyWith(enabled: enabled),
     ]);
     _persist();
   }
@@ -717,6 +744,7 @@ class AppFlowSessionsNotifier
 
     final backend = ref.read(appFlowBackendProvider);
     if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+      ref.read(appFlowAppsProvider.notifier).setEnabled(appId, false);
       final remaining = Map<String, AppFlowSessionState>.from(state)
         ..[appId] = AppFlowSessionState(appId: appId);
       await _syncMacRulesToCore(backend, remaining);
@@ -763,6 +791,7 @@ class AppFlowSessionsNotifier
 
     final backend = ref.read(appFlowBackendProvider);
     if (ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules) {
+      ref.read(appFlowAppsProvider.notifier).setAllEnabled(false);
       try {
         await backend.setRules(const []);
       } catch (_) {}
@@ -791,8 +820,10 @@ class AppFlowSessionsNotifier
     final liveEntries = state.values.where((s) => s.isLive).toList();
     if (liveEntries.isEmpty) return;
 
+    final isMacRules =
+        ref.read(appFlowEngineModeProvider) == AppFlowEngineMode.macosTunRules;
     final backend = ref.read(appFlowBackendProvider);
-    if (ref.read(appFlowEngineModeProvider) != AppFlowEngineMode.macosTunRules) {
+    if (!isMacRules) {
       try {
         await backend.stopAllNativeSessions();
       } catch (_) {}
@@ -801,14 +832,23 @@ class AppFlowSessionsNotifier
     if (!ref.mounted) return;
     final updated = Map<String, AppFlowSessionState>.from(state);
     for (final entry in liveEntries) {
-      updated[entry.appId] = entry.copyWith(
-        status: AppFlowSessionStatus.failed,
-        rootAlive: false,
-        managedProcessCount: 0,
-        errorStage: 'core',
-        errorCode: 'core_disconnected',
-        errorMessage: 'Mihomo core stopped or restarted; session terminated.',
-      );
+      if (isMacRules) {
+        // Keep enabled flags on AppFlowApp so syncMacRules() seamlessly
+        // re-arms rules right after core restart / TUN authorization.
+        updated[entry.appId] = AppFlowSessionState(
+          appId: entry.appId,
+          activeTargetProxy: entry.activeTargetProxy,
+        );
+      } else {
+        updated[entry.appId] = entry.copyWith(
+          status: AppFlowSessionStatus.failed,
+          rootAlive: false,
+          managedProcessCount: 0,
+          errorStage: 'core',
+          errorCode: 'core_disconnected',
+          errorMessage: 'Mihomo core stopped or restarted; session terminated.',
+        );
+      }
     }
     state = Map.unmodifiable(updated);
     _syncPollTimer();
@@ -1030,6 +1070,7 @@ class AppFlowSessionsNotifier
     required String sessionId,
     required String targetProxy,
   }) async {
+    ref.read(appFlowAppsProvider.notifier).setEnabled(app.id, true);
     final tunEnabled = ref.read(patchClashConfigProvider).tun.enable;
     final provisional = AppFlowSessionState(
       appId: app.id,
@@ -1041,9 +1082,7 @@ class AppFlowSessionsNotifier
       rootAlive: true,
       managedProcessCount: 1,
       startedAt: DateTime.now(),
-      coverageNote: tunEnabled
-          ? 'Active via macOS utun (.app bundle + child process ancestry).'
-          : 'Rule armed — enable TUN (VIF) to capture all TCP/UDP/QUIC traffic.',
+      coverageNote: tunEnabled ? 'VIF utun' : 'System Proxy',
     );
     final nextMap = Map<String, AppFlowSessionState>.from(state)
       ..[app.id] = provisional;
@@ -1101,6 +1140,140 @@ class AppFlowSessionsNotifier
     _put(provisional.copyWith(configEpoch: snap.configEpoch));
   }
 
+  /// One-click macOS activation: binds target proxy, marks enabled, ensures
+  /// core listener + Rule mode + VIF (utun) are running so AppFlow actually
+  /// routes the app even when System Proxy is OFF.
+  Future<void> activateMacApp(
+    String appId, {
+    String? targetProxy,
+    bool ensureVif = true,
+  }) async {
+    final appsNotifier = ref.read(appFlowAppsProvider.notifier);
+    final app = appsNotifier.findById(appId);
+    if (app == null) return;
+
+    final effectiveTarget = (targetProxy ?? app.targetProxy ?? '').trim();
+    if (effectiveTarget.isEmpty) return;
+
+    appsNotifier.setTargetProxy(appId, effectiveTarget, enabled: true);
+
+    // Ensure Mihomo is in Rule mode so priority-0 AppFlow router runs.
+    final clashConfig = ref.read(patchClashConfigProvider);
+    if (clashConfig.mode != Mode.rule) {
+      ref
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith(mode: Mode.rule));
+    }
+
+    // Start core listener if stopped so utun / proxy routing takes effect
+    // even when System Proxy is disabled.
+    if (!ref.read(isStartProvider)) {
+      await ref.read(setupActionProvider.notifier).updateStatus(true);
+    }
+
+    // Enable macOS VIF (utun) automatically when requested so traffic doesn't
+    // bypass AppFlow when System Proxy is off.
+    if (ensureVif && !ref.read(patchClashConfigProvider).tun.enable) {
+      ref
+          .read(patchClashConfigProvider.notifier)
+          .update((s) => s.copyWith.tun(enable: true));
+    }
+
+    // Push immediately (and if VIF triggers core restart, syncMacRules will
+    // automatically re-arm right after the new root core comes online).
+    await syncMacRules();
+  }
+
+  /// Re-syncs all enabled macOS AppFlow rules from persisted AppFlowApp state
+  /// to the Go Mihomo core. Safe to call after startup, profile reload, or
+  /// TUN authorization restart.
+  Future<void> syncMacRules() async {
+    if (!ref.mounted) return;
+    if (ref.read(appFlowEngineModeProvider) != AppFlowEngineMode.macosTunRules) {
+      return;
+    }
+    final coreStatus = ref.read(coreStatusProvider);
+    final isCoreInit = ref.read(initProvider);
+    if (coreStatus != CoreStatus.connected || !isCoreInit) {
+      return;
+    }
+
+    final apps = ref.read(appFlowAppsProvider);
+    final tunEnabled =
+        ref.read(patchClashConfigProvider).tun.enable &&
+        ref.read(realTunEnableProvider);
+    final nextMap = <String, AppFlowSessionState>{};
+    final specs = <AppFlowRuleSpec>[];
+
+    for (final app in apps) {
+      final target = app.targetProxy?.trim() ?? '';
+      if (!app.enabled || target.isEmpty) {
+        nextMap[app.id] = AppFlowSessionState(appId: app.id);
+        continue;
+      }
+      final prev = state[app.id];
+      final sid = (prev != null && prev.sessionId.isNotEmpty)
+          ? prev.sessionId
+          : _nextSessionId();
+      specs.add(
+        AppFlowRuleSpec(
+          sessionId: sid,
+          appName: app.name,
+          bundlePath: _extractMacBundlePath(app.executablePath),
+          executablePath: app.executablePath,
+          targetProxy: target,
+          includeChildren: true,
+          enabled: true,
+        ),
+      );
+      nextMap[app.id] = AppFlowSessionState(
+        appId: app.id,
+        sessionId: sid,
+        status: tunEnabled
+            ? AppFlowSessionStatus.active
+            : AppFlowSessionStatus.partial,
+        activeTargetProxy: target,
+        rootAlive: true,
+        managedProcessCount: 1,
+        proxiedTcpCount: prev?.proxiedTcpCount ?? 0,
+        startedAt: prev?.startedAt ?? DateTime.now(),
+        coverageNote: tunEnabled ? 'VIF utun' : 'System Proxy',
+      );
+    }
+
+    final backend = ref.read(appFlowBackendProvider);
+    try {
+      final snap = await backend.setRules(specs);
+      if (!ref.mounted) return;
+      final bySession = {for (final r in snap.rules) r.sessionId: r};
+      for (final app in apps) {
+        final entry = nextMap[app.id];
+        if (entry == null || entry.sessionId.isEmpty) continue;
+        final r = bySession[entry.sessionId];
+        if (r == null || !r.active) {
+          nextMap[app.id] = entry.copyWith(
+            status: AppFlowSessionStatus.failed,
+            rootAlive: false,
+            errorStage: 'route',
+            errorCode: r?.invalidReason.isNotEmpty == true
+                ? r!.invalidReason
+                : 'target_missing',
+            errorMessage: '节点不存在于当前订阅',
+          );
+        } else {
+          nextMap[app.id] = entry.copyWith(
+            proxiedTcpCount: r.matchedTcpCount + r.matchedUdpCount,
+            configEpoch: snap.configEpoch,
+          );
+        }
+      }
+      state = Map.unmodifiable(nextMap);
+      _syncPollTimer();
+    } catch (e) {
+      commonPrint.log('[AppFlow] syncMacRules error: $e', logLevel: LogLevel.warning);
+    }
+  }
+
   Future<void> _reconcileMacRules(
     AppFlowBackend backend,
     List<AppFlowSessionState> runningSessions,
@@ -1121,7 +1294,16 @@ class AppFlowSessionsNotifier
     final bySession = <String, AppFlowCoreRuleStatus>{
       for (final r in snap.rules) r.sessionId: r,
     };
-    final tunEnabled = ref.read(patchClashConfigProvider).tun.enable;
+    final tunEnabled =
+        ref.read(patchClashConfigProvider).tun.enable &&
+        ref.read(realTunEnableProvider);
+
+    // If Go core restarted and dropped rules while enabled apps exist, re-push!
+    final missingInCore = runningSessions.any((s) => !bySession.containsKey(s.sessionId));
+    if (missingInCore) {
+      await syncMacRules();
+      return;
+    }
 
     if (!ref.mounted) return;
     final nextState = Map<String, AppFlowSessionState>.from(state);
@@ -1139,25 +1321,23 @@ class AppFlowSessionsNotifier
           errorStage: 'route',
           errorCode: reason,
           errorMessage: reason == 'target_missing'
-              ? 'Selected Mihomo egress was removed after profile reload.'
-              : 'macOS AppFlow dynamic rule is no longer active.',
+              ? '所选节点不存在于当前订阅'
+              : '规则未生效',
         );
         continue;
       }
 
-      final lastProc = coreRule.lastMatchedProcess.isNotEmpty
-          ? ' · last: ${coreRule.lastMatchedProcess}'
-          : '';
+      final total = coreRule.matchedTcpCount + coreRule.matchedUdpCount;
       nextState[current.appId] = current.copyWith(
         status: tunEnabled
             ? AppFlowSessionStatus.active
             : AppFlowSessionStatus.partial,
         rootAlive: true,
         managedProcessCount: 1,
-        proxiedTcpCount: coreRule.matchedTcpCount + coreRule.matchedUdpCount,
+        proxiedTcpCount: total,
         coverageNote: tunEnabled
-            ? 'macOS utun active (TCP ${coreRule.matchedTcpCount} · UDP ${coreRule.matchedUdpCount}$lastProc)'
-            : 'Rule armed — enable TUN (VIF) to capture all TCP/UDP/QUIC traffic.',
+            ? 'TCP ${coreRule.matchedTcpCount} · UDP ${coreRule.matchedUdpCount}'
+            : 'System Proxy',
         configEpoch: snap.configEpoch,
       );
     }

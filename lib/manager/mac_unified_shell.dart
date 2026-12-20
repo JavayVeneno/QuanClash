@@ -7,6 +7,7 @@ import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/views/command_palette/command_palette.dart';
+import 'package:quanclash/widgets/text.dart';
 import 'package:window_ext/window_ext.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -123,8 +124,8 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final maxWidth = constraints.maxWidth;
-            final bool hideSidebar = maxWidth < 680;
-            final bool compact = !hideSidebar && (_userCollapsed || maxWidth < 920);
+            final bool hideSidebar = maxWidth < 660;
+            final bool compact = !hideSidebar && (_userCollapsed || maxWidth < 820);
             final double sidebarWidth = hideSidebar
                 ? 0
                 : (compact ? _macSidebarCompactWidth : _macSidebarExpandedWidth);
@@ -730,7 +731,7 @@ class _MacUnifiedToolbar extends ConsumerWidget {
                   const SizedBox(width: 7),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 240),
-                    child: Text(
+                    child: EmojiText(
                       statusSummary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

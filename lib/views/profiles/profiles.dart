@@ -41,7 +41,9 @@ class _ProfilesViewState extends State<ProfilesView> {
         final appLocalizations = context.appLocalizations;
         final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
         final state = ref.watch(profilesStateProvider);
-        final background = DashboardPalette.background(context);
+        final background = system.isMacOS
+            ? Colors.transparent
+            : DashboardPalette.background(context);
         return CommonScaffold(
           hideTitle: true,
           isLoading: isLoading,

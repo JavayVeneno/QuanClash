@@ -287,9 +287,29 @@ func (m *appFlowRuleManager) rebuildLocked(proxies map[string]C.Proxy) {
 					if _, exists := byExact[exact]; !exists {
 						byExact[exact] = entry
 					}
+					if resolved, err := filepath.EvalSymlinks(exact); err == nil {
+						resolvedNorm := normalizeAppFlowRulePath(resolved)
+						if resolvedNorm != "" && resolvedNorm != exact {
+							if _, exists := byExact[resolvedNorm]; !exists {
+								byExact[resolvedNorm] = entry
+							}
+						}
+					}
 				}
 				if bundle != "" {
 					bundles = append(bundles, entry)
+					if resolved, err := filepath.EvalSymlinks(strings.TrimSuffix(bundle, "/")); err == nil {
+						resolvedBundle := extractMacAppBundlePrefix(resolved)
+						if resolvedBundle != "" && resolvedBundle != bundle {
+							bundles = append(bundles, &compiledAppFlowEntry{
+								spec:         spec,
+								exactPath:    exact,
+								bundlePrefix: resolvedBundle,
+								active:       true,
+								stats:        stats,
+							})
+						}
+					}
 				}
 				if spec.IncludeChildren {
 					hasChildRules = true

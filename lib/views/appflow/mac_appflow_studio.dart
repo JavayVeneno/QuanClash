@@ -8,6 +8,7 @@ import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
 import 'package:quanclash/views/proxies/common.dart';
+import 'package:quanclash/widgets/text.dart';
 
 enum _MacAppListTab { managed, running }
 
@@ -28,7 +29,6 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
   final TextEditingController _targetSearchController = TextEditingController();
   _MacAppListTab _listTab = _MacAppListTab.managed;
   _MacTargetTab _targetTab = _MacTargetTab.all;
-  bool _scopeExpanded = true;
   bool _batchTesting = false;
   List<AppFlowDiscoveredApp> _runningApps = const [];
   bool _loadingRunning = false;
@@ -95,14 +95,9 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     AppFlowSessionState session,
     String targetName,
   ) async {
-    ref
-        .read(appFlowAppsProvider.notifier)
-        .setTargetProxy(app.id, targetName);
-    if (session.isLive) {
-      // Hot-swap active macOS rule immediately (<1ms in Go core, zero drop).
-      await ref.read(appFlowSessionsProvider.notifier).stopApp(app.id);
-      await ref.read(appFlowSessionsProvider.notifier).startApp(app.id);
-    }
+    await ref
+        .read(appFlowSessionsProvider.notifier)
+        .activateMacApp(app.id, targetProxy: targetName, ensureVif: true);
   }
 
   Future<void> _openAddDialog() async {
@@ -219,91 +214,90 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     final accent = tunEnabled
         ? const Color(0xFF34C759)
         : const Color(0xFFFF9500);
-    return MacGlassSurface(
-      radius: MacGlassRadii.panel,
-      shadow: false,
-      accentTint: accent,
-      accentTintAlpha: tokens.isDark ? 0.14 : 0.08,
-      borderColor: accent.withValues(alpha: 0.34),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent,
-              boxShadow: [
-                BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 6),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              tunEnabled
-                  ? 'VIF 虚拟网卡已接管 · utun · 按 .app Bundle 与子进程树实时路由（已启用 $activeCount / $managedCount）'
-                  : 'VIF 虚拟网卡未开启 · 规则可先配置并待命，开启后全协议接管 TCP / UDP / QUIC',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
+    return Row(
+      children: [
+        MacGlassPill(
+          accentTint: accent,
+          onTap: () {
+            ref
+                .read(patchClashConfigProvider.notifier)
+                .update((s) => s.copyWith.tun(enable: !tunEnabled));
+          },
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accent,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.55),
+                      blurRadius: 6,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          if (!tunEnabled) ...[
-            MacGlassPill(
-              accentTint: const Color(0xFF34C759),
-              onTap: () {
-                ref
-                    .read(patchClashConfigProvider.notifier)
-                    .update((s) => s.copyWith.tun(enable: true));
-              },
-              child: Text(
-                '开启 VIF',
+              const SizedBox(width: 7),
+              Text(
+                tunEnabled ? 'VIF 已接管' : '开启 VIF',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF34C759),
+                  color: accent,
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-          ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '$activeCount / $managedCount 生效',
+          style: macMonoStyle(
+            Theme.of(context).textTheme.labelSmall,
+            fontSize: 11.5,
+            color: context.quanX.textSecondary,
+          ),
+        ),
+        const Spacer(),
+        if (activeCount > 0) ...[
           MacGlassPill(
-            accentTint: tokens.accent,
-            onTap: _openAddDialog,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(QuanXIcons.plus, size: 13, color: tokens.accent),
-                const SizedBox(width: 4),
-                Text(
-                  '添加应用',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: tokens.accent,
-                  ),
-                ),
-              ],
+            onTap: () => ref.read(appFlowSessionsProvider.notifier).stopAll(),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Text(
+              '全部暂停',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 12,
+                color: context.quanX.textSecondary,
+              ),
             ),
           ),
-          if (activeCount > 0) ...[
-            const SizedBox(width: 8),
-            MacGlassPill(
-              onTap: () => ref.read(appFlowSessionsProvider.notifier).stopAll(),
-              child: Text(
-                '全部暂停',
+          const SizedBox(width: 8),
+        ],
+        MacGlassPill(
+          accentTint: tokens.accent,
+          onTap: _openAddDialog,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(QuanXIcons.plus, size: 13.5, color: tokens.accent),
+              const SizedBox(width: 5),
+              Text(
+                '添加应用',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.quanX.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: tokens.accent,
                 ),
               ),
-            ),
-          ],
-        ],
-      ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -501,7 +495,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                             ),
                             const SizedBox(width: 5),
                             Expanded(
-                              child: Text(
+                              child: EmojiText(
                                 routeLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -718,7 +712,9 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                           ),
                           child: Text(
                             isLive
-                                ? (tunEnabled ? '● 路由生效中' : '● 规则待命')
+                                ? (session.proxiedTcpCount > 0
+                                      ? '● 生效中 · ${session.proxiedTcpCount}'
+                                      : (tunEnabled ? '● 生效中' : '● 仅系统代理'))
                                 : '未启用',
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
@@ -767,7 +763,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   if (next) {
                     await ref
                         .read(appFlowSessionsProvider.notifier)
-                        .startApp(app.id);
+                        .activateMacApp(app.id, ensureVif: true);
                   } else {
                     await ref
                         .read(appFlowSessionsProvider.notifier)
@@ -962,7 +958,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                EmojiText(
                                   option.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1013,76 +1009,6 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   ),
                 );
               },
-            ),
-          ),
-          const SizedBox(height: 10),
-          // Collapsible Bundle & Process-Tree Scope Inspector
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: tokens.sunkenWell,
-              borderRadius: BorderRadius.circular(MacGlassRadii.panel),
-              border: Border.all(color: tokens.hairlineBorder, width: 0.75),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _scopeExpanded = !_scopeExpanded),
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: Row(
-                      children: [
-                        Icon(
-                          _scopeExpanded
-                              ? Icons.keyboard_arrow_down
-                              : Icons.keyboard_arrow_right,
-                          size: 16,
-                          color: qx.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Bundle 与子进程树覆盖范围（自动继承）',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: qx.textSecondary,
-                              ),
-                        ),
-                        const Spacer(),
-                        if (session.coverageNote.isNotEmpty)
-                          Flexible(
-                            child: Text(
-                              session.coverageNote,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: macMonoStyle(
-                                Theme.of(context).textTheme.labelSmall,
-                                fontSize: 10.5,
-                                color: qx.textTertiary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_scopeExpanded) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    '├─ Bundle 前缀  $bundlePath/\n'
-                    '├─ 内置 Helper  Contents/Frameworks/*Helper* (Renderer / GPU / Plugin)\n'
-                    '└─ 子进程继承   PPID 祖先链向上追踪 8 层 (git / curl / node / ssh)',
-                    style: macMonoStyle(
-                      Theme.of(context).textTheme.labelSmall,
-                      fontSize: 10.5,
-                      color: qx.textSecondary,
-                    ),
-                  ),
-                ],
-              ],
             ),
           ),
         ],

@@ -1,4 +1,5 @@
 import 'package:emoji_regex/emoji_regex.dart';
+import 'package:quanclash/common/system.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:flutter/material.dart';
 
@@ -122,6 +123,14 @@ class EmojiText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      return Text(
+        text,
+        maxLines: maxLines,
+        overflow: overflow ?? TextOverflow.clip,
+        style: style,
+      );
+    }
     return RichText(
       textScaler: MediaQuery.of(context).textScaler,
       maxLines: maxLines,

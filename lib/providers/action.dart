@@ -231,6 +231,12 @@ class SetupAction extends _$SetupAction {
         final message = await coreController.updateConfig(
           updateParams.copyWith.tun(enable: realTunEnable),
         );
+        if (realTunEnable && !ref.read(isStartProvider)) {
+          await updateStatus(true);
+        }
+        if (system.isMacOS) {
+          await ref.read(appFlowSessionsProvider.notifier).syncMacRules();
+        }
         ref.read(checkIpNumProvider.notifier).add();
         if (message.isNotEmpty) throw message;
       });
@@ -282,7 +288,11 @@ class SetupAction extends _$SetupAction {
       onUpdated: () async {
         await ref.read(proxiesActionProvider.notifier).updateGroups();
         await ref.read(providersProvider.notifier).syncProviders();
-        await ref.read(appFlowSessionsProvider.notifier).reconcile();
+        if (system.isMacOS) {
+          await ref.read(appFlowSessionsProvider.notifier).syncMacRules();
+        } else {
+          await ref.read(appFlowSessionsProvider.notifier).reconcile();
+        }
       },
     );
   }
@@ -443,7 +453,7 @@ class SetupAction extends _$SetupAction {
       final code = await system.authorizeCore();
       switch (code) {
         case AuthorizeCode.success:
-          await ref.read(coreActionProvider.notifier).restartCore();
+          await ref.read(coreActionProvider.notifier).restartCore(enableTun);
           return Result.error('');
         case AuthorizeCode.none:
           break;
@@ -901,6 +911,10 @@ class ProxiesAction extends _$ProxiesAction {
 
   void setDelay(Delay delay) {
     ref.read(delayDataSourceProvider.notifier).setDelay(delay);
+  }
+
+  void setDelays(List<Delay> delays) {
+    ref.read(delayDataSourceProvider.notifier).setDelays(delays);
   }
 
   Future<void> changeProxy({

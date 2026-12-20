@@ -379,6 +379,22 @@ class DelayDataSource extends _$DelayDataSource with AutoDisposeNotifierMixin {
       value = newDelayMap;
     }
   }
+
+  void setDelays(List<Delay> delays) {
+    if (delays.isEmpty) return;
+    DelayMap? next;
+    for (final delay in delays) {
+      final currentUrlMap = (next ?? state)[delay.url];
+      if (currentUrlMap?[delay.name] == delay.value) continue;
+      next ??= Map.from(state);
+      final updatedUrlMap = Map<String, int?>.from(next[delay.url] ?? const {});
+      updatedUrlMap[delay.name] = delay.value;
+      next[delay.url] = updatedUrlMap;
+    }
+    if (next != null) {
+      value = next;
+    }
+  }
 }
 
 @Riverpod(keepAlive: true)

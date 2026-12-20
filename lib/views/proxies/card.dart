@@ -109,12 +109,18 @@ class ProxyCard extends ConsumerWidget {
                     onTap: _handleTestCurrentDelay,
                     child: Text(
                       delay > 0 ? '$delay ms' : 'Timeout',
-                      style: context.textTheme.labelSmall?.copyWith(
-                        overflow: TextOverflow.ellipsis,
-                        fontFamily: 'JetBrainsMono',
-                        fontWeight: FontWeight.w600,
-                        color: utils.getDelayColor(delay),
-                      ),
+                      style: system.isMacOS
+                          ? macMonoStyle(
+                              context.textTheme.labelSmall,
+                              fontWeight: FontWeight.w600,
+                              color: utils.getDelayColor(delay),
+                            )
+                          : context.textTheme.labelSmall?.copyWith(
+                              overflow: TextOverflow.ellipsis,
+                              fontFamily: 'JetBrainsMono',
+                              fontWeight: FontWeight.w600,
+                              color: utils.getDelayColor(delay),
+                            ),
                     ),
                   ),
           );
@@ -193,17 +199,6 @@ class ProxyCard extends ConsumerWidget {
         ? manualProxyName == proxy.name
         : selected;
     final radius = BorderRadius.circular(14);
-    final borderColor = selected
-        ? DashboardPalette.primary.withValues(alpha: 0.55)
-        : isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.06);
-    final background = selected
-        ? Color.alphaBlend(
-            DashboardPalette.primary.withValues(alpha: 0.06),
-            DashboardPalette.surface(context),
-          )
-        : DashboardPalette.surface(context);
     final delayText = _buildDelayText();
     final qualityEntry = _buildQualityEntry(context, ref);
     final riskBadge = _buildRiskBadge(context, ref);
@@ -230,6 +225,65 @@ class ProxyCard extends ConsumerWidget {
         delayText,
       ],
     );
+    final cardContent = Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildProxyNameText(context, ref)),
+                if (showMark) const _SelectedMark(),
+              ],
+            ),
+            if (type == ProxyCardType.expand) ...[
+              const SizedBox(height: 3),
+              SizedBox(
+                height: measure.bodySmallHeight,
+                child: _ProxyDesc(proxy: proxy),
+              ),
+            ],
+          ],
+        ),
+        SizedBox(
+          height: measure.labelSmallHeight + 2,
+          child: bottomRow,
+        ),
+      ],
+    );
+    if (system.isMacOS) {
+      final tokens = MacGlassTokens.of(context);
+      return MacGlassSurface(
+        radius: MacGlassRadii.panel,
+        shadow: false,
+        enableHoverSheen: true,
+        accentTint: selected ? tokens.accent : null,
+        accentTintAlpha: selected ? (tokens.isDark ? 0.18 : 0.10) : 0.02,
+        borderColor: selected
+            ? tokens.accent.withValues(alpha: 0.65)
+            : tokens.hairlineBorder,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        onTap: () {
+          _changeProxy(ref);
+        },
+        child: cardContent,
+      );
+    }
+    final borderColor = selected
+        ? DashboardPalette.primary.withValues(alpha: 0.55)
+        : isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.06);
+    final background = selected
+        ? Color.alphaBlend(
+            DashboardPalette.primary.withValues(alpha: 0.06),
+            DashboardPalette.surface(context),
+          )
+        : DashboardPalette.surface(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -254,36 +308,7 @@ class ProxyCard extends ConsumerWidget {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildProxyNameText(context, ref)),
-                        if (showMark) const _SelectedMark(),
-                      ],
-                    ),
-                    if (type == ProxyCardType.expand) ...[
-                      const SizedBox(height: 3),
-                      SizedBox(
-                        height: measure.bodySmallHeight,
-                        child: _ProxyDesc(proxy: proxy),
-                      ),
-                    ],
-                  ],
-                ),
-                SizedBox(
-                  height: measure.labelSmallHeight + 2,
-                  child: bottomRow,
-                ),
-              ],
-            ),
+            child: cardContent,
           ),
         ),
       ),
@@ -352,6 +377,63 @@ class ProxyRow extends ConsumerWidget {
     final showMark = groupType.isComputedSelected
         ? manualProxyName == proxy.name
         : selected;
+    if (system.isMacOS) {
+      final tokens = MacGlassTokens.of(context);
+      return MacGlassSurface(
+        radius: MacGlassRadii.nav,
+        shadow: false,
+        enableHoverSheen: true,
+        accentTint: selected ? tokens.accent : null,
+        accentTintAlpha: selected ? (tokens.isDark ? 0.18 : 0.10) : 0.02,
+        borderColor: selected
+            ? tokens.accent.withValues(alpha: 0.65)
+            : tokens.hairlineBorder,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        onTap: () {
+          changeProxyForNode(ref, groupName, proxy, groupType);
+        },
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              if (showMark) ...[
+                Icon(
+                  QuanXIcons.check,
+                  size: 14,
+                  color: tokens.accent,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: EmojiText(
+                  proxy.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: quanX.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                proxy.type,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.textTheme.bodySmall?.copyWith(
+                  color: quanX.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              ProxyRiskBadge(proxyName: proxy.name),
+              ProxyQualityButton(proxyName: proxy.name, size: 15),
+              const SizedBox(width: 2),
+              _ProxyRowDelay(proxy: proxy, testUrl: testUrl),
+            ],
+          ),
+        ),
+      );
+    }
     final radius = BorderRadius.circular(10);
     final background = selected
         ? Color.alphaBlend(
@@ -465,11 +547,17 @@ class _ProxyRowDelay extends ConsumerWidget {
                   delay > 0 ? '$delay ms' : 'Timeout',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.labelSmall?.copyWith(
-                    fontFamily: 'JetBrainsMono',
-                    fontWeight: FontWeight.w600,
-                    color: utils.getDelayColor(delay),
-                  ),
+                  style: system.isMacOS
+                      ? macMonoStyle(
+                          context.textTheme.labelSmall,
+                          fontWeight: FontWeight.w600,
+                          color: utils.getDelayColor(delay),
+                        )
+                      : context.textTheme.labelSmall?.copyWith(
+                          fontFamily: 'JetBrainsMono',
+                          fontWeight: FontWeight.w600,
+                          color: utils.getDelayColor(delay),
+                        ),
                 ),
               ),
       ),

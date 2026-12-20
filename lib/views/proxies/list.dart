@@ -354,7 +354,9 @@ class _ProxiesListViewState extends State<ProxiesListView> {
                             top: -headerState.offset,
                             child: Container(
                                   width: container.maxWidth,
-                                  color: DashboardPalette.background(context),
+                                  color: system.isMacOS
+                                      ? Colors.transparent
+                                      : DashboardPalette.background(context),
                                   padding: const EdgeInsets.only(
                                     top: 16,
                                     left: 16,
