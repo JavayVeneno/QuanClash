@@ -110,77 +110,91 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m36(appName) =>
       "1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check ${appName} in the right list\n\nAfter completing the setup, return to the app and use it normally. Thank you for your cooperation.";
 
-  static String m37(count) =>
+  static String m37(active, total) => "${active} / ${total} акт.";
+
+  static String m38(count) => "${count} соед.";
+
+  static String m39(path) => "Исполняемый файл не найден: ${path}";
+
+  static String m40(count) => "Добавлены (${count})";
+
+  static String m41(name) =>
+      "Остановить и удалить правило AppFlow для «${name}»?";
+
+  static String m42(count) =>
+      "Остановить все ${count} активных правил AppFlow?";
+
+  static String m43(count) =>
       "${Intl.plural(count, one: '${count} минута назад', few: '${count} минуты назад', many: '${count} минут назад', other: '${count} минуты назад')}";
 
-  static String m38(count) =>
+  static String m44(count) =>
       "${Intl.plural(count, one: '${count} месяц назад', few: '${count} месяца назад', many: '${count} месяцев назад', other: '${count} месяца назад')}";
 
-  static String m39(seconds) =>
+  static String m45(seconds) =>
       "Проверка выполнялась недавно. Повторите через ${seconds} с.";
 
-  static String m40(host) => "Свой API · ${host}";
+  static String m46(host) => "Свой API · ${host}";
 
-  static String m41(host) =>
+  static String m47(host) =>
       "Только для этого диалога: настроенный вами сервис (${host}) получит внешний IP узла и метаданные запроса. Cloudflare получит свой запрос. Автоматически ничего не запускается.";
 
-  static String m42(code) => "Сервис вернул HTTP ${code}";
+  static String m48(code) => "Сервис вернул HTTP ${code}";
 
-  static String m43(time) => "Время проверки: ${time}";
+  static String m49(time) => "Время проверки: ${time}";
 
-  static String m44(label) => "${label} пока отсутствуют";
+  static String m50(label) => "${label} пока отсутствуют";
 
-  static String m45(label) => "${label} должно быть числом";
+  static String m51(label) => "${label} должно быть числом";
 
-  static String m46(label) => "${label} должен быть числом от 1024 до 49151";
+  static String m52(label) => "${label} должен быть числом от 1024 до 49151";
 
-  static String m47(days) => "${days} дн.";
+  static String m53(days) => "${days} дн.";
 
-  static String m48(days) => "Осталось ${days} дн.";
+  static String m54(days) => "Осталось ${days} дн.";
 
-  static String m49(days) => "Осталось ${days} дн.";
+  static String m55(days) => "Осталось ${days} дн.";
 
-  static String m50(hours) => "Каждые ${hours} ч";
+  static String m56(hours) => "Каждые ${hours} ч";
 
-  static String m51(minutes) => "Каждые ${minutes} мин";
+  static String m57(minutes) => "Каждые ${minutes} мин";
 
-  static String m52(count) => "${count} узлов";
+  static String m58(count) => "${count} узлов";
 
-  static String m53(percent) => "Использовано ${percent}%";
+  static String m59(percent) => "Использовано ${percent}%";
 
-  static String m54(name) => "Применено «${name}»";
+  static String m60(name) => "Применено «${name}»";
 
-  static String m55(name) => "Удалить цепочку «${name}»?";
+  static String m61(name) => "Удалить цепочку «${name}»?";
 
-  static String m56(name) =>
+  static String m62(name) =>
       "«${name}» не может быть одновременно на входе и выходе";
 
-  static String m57(name) =>
+  static String m63(name) =>
       "«${name}» — встроенная политика, нельзя добавить в цепочку";
 
-  static String m58(name, dialer) =>
+  static String m64(name, dialer) =>
       "У выхода «${name}» уже задан dialer-proxy «${dialer}»";
 
-  static String m59(name) => "Узел «${name}» не найден в текущем профиле";
+  static String m65(name) => "Узел «${name}» не найден в текущем профиле";
 
-  static String m60(name) =>
+  static String m66(name) =>
       "Имя «${name}» конфликтует с существующим узлом или группой";
 
-  static String m61(count) =>
+  static String m67(count) =>
       "Используется в ${count} правилах. Удаление или отключение нарушит эти правила.";
 
-  static String m62(name) => "Неприменённые изменения в «${name}»";
+  static String m68(name) => "Неприменённые изменения в «${name}»";
 
-  static String m63(exit, entry) =>
+  static String m69(exit, entry) =>
       "Выход «${exit}» использует QUIC, но вход «${entry}» не поддерживает UDP";
 
-  static String m64(count) => "${count} секунд";
+  static String m70(count) => "${count} секунд";
 
-  static String m65(count) => "Выбрано ${count} элементов";
+  static String m71(count) => "Выбрано ${count} элементов";
 
-  static String m66(label) => "${label} должен быть URL";
+  static String m72(label) => "${label} должен быть URL";
 
-  static String m67(count) =>
+  static String m73(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -1017,6 +1031,123 @@ class MessageLookup extends MessageLookupByLibrary {
       "Используется для разблокировки Loopback UWP",
     ),
     "loose": MessageLookupByLibrary.simpleMessage("Свободный"),
+    "macAppFlowActiveCount": m37,
+    "macAppFlowAddFromApps": MessageLookupByLibrary.simpleMessage(
+      "+ Добавить из /Applications",
+    ),
+    "macAppFlowAddMacAppTitle": MessageLookupByLibrary.simpleMessage(
+      "Добавить приложение macOS",
+    ),
+    "macAppFlowBrowseManual": MessageLookupByLibrary.simpleMessage("Обзор…"),
+    "macAppFlowChooseDialogTitle": MessageLookupByLibrary.simpleMessage(
+      "Выберите приложение или файл macOS",
+    ),
+    "macAppFlowConnectionsCount": m38,
+    "macAppFlowCopyPathTip": MessageLookupByLibrary.simpleMessage(
+      "Нажмите, чтобы скопировать путь",
+    ),
+    "macAppFlowEgressBinding": MessageLookupByLibrary.simpleMessage(
+      "Привязка выхода",
+    ),
+    "macAppFlowEmptyTitle": MessageLookupByLibrary.simpleMessage(
+      "Приложения macOS ещё не добавлены",
+    ),
+    "macAppFlowEnableVif": MessageLookupByLibrary.simpleMessage("Включить VIF"),
+    "macAppFlowExecutableNotFound": m39,
+    "macAppFlowFilterBuiltin": MessageLookupByLibrary.simpleMessage(
+      "Прямо/Отказ",
+    ),
+    "macAppFlowFilterEgressHint": MessageLookupByLibrary.simpleMessage(
+      "Фильтр выхода…",
+    ),
+    "macAppFlowManageAction": MessageLookupByLibrary.simpleMessage(
+      "+ Добавить",
+    ),
+    "macAppFlowManagedCount": m40,
+    "macAppFlowNoRunningApps": MessageLookupByLibrary.simpleMessage(
+      "Другие запущенные приложения не найдены",
+    ),
+    "macAppFlowOpenApp": MessageLookupByLibrary.simpleMessage("Открыть"),
+    "macAppFlowRefreshRunning": MessageLookupByLibrary.simpleMessage(
+      "Обновить запущенные приложения",
+    ),
+    "macAppFlowRemoveConfirmBody": m41,
+    "macAppFlowRemoveManaged": MessageLookupByLibrary.simpleMessage(
+      "Убрать из списка",
+    ),
+    "macAppFlowRuleActive": MessageLookupByLibrary.simpleMessage("Активно"),
+    "macAppFlowRuleDisabled": MessageLookupByLibrary.simpleMessage("Отключено"),
+    "macAppFlowRuleInactive": MessageLookupByLibrary.simpleMessage(
+      "Правило не активно",
+    ),
+    "macAppFlowRuleSystemProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "Только системный прокси",
+    ),
+    "macAppFlowSearchHint": MessageLookupByLibrary.simpleMessage(
+      "Поиск .app или процесса…",
+    ),
+    "macAppFlowSearchInstalledHint": MessageLookupByLibrary.simpleMessage(
+      "Поиск приложений в /Applications…",
+    ),
+    "macAppFlowSelectAppHint": MessageLookupByLibrary.simpleMessage(
+      "Выберите приложение слева, чтобы задать выход",
+    ),
+    "macAppFlowStopAllConfirmBody": m42,
+    "macAppFlowTargetMissing": MessageLookupByLibrary.simpleMessage(
+      "Выбранный узел отсутствует в текущем профиле",
+    ),
+    "macAppFlowToggleVifTip": MessageLookupByLibrary.simpleMessage(
+      "Нажмите, чтобы переключить VIF",
+    ),
+    "macAppFlowVifActive": MessageLookupByLibrary.simpleMessage("VIF активен"),
+    "macBatchDelayTest": MessageLookupByLibrary.simpleMessage("Тест всех"),
+    "macCommandPalette": MessageLookupByLibrary.simpleMessage(
+      "Палитра команд (⌘K)",
+    ),
+    "macCommandPaletteHint": MessageLookupByLibrary.simpleMessage(
+      "Поиск узлов, режимов, AppFlow или страниц…",
+    ),
+    "macGridView": MessageLookupByLibrary.simpleMessage("Сетка"),
+    "macJumpToProxies": MessageLookupByLibrary.simpleMessage("Открыть прокси"),
+    "macListView": MessageLookupByLibrary.simpleMessage("Список"),
+    "macMemoryGcRequested": MessageLookupByLibrary.simpleMessage(
+      "Запрошена очистка памяти",
+    ),
+    "macNavigationMenu": MessageLookupByLibrary.simpleMessage("Навигация"),
+    "macNoResults": MessageLookupByLibrary.simpleMessage("Ничего не найдено"),
+    "macPinWindow": MessageLookupByLibrary.simpleMessage("Поверх всех окон"),
+    "macPopoverAll": MessageLookupByLibrary.simpleMessage("Все ›"),
+    "macPopoverChooseNode": MessageLookupByLibrary.simpleMessage(
+      "Выбрать прокси-узел",
+    ),
+    "macPopoverDisabled": MessageLookupByLibrary.simpleMessage("Выкл."),
+    "macPopoverEnabled": MessageLookupByLibrary.simpleMessage("Вкл."),
+    "macPopoverOpenMain": MessageLookupByLibrary.simpleMessage("Открыть ⌘O"),
+    "macPopoverQuickSwitch": MessageLookupByLibrary.simpleMessage(
+      "Быстрый выбор",
+    ),
+    "macPopoverQuit": MessageLookupByLibrary.simpleMessage("Выход ⌘Q"),
+    "macPopoverVifActive": MessageLookupByLibrary.simpleMessage(
+      "VIF · utun активен",
+    ),
+    "macPopoverVifOff": MessageLookupByLibrary.simpleMessage("VIF · Выкл."),
+    "macSidebarCollapse": MessageLookupByLibrary.simpleMessage(
+      "Свернуть боковую панель (⌃⌘S)",
+    ),
+    "macSidebarExpand": MessageLookupByLibrary.simpleMessage(
+      "Развернуть боковую панель (⌃⌘S)",
+    ),
+    "macTapToCopyIp": MessageLookupByLibrary.simpleMessage(
+      "Нажмите, чтобы скопировать локальный IP",
+    ),
+    "macTapToGc": MessageLookupByLibrary.simpleMessage(
+      "Нажмите для очистки памяти",
+    ),
+    "macTestingDelay": MessageLookupByLibrary.simpleMessage("Проверка…"),
+    "macToggleSidebar": MessageLookupByLibrary.simpleMessage(
+      "Переключить боковую панель",
+    ),
+    "macUnpinWindow": MessageLookupByLibrary.simpleMessage("Открепить окно"),
     "matchSourceIp": MessageLookupByLibrary.simpleMessage(
       "Сопоставить исходный IP",
     ),
@@ -1035,11 +1166,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Изменить стандартное событие выхода из системы",
     ),
-    "minutesAgo": m37,
+    "minutesAgo": m43,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Смешанный порт"),
     "mode": MessageLookupByLibrary.simpleMessage("Режим"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Монохром"),
-    "monthsAgo": m38,
+    "monthsAgo": m44,
     "more": MessageLookupByLibrary.simpleMessage("Еще"),
     "name": MessageLookupByLibrary.simpleMessage("Имя"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Сервер имен"),
@@ -1090,9 +1221,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityConcreteOnly": MessageLookupByLibrary.simpleMessage(
       "Выберите конкретный узел. Динамические группы и балансировка пока не поддерживаются.",
     ),
-    "nodeQualityCooldown": m39,
+    "nodeQualityCooldown": m45,
     "nodeQualityCustom": MessageLookupByLibrary.simpleMessage("Свой API"),
-    "nodeQualityCustomProvider": m40,
+    "nodeQualityCustomProvider": m46,
     "nodeQualityEdge": MessageLookupByLibrary.simpleMessage("Сервер / страна"),
     "nodeQualityEgressIp": MessageLookupByLibrary.simpleMessage("Выходной IP"),
     "nodeQualityFailed": MessageLookupByLibrary.simpleMessage(
@@ -1124,14 +1255,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityPrivacy": MessageLookupByLibrary.simpleMessage(
       "Только для этого окна: IPPure получит выходной IP и метаданные запроса. QuanClash не передаёт учётные данные аккаунта или прокси. Cloudflare получает свой запрос. Автоматических проверок нет.",
     ),
-    "nodeQualityPrivacyCustom": m41,
+    "nodeQualityPrivacyCustom": m47,
     "nodeQualityProbeFootprint": MessageLookupByLibrary.simpleMessage(
       "Каждая ручная проверка отправляет по одному HTTPS-запросу выбранным сервисам: без автоматических повторов, повторного использования Cookie и подделки отпечатка браузера. Третья сторона всё равно может записать запрос; нулевое влияние не гарантируется.",
     ),
     "nodeQualityReasonBusy": MessageLookupByLibrary.simpleMessage(
       "Слишком много одновременных проверок, повторите позже",
     ),
-    "nodeQualityReasonHttpStatus": m42,
+    "nodeQualityReasonHttpStatus": m48,
     "nodeQualityReasonInactive": MessageLookupByLibrary.simpleMessage(
       "Ядро не запущено",
     ),
@@ -1161,7 +1292,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Оценка риска IP (свой API)",
     ),
     "nodeQualityRun": MessageLookupByLibrary.simpleMessage("Проверить"),
-    "nodeQualitySampledAt": m43,
+    "nodeQualitySampledAt": m49,
     "nodeQualityScope": MessageLookupByLibrary.simpleMessage(
       "Ручная HTTPS-проверка через узел. Cloudflare проверяет доступность, выходной IP и TTFB, но не чистоту IP. DNS и начальное разрешение могут идти напрямую. DIRECT проверяет прямое соединение.",
     ),
@@ -1188,8 +1319,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "Нет профиля, пожалуйста, добавьте профиль",
     ),
-    "nullTip": m44,
-    "numberTip": m45,
+    "nullTip": m50,
+    "numberTip": m51,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -1262,7 +1393,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Введите другой порт",
     ),
-    "portTip": m46,
+    "portTip": m52,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Приоритетное использование HTTP/3 для DOH",
     ),
@@ -1291,17 +1422,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "Текущий профиль",
     ),
     "profileCurrentNode": MessageLookupByLibrary.simpleMessage("Текущий узел"),
-    "profileDaysCount": m47,
-    "profileDaysLeft": m48,
-    "profileDaysLeftShort": m49,
+    "profileDaysCount": m53,
+    "profileDaysLeft": m54,
+    "profileDaysLeftShort": m55,
     "profileDraftHint": MessageLookupByLibrary.simpleMessage(
       "Укажите имя и URL подписки; конфигурация загрузится при сохранении",
     ),
     "profileEditTitle": MessageLookupByLibrary.simpleMessage(
       "Изменить профиль",
     ),
-    "profileEveryHours": m50,
-    "profileEveryMinutes": m51,
+    "profileEveryHours": m56,
+    "profileEveryMinutes": m57,
     "profileExpire": MessageLookupByLibrary.simpleMessage("Истекает"),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "Профиль был изменен. Хотите отключить автообновление?",
@@ -1323,7 +1454,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Нет данных о трафике",
     ),
     "profileNodeCount": MessageLookupByLibrary.simpleMessage("Узлы"),
-    "profileNodeCountValue": m52,
+    "profileNodeCountValue": m58,
     "profileNotLoaded": MessageLookupByLibrary.simpleMessage(
       "После переключения",
     ),
@@ -1366,7 +1497,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Введите URL подписки",
     ),
     "profileUsed": MessageLookupByLibrary.simpleMessage("Использовано"),
-    "profileUsedPercent": m53,
+    "profileUsedPercent": m59,
     "profiles": MessageLookupByLibrary.simpleMessage("Профили"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Сортировка профилей"),
     "project": MessageLookupByLibrary.simpleMessage("Проект"),
@@ -1394,7 +1525,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+Вход"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+Выход"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("Все"),
-    "proxyChainApplied": m54,
+    "proxyChainApplied": m60,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("Применить"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage(
       "Применить и выйти",
@@ -1403,7 +1534,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Доступные узлы",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("Удалить цепочку"),
-    "proxyChainDeleteConfirm": m55,
+    "proxyChainDeleteConfirm": m61,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Данные цепочек сохранены, но группы цепочек не создаются.",
     ),
@@ -1424,8 +1555,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "Несколько узлов образуют группу с автопереключением",
     ),
-    "proxyChainErrBothSides": m56,
-    "proxyChainErrBuiltin": m57,
+    "proxyChainErrBothSides": m62,
+    "proxyChainErrBuiltin": m63,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage(
       "Обнаружена циклическая ссылка",
     ),
@@ -1435,15 +1566,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "Вход пуст: добавьте хотя бы 1 узел",
     ),
-    "proxyChainErrExitDialer": m58,
+    "proxyChainErrExitDialer": m64,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "Выход пуст: добавьте хотя бы 1 узел",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "Группа выхода поддерживает только fallback или select",
     ),
-    "proxyChainErrMissingNode": m59,
-    "proxyChainErrNameConflict": m60,
+    "proxyChainErrMissingNode": m65,
+    "proxyChainErrNameConflict": m66,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "Узлы провайдеров запрещены в строгом режиме DNS",
     ),
@@ -1496,7 +1627,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainRename": MessageLookupByLibrary.simpleMessage(
       "Переименовать цепочку",
     ),
-    "proxyChainRuleRefWarning": m61,
+    "proxyChainRuleRefWarning": m67,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage(
       "Выбрать текущим",
     ),
@@ -1512,11 +1643,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "При выходе черновик будет потерян.",
     ),
-    "proxyChainUnsavedTitle": m62,
+    "proxyChainUnsavedTitle": m68,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "Параметры url-test входа",
     ),
-    "proxyChainWarnUdpQuic": m63,
+    "proxyChainWarnUdpQuic": m69,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "Просмотр YAML",
     ),
@@ -1774,7 +1905,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Поиск"),
     "seconds": MessageLookupByLibrary.simpleMessage("Секунд"),
-    "secondsCount": m64,
+    "secondsCount": m70,
     "sectionMain": MessageLookupByLibrary.simpleMessage("Основное"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("Мониторинг"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("Система"),
@@ -1793,7 +1924,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Пожалуйста, выберите подправило",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m65,
+    "selectedCountTitle": m71,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Сервис работает"),
     "settings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("О QuanClash"),
@@ -1976,7 +2107,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Получить профиль через URL",
     ),
-    "urlTip": m66,
+    "urlTip": m72,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -2001,7 +2132,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage(
       "Режим белого списка",
     ),
-    "yearsAgo": m67,
+    "yearsAgo": m73,
     "zh_CN": MessageLookupByLibrary.simpleMessage("Упрощенный китайский"),
   };
 }

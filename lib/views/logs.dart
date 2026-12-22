@@ -117,7 +117,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
       hideAppBar: true,
       hideTitle: true,
       title: appLocalizations.logs,
-      backgroundColor: surface,
+      backgroundColor: system.isMacOS ? Colors.transparent : surface,
       body: ValueListenableBuilder<LogsState>(
         valueListenable: _logsStateNotifier,
         builder: (context, state, _) {

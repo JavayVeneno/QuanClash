@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/core.dart';
 import 'package:quanclash/enum/enum.dart';
+import 'package:quanclash/l10n/l10n.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/action.dart';
 import 'package:quanclash/providers/app.dart';
@@ -1258,7 +1259,10 @@ class AppFlowSessionsNotifier
             errorCode: r?.invalidReason.isNotEmpty == true
                 ? r!.invalidReason
                 : 'target_missing',
-            errorMessage: '节点不存在于当前订阅',
+            errorMessage: _safeMacL10n(
+              (l10n) => l10n.macAppFlowTargetMissing,
+              'Selected node is missing from current profile',
+            ),
           );
         } else {
           nextMap[app.id] = entry.copyWith(
@@ -1321,8 +1325,14 @@ class AppFlowSessionsNotifier
           errorStage: 'route',
           errorCode: reason,
           errorMessage: reason == 'target_missing'
-              ? '所选节点不存在于当前订阅'
-              : '规则未生效',
+              ? _safeMacL10n(
+                  (l10n) => l10n.macAppFlowTargetMissing,
+                  'Selected node is missing from current profile',
+                )
+              : _safeMacL10n(
+                  (l10n) => l10n.macAppFlowRuleInactive,
+                  'Rule is not active',
+                ),
         );
         continue;
       }
@@ -1345,6 +1355,17 @@ class AppFlowSessionsNotifier
     if (ref.mounted) {
       state = Map.unmodifiable(nextState);
       _syncPollTimer();
+    }
+  }
+
+  String _safeMacL10n(
+    String Function(AppLocalizations l10n) selector,
+    String fallback,
+  ) {
+    try {
+      return selector(currentAppLocalizations);
+    } catch (_) {
+      return fallback;
     }
   }
 }

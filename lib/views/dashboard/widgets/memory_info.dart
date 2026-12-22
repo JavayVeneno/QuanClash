@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/controller.dart';
+import 'package:quanclash/state.dart';
 import 'package:flutter/material.dart';
 
 import 'dashboard_style.dart';
@@ -51,19 +52,28 @@ class _MemoryInfoState extends State<MemoryInfo> {
     final quanX = context.quanX;
     return SizedBox(
       height: 96.ap,
-      child: DashboardCard(
-        onPressed: () {
-          coreController.requestGc();
-        },
-        padding: EdgeInsets.all(12.ap),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DashboardCardTitle(
-              icon: QuanXIcons.memoryStick,
-              color: DashboardPalette.orange,
-              title: appLocalizations.memoryInfo,
-            ),
+      child: Tooltip(
+        message: appLocalizations.macTapToGc,
+        child: DashboardCard(
+          onPressed: () {
+            coreController.requestGc();
+            globalState.showNotifier(appLocalizations.macMemoryGcRequested);
+          },
+          padding: EdgeInsets.all(12.ap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DashboardCardTitle(
+                icon: QuanXIcons.memoryStick,
+                color: DashboardPalette.orange,
+                title: appLocalizations.memoryInfo,
+                trailing: MacIcon(
+                  MacSFSymbols.refresh,
+                  fallback: QuanXIcons.rotateCcw,
+                  size: 13.5,
+                  color: quanX.textTertiary,
+                ),
+              ),
             const Spacer(),
             ValueListenableBuilder(
               valueListenable: _memoryStateNotifier,
@@ -92,6 +102,7 @@ class _MemoryInfoState extends State<MemoryInfo> {
               },
             ),
           ],
+        ),
         ),
       ),
     );

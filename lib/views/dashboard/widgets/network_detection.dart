@@ -41,7 +41,6 @@ class _NetworkDetectionState extends ConsumerState<NetworkDetection> {
     return SizedBox(
       height: 96.ap,
       child: DashboardCard(
-        onPressed: () {},
         padding: EdgeInsets.all(12.ap),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,9 +50,14 @@ class _NetworkDetectionState extends ConsumerState<NetworkDetection> {
               color: DashboardPalette.blue,
               title: appLocalizations.ipApiLatency,
               trailing: IconButton(
+                tooltip: appLocalizations.tip,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                visualDensity: VisualDensity.compact,
+                // 默认 40×40 的按钮会把标题行撑到 40,比卡片正文高 7px,
+                // 导致这一格内容溢出；图标本身只有 15px,收到 24 即可。
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(24, 24),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: () {
                   globalState.showMessage(
                     title: appLocalizations.tip,
@@ -61,8 +65,9 @@ class _NetworkDetectionState extends ConsumerState<NetworkDetection> {
                     cancelable: false,
                   );
                 },
-                icon: Icon(
-                  QuanXIcons.info,
+                icon: MacIcon(
+                  MacSFSymbols.info,
+                  fallback: QuanXIcons.info,
                   size: 15,
                   color: colorScheme.onSurfaceVariant,
                 ),

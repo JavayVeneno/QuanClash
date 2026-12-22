@@ -145,28 +145,52 @@ class ConnectionHeroSurface extends StatelessWidget {
           final ctaColor = isStart
               ? const Color(0xFF34C759)
               : tokens.accent;
+          final showRuntimePill = width >= 460;
           return MacContentSurface(
             radius: MacGlassRadii.hero,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Row(
               children: [
-                // Liquid Glass Main Connect Button with cursor specular follow & jelly press
-                MacGlassSurface(
-                  radius: 16,
-                  blur: true,
-                  blurSigma: 22,
-                  shadow: false,
-                  accentTint: ctaColor,
-                  accentTintAlpha: tokens.isDark ? 0.28 : 0.16,
-                  borderColor: ctaColor.withValues(alpha: 0.52),
-                  padding: const EdgeInsets.all(14),
-                  onTap: onToggle,
-                  child: MacIcon(
-                    MacSFSymbols.power,
-                    fallback: isStart ? QuanXIcons.pause : QuanXIcons.play,
-                    size: 22,
-                    weight: 'semibold',
-                    color: ctaColor,
+                // Clear Liquid Glass primary Start/Stop pill with icon + label
+                Tooltip(
+                  message: actionLabel,
+                  child: MacGlassSurface(
+                    radius: 14,
+                    blur: true,
+                    blurSigma: 22,
+                    shadow: false,
+                    accentTint: ctaColor,
+                    accentTintAlpha: tokens.isDark ? 0.28 : 0.16,
+                    borderColor: ctaColor.withValues(alpha: 0.52),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    onTap: onToggle,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MacIcon(
+                          MacSFSymbols.power,
+                          fallback: isStart
+                              ? QuanXIcons.pause
+                              : QuanXIcons.play,
+                          size: 17,
+                          weight: 'semibold',
+                          color: ctaColor,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          actionLabel,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: ctaColor,
+                              ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -179,38 +203,40 @@ class ConnectionHeroSurface extends StatelessWidget {
                     connected: connected,
                   ),
                 ),
-                const SizedBox(width: 16),
-                MacGlassPill(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: connected
-                              ? const Color(0xFF34C759)
-                              : quanX.textTertiary,
+                if (showRuntimePill) ...[
+                  const SizedBox(width: 16),
+                  MacGlassPill(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: connected
+                                ? const Color(0xFF34C759)
+                                : quanX.textTertiary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        'mihomo · $runTime',
-                        style: macMonoStyle(
-                          Theme.of(context).textTheme.labelSmall,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: quanX.textPrimary,
+                        const SizedBox(width: 7),
+                        Text(
+                          'mihomo · $runTime',
+                          style: macMonoStyle(
+                            Theme.of(context).textTheme.labelSmall,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: quanX.textPrimary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           );

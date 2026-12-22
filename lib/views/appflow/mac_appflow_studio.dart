@@ -8,6 +8,7 @@ import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
 import 'package:quanclash/views/proxies/common.dart';
+import 'package:quanclash/widgets/dialog.dart';
 import 'package:quanclash/widgets/text.dart';
 
 enum _MacAppListTab { managed, running }
@@ -113,6 +114,70 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     setState(() => _listTab = _MacAppListTab.managed);
   }
 
+  Future<void> _confirmStopAll(int activeCount) async {
+    final l10n = context.appLocalizations;
+    final qx = context.quanX;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => CommonDialog(
+        title: l10n.appFlowStopAll,
+        backgroundColor: qx.surface,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: qx.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.confirm),
+          ),
+        ],
+        child: Text(
+          l10n.macAppFlowStopAllConfirmBody('$activeCount'),
+          style: TextStyle(color: qx.textSecondary),
+        ),
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(appFlowSessionsProvider.notifier).stopAll();
+    }
+  }
+
+  Future<void> _confirmRemoveApp(AppFlowApp app, bool isLive) async {
+    final l10n = context.appLocalizations;
+    final qx = context.quanX;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => CommonDialog(
+        title: l10n.macAppFlowRemoveManaged,
+        backgroundColor: qx.surface,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: qx.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.delete),
+          ),
+        ],
+        child: Text(
+          l10n.macAppFlowRemoveConfirmBody(app.name),
+          style: TextStyle(color: qx.textSecondary),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (isLive) {
+      await ref.read(appFlowSessionsProvider.notifier).stopApp(app.id);
+    }
+    if (mounted) {
+      ref.read(appFlowAppsProvider.notifier).removeApp(app.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = MacGlassTokens.of(context);
@@ -216,46 +281,60 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
         : const Color(0xFFFF9500);
     return Row(
       children: [
-        MacGlassPill(
-          accentTint: accent,
-          onTap: () {
-            ref
-                .read(patchClashConfigProvider.notifier)
-                .update((s) => s.copyWith.tun(enable: !tunEnabled));
-          },
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent,
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.55),
-                      blurRadius: 6,
-                    ),
-                  ],
+        Tooltip(
+          message: context.appLocalizations.macAppFlowToggleVifTip,
+          child: MacGlassPill(
+            accentTint: accent,
+            onTap: () {
+              ref
+                  .read(patchClashConfigProvider.notifier)
+                  .update((s) => s.copyWith.tun(enable: !tunEnabled));
+            },
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent,
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.55),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              Text(
-                tunEnabled ? 'VIF 已接管' : '开启 VIF',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: accent,
+                const SizedBox(width: 7),
+                Text(
+                  tunEnabled
+                      ? context.appLocalizations.macAppFlowVifActive
+                      : context.appLocalizations.macAppFlowEnableVif,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: accent,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 5),
+                Icon(
+                  Icons.unfold_more_rounded,
+                  size: 13,
+                  color: accent.withValues(alpha: 0.8),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(width: 10),
         Text(
-          '$activeCount / $managedCount 生效',
+          context.appLocalizations.macAppFlowActiveCount(
+            '$activeCount',
+            '$managedCount',
+          ),
           style: macMonoStyle(
             Theme.of(context).textTheme.labelSmall,
             fontSize: 11.5,
@@ -265,10 +344,10 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
         const Spacer(),
         if (activeCount > 0) ...[
           MacGlassPill(
-            onTap: () => ref.read(appFlowSessionsProvider.notifier).stopAll(),
+            onTap: () => _confirmStopAll(activeCount),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
-              '全部暂停',
+              context.appLocalizations.appFlowStopAll,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 fontSize: 12,
                 color: context.quanX.textSecondary,
@@ -292,7 +371,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
               ),
               const SizedBox(width: 5),
               Text(
-                '添加应用',
+                context.appLocalizations.appFlowAddApp,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -352,12 +431,28 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                           decoration: InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
-                            hintText: '搜索 .app 或进程…',
+                            hintText: context.appLocalizations.macAppFlowSearchHint,
                             hintStyle: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: qx.textTertiary),
                           ),
                         ),
                       ),
+                      if (_searchController.text.isNotEmpty)
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                            child: MacIcon(
+                              MacSFSymbols.close,
+                              fallback: QuanXIcons.x,
+                              size: 12,
+                              color: qx.textTertiary,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -365,18 +460,43 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
             ],
           ),
           const SizedBox(height: 8),
-          MacGlassSegmentedControl<_MacAppListTab>(
-            items: _MacAppListTab.values,
-            selected: _listTab,
-            height: 28,
-            labelBuilder: (tab) =>
-                tab == _MacAppListTab.managed ? '已托管 ($totalManaged)' : '运行中',
-            onSelected: (tab) {
-              setState(() => _listTab = tab);
-              if (tab == _MacAppListTab.running) {
-                _loadRunningApps();
-              }
-            },
+          Row(
+            children: [
+              Expanded(
+                child: MacGlassSegmentedControl<_MacAppListTab>(
+                  items: _MacAppListTab.values,
+                  selected: _listTab,
+                  height: 28,
+                  labelBuilder: (tab) => tab == _MacAppListTab.managed
+                      ? context.appLocalizations.macAppFlowManagedCount(
+                          '$totalManaged',
+                        )
+                      : context.appLocalizations.appFlowStatusActive,
+                  onSelected: (tab) {
+                    setState(() => _listTab = tab);
+                    if (tab == _MacAppListTab.running) {
+                      _loadRunningApps();
+                    }
+                  },
+                ),
+              ),
+              if (_listTab == _MacAppListTab.running) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: context.appLocalizations.macAppFlowRefreshRunning,
+                  child: MacGlassPill(
+                    padding: const EdgeInsets.all(6),
+                    onTap: _loadingRunning ? null : _loadRunningApps,
+                    child: MacIcon(
+                      MacSFSymbols.refresh,
+                      fallback: QuanXIcons.refreshCw,
+                      size: 13,
+                      color: qx.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 8),
           Expanded(
@@ -417,7 +537,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
             Icon(QuanXIcons.split, size: 28, color: qx.textTertiary),
             const SizedBox(height: 8),
             Text(
-              '尚未添加 macOS 应用',
+              context.appLocalizations.macAppFlowEmptyTitle,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: qx.textSecondary,
               ),
@@ -427,7 +547,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
               accentTint: tokens.accent,
               onTap: _openAddDialog,
               child: Text(
-                '+ 从 /Applications 添加',
+                context.appLocalizations.macAppFlowAddFromApps,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: tokens.accent,
                   fontWeight: FontWeight.w600,
@@ -449,7 +569,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
         final isLive = session.isRunning;
         final routeLabel = app.targetProxy?.isNotEmpty == true
             ? app.targetProxy!
-            : '未绑定出口';
+            : context.appLocalizations.appFlowUnsetEgress;
 
         return MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -524,7 +644,9 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   ),
                   if (isLive && session.proxiedTcpCount > 0)
                     Text(
-                      '${session.proxiedTcpCount} 连接',
+                      context.appLocalizations.macAppFlowConnectionsCount(
+                        '${session.proxiedTcpCount}',
+                      ),
                       style: macMonoStyle(
                         Theme.of(context).textTheme.labelSmall,
                         fontSize: 10,
@@ -552,7 +674,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
     if (running.isEmpty) {
       return Center(
         child: Text(
-          '未检测到其他运行中的应用',
+          context.appLocalizations.macAppFlowNoRunningApps,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: qx.textTertiary,
           ),
@@ -619,7 +741,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   setState(() => _listTab = _MacAppListTab.managed);
                 },
                 child: Text(
-                  '+ 托管',
+                  context.appLocalizations.macAppFlowManageAction,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: tokens.accent,
                     fontWeight: FontWeight.w600,
@@ -647,7 +769,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
         radius: MacGlassRadii.card,
         child: Center(
           child: Text(
-            '从左侧选择应用以绑定独立出站',
+            context.appLocalizations.macAppFlowSelectAppHint,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: qx.textSecondary,
             ),
@@ -721,9 +843,11 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                           child: Text(
                             isLive
                                 ? (session.proxiedTcpCount > 0
-                                      ? '● 生效中 · ${session.proxiedTcpCount}'
-                                      : (tunEnabled ? '● 生效中' : '● 仅系统代理'))
-                                : '未启用',
+                                      ? '● ${context.appLocalizations.macAppFlowRuleActive} · ${session.proxiedTcpCount}'
+                                      : (tunEnabled
+                                            ? '● ${context.appLocalizations.macAppFlowRuleActive}'
+                                            : '● ${context.appLocalizations.macAppFlowRuleSystemProxyOnly}'))
+                                : context.appLocalizations.macAppFlowRuleDisabled,
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   fontSize: 10.5,
@@ -739,23 +863,40 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: bundlePath));
-                        globalState.showNotifier(
-                          context.appLocalizations.appFlowPathCopied,
-                        );
-                      },
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: Text(
-                          bundlePath,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: macMonoStyle(
-                            Theme.of(context).textTheme.labelSmall,
-                            fontSize: 11,
-                            color: qx.textTertiary,
+                    Tooltip(
+                      message: context.appLocalizations.macAppFlowCopyPathTip,
+                      child: GestureDetector(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: bundlePath));
+                          globalState.showNotifier(
+                            context.appLocalizations.appFlowPathCopied,
+                          );
+                        },
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  bundlePath,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: macMonoStyle(
+                                    Theme.of(context).textTheme.labelSmall,
+                                    fontSize: 11,
+                                    color: qx.textTertiary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              MacIcon(
+                                MacSFSymbols.copy,
+                                fallback: QuanXIcons.copy,
+                                size: 11,
+                                color: qx.textTertiary,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -785,7 +926,7 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   ref.read(appFlowSessionsProvider.notifier).launchApp(app.id);
                 },
                 child: Text(
-                  '打开应用',
+                  context.appLocalizations.macAppFlowOpenApp,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -793,18 +934,11 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
               ),
               const SizedBox(width: 6),
               Tooltip(
-                message: '移除托管',
+                message: context.appLocalizations.macAppFlowRemoveManaged,
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
-                    onTap: () async {
-                      if (isLive) {
-                        await ref
-                            .read(appFlowSessionsProvider.notifier)
-                            .stopApp(app.id);
-                      }
-                      ref.read(appFlowAppsProvider.notifier).removeApp(app.id);
-                    },
+                    onTap: () => _confirmRemoveApp(app, isLive),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
                       child: MacIcon(
@@ -839,16 +973,18 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
           ],
           const SizedBox(height: 14),
           // Egress Binding Header & Filter
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '出站策略绑定',
+                context.appLocalizations.macAppFlowEgressBinding,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 12),
               SizedBox(
                 width: 240,
                 child: MacGlassSegmentedControl<_MacTargetTab>(
@@ -856,17 +992,19 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                   selected: _targetTab,
                   height: 28,
                   labelBuilder: (tab) => switch (tab) {
-                    _MacTargetTab.all => '全部',
-                    _MacTargetTab.group => '代理组',
-                    _MacTargetTab.node => '节点',
-                    _MacTargetTab.builtin => '直连/拒绝',
+                    _MacTargetTab.all => context.appLocalizations.appFlowFilterAll,
+                    _MacTargetTab.group =>
+                      context.appLocalizations.appFlowFilterGroups,
+                    _MacTargetTab.node =>
+                      context.appLocalizations.appFlowFilterNodes,
+                    _MacTargetTab.builtin =>
+                      context.appLocalizations.macAppFlowFilterBuiltin,
                   },
                   onSelected: (tab) => setState(() => _targetTab = tab),
                 ),
               ),
-              const Spacer(),
               SizedBox(
-                width: 150,
+                width: 160,
                 height: 28,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -875,31 +1013,70 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: tokens.hairlineBorder, width: 0.75),
                   ),
-                  child: TextField(
-                    controller: _targetSearchController,
-                    onChanged: (_) => setState(() {}),
-                    style: Theme.of(context).textTheme.bodySmall,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: '筛选出口…',
-                      hintStyle: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: qx.textTertiary),
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _targetSearchController,
+                          onChanged: (_) => setState(() {}),
+                          style: Theme.of(context).textTheme.bodySmall,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            border: InputBorder.none,
+                            hintText: context
+                                .appLocalizations
+                                .macAppFlowFilterEgressHint,
+                            hintStyle: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: qx.textTertiary),
+                          ),
+                        ),
+                      ),
+                      if (_targetSearchController.text.isNotEmpty)
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: () {
+                              _targetSearchController.clear();
+                              setState(() {});
+                            },
+                            child: MacIcon(
+                              MacSFSymbols.close,
+                              fallback: QuanXIcons.x,
+                              size: 11.5,
+                              color: qx.textTertiary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               MacGlassPill(
                 onTap: _batchTesting
                     ? null
                     : () => _runBatchDelayTest(filteredTargets),
-                child: Text(
-                  _batchTesting ? '测速中…' : '⚡ 批量测速',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: tokens.accent,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!_batchTesting) ...[
+                      MacIcon(
+                        MacSFSymbols.delayTest,
+                        fallback: QuanXIcons.zap,
+                        size: 12,
+                        color: tokens.accent,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      _batchTesting
+                          ? context.appLocalizations.macTestingDelay
+                          : context.appLocalizations.macBatchDelayTest,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: tokens.accent,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -991,7 +1168,48 @@ class _MacAppFlowStudioViewState extends ConsumerState<MacAppFlowStudioView> {
                               ],
                             ),
                           ),
-                          if (delay != null && delay > 0) ...[
+                          if (option.kind == AppFlowTargetKind.node) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: context.appLocalizations.delayTest,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  proxyDelayTest(
+                                    Proxy(
+                                      name: option.name,
+                                      type: option.subtitle,
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 3,
+                                  ),
+                                  child: delay != null && delay > 0
+                                      ? Text(
+                                          '${delay}ms',
+                                          style: macMonoStyle(
+                                            Theme.of(
+                                              context,
+                                            ).textTheme.labelSmall,
+                                            fontSize: 10.5,
+                                            color: delay < 120
+                                                ? const Color(0xFF34C759)
+                                                : const Color(0xFFFF9500),
+                                          ),
+                                        )
+                                      : MacIcon(
+                                          MacSFSymbols.delayTest,
+                                          fallback: QuanXIcons.zap,
+                                          size: 12,
+                                          color: qx.textTertiary,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ] else if (delay != null && delay > 0) ...[
                             const SizedBox(width: 6),
                             Text(
                               '${delay}ms',
@@ -1111,15 +1329,16 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
   }
 
   Future<void> _pickManual() async {
+    final l10n = context.appLocalizations;
     final picked = await FilePicker.pickFile(
-      dialogTitle: '选择 macOS 应用或可执行文件',
+      dialogTitle: l10n.macAppFlowChooseDialogTitle,
     );
     final path = picked?.path;
     if (path == null || path.isEmpty || !mounted) return;
     final inspected = await widget.backend.inspectExecutable(path);
     if (!mounted) return;
     if (!inspected.exists) {
-      globalState.showNotifier('未找到可执行文件：$path');
+      globalState.showNotifier(l10n.macAppFlowExecutableNotFound(path));
       return;
     }
     Navigator.of(context).pop(
@@ -1159,7 +1378,7 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
               Row(
                 children: [
                   Text(
-                    '添加 macOS 应用',
+                    context.appLocalizations.macAppFlowAddMacAppTitle,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -1168,9 +1387,25 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
                   MacGlassPill(
                     onTap: _pickManual,
                     child: Text(
-                      '手动浏览…',
+                      context.appLocalizations.macAppFlowBrowseManual,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                    child: MacGlassPill(
+                      padding: const EdgeInsets.all(6),
+                      onTap: () => Navigator.of(context).pop(),
+                      child: MacIcon(
+                        MacSFSymbols.close,
+                        fallback: QuanXIcons.x,
+                        size: 13,
+                        color: context.quanX.textSecondary,
                       ),
                     ),
                   ),
@@ -1185,16 +1420,40 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
                   borderRadius: BorderRadius.circular(MacGlassRadii.control),
                   border: Border.all(color: tokens.hairlineBorder, width: 0.75),
                 ),
-                child: TextField(
-                  controller: _search,
-                  autofocus: true,
-                  onChanged: (_) => setState(() {}),
-                  style: Theme.of(context).textTheme.bodySmall,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    hintText: '搜索 /Applications 已安装应用…',
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _search,
+                        autofocus: true,
+                        onChanged: (_) => setState(() {}),
+                        style: Theme.of(context).textTheme.bodySmall,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: context
+                              .appLocalizations
+                              .macAppFlowSearchInstalledHint,
+                        ),
+                      ),
+                    ),
+                    if (_search.text.isNotEmpty)
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () {
+                            _search.clear();
+                            setState(() {});
+                          },
+                          child: MacIcon(
+                            MacSFSymbols.close,
+                            fallback: QuanXIcons.x,
+                            size: 12,
+                            color: context.quanX.textTertiary,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 10),

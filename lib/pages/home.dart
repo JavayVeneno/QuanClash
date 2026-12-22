@@ -66,7 +66,7 @@ class HomePage extends StatelessWidget {
                   selectedIndex: currentIndex,
                 ),
               );
-              if (isMobile) {
+              if (isMobile && !system.isMacOS) {
                 return Column(
                   children: [
                     Flexible(
@@ -107,7 +107,7 @@ class HomePage extends StatelessWidget {
                     final navigationView = navigationItem.builder(context);
                     final view = KeepScope(
                       keep: navigationItem.keep,
-                      child: isMobile
+                      child: (isMobile && !system.isMacOS)
                           ? navigationView
                           : Navigator(
                               pages: [MaterialPage(child: navigationView)],

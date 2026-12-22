@@ -24,9 +24,18 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         child: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
-            child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: LayoutBuilder(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: MacWindowVisualState.reduceTransparency,
+              builder: (context, reduced, child) {
+                return MacScrollEdgeEffect(
+                  topFadeHeight: 14,
+                  enabled: system.isMacOS && !reduced,
+                  child: child!,
+                );
+              },
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: LayoutBuilder(
             builder: (_, constraints) {
               final isWide = constraints.maxWidth >= 720;
               return Column(
@@ -109,9 +118,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               );
             },
           ),
+              ),
+            ),
+          ),
         ),
-      ),
-      ),
       ),
     );
   }

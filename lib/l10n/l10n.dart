@@ -8013,6 +8013,551 @@ class AppLocalizations {
   String get appFlowRemoveApp {
     return Intl.message('Remove', name: 'appFlowRemoveApp', desc: '', args: []);
   }
+
+  /// `Collapse sidebar (⌃⌘S)`
+  String get macSidebarCollapse {
+    return Intl.message(
+      'Collapse sidebar (⌃⌘S)',
+      name: 'macSidebarCollapse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expand sidebar (⌃⌘S)`
+  String get macSidebarExpand {
+    return Intl.message(
+      'Expand sidebar (⌃⌘S)',
+      name: 'macSidebarExpand',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Navigation`
+  String get macNavigationMenu {
+    return Intl.message(
+      'Navigation',
+      name: 'macNavigationMenu',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Grid view`
+  String get macGridView {
+    return Intl.message('Grid view', name: 'macGridView', desc: '', args: []);
+  }
+
+  /// `List view`
+  String get macListView {
+    return Intl.message('List view', name: 'macListView', desc: '', args: []);
+  }
+
+  /// `Testing…`
+  String get macTestingDelay {
+    return Intl.message(
+      'Testing…',
+      name: 'macTestingDelay',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Batch test`
+  String get macBatchDelayTest {
+    return Intl.message(
+      'Batch test',
+      name: 'macBatchDelayTest',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search nodes, switch mode, AppFlow or pages…`
+  String get macCommandPaletteHint {
+    return Intl.message(
+      'Search nodes, switch mode, AppFlow or pages…',
+      name: 'macCommandPaletteHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching results`
+  String get macNoResults {
+    return Intl.message(
+      'No matching results',
+      name: 'macNoResults',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enabled`
+  String get macPopoverEnabled {
+    return Intl.message(
+      'Enabled',
+      name: 'macPopoverEnabled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Off`
+  String get macPopoverDisabled {
+    return Intl.message('Off', name: 'macPopoverDisabled', desc: '', args: []);
+  }
+
+  /// `VIF · utun active`
+  String get macPopoverVifActive {
+    return Intl.message(
+      'VIF · utun active',
+      name: 'macPopoverVifActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `VIF · Off`
+  String get macPopoverVifOff {
+    return Intl.message(
+      'VIF · Off',
+      name: 'macPopoverVifOff',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quick switch`
+  String get macPopoverQuickSwitch {
+    return Intl.message(
+      'Quick switch',
+      name: 'macPopoverQuickSwitch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All ›`
+  String get macPopoverAll {
+    return Intl.message('All ›', name: 'macPopoverAll', desc: '', args: []);
+  }
+
+  /// `Choose a proxy node`
+  String get macPopoverChooseNode {
+    return Intl.message(
+      'Choose a proxy node',
+      name: 'macPopoverChooseNode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open Main ⌘O`
+  String get macPopoverOpenMain {
+    return Intl.message(
+      'Open Main ⌘O',
+      name: 'macPopoverOpenMain',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Quit ⌘Q`
+  String get macPopoverQuit {
+    return Intl.message('Quit ⌘Q', name: 'macPopoverQuit', desc: '', args: []);
+  }
+
+  /// `VIF Active`
+  String get macAppFlowVifActive {
+    return Intl.message(
+      'VIF Active',
+      name: 'macAppFlowVifActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enable VIF`
+  String get macAppFlowEnableVif {
+    return Intl.message(
+      'Enable VIF',
+      name: 'macAppFlowEnableVif',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{active} / {total} active`
+  String macAppFlowActiveCount(Object active, Object total) {
+    return Intl.message(
+      '$active / $total active',
+      name: 'macAppFlowActiveCount',
+      desc: '',
+      args: [active, total],
+    );
+  }
+
+  /// `Search .app or process…`
+  String get macAppFlowSearchHint {
+    return Intl.message(
+      'Search .app or process…',
+      name: 'macAppFlowSearchHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Managed ({count})`
+  String macAppFlowManagedCount(Object count) {
+    return Intl.message(
+      'Managed ($count)',
+      name: 'macAppFlowManagedCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `No macOS apps added yet`
+  String get macAppFlowEmptyTitle {
+    return Intl.message(
+      'No macOS apps added yet',
+      name: 'macAppFlowEmptyTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `+ Add from /Applications`
+  String get macAppFlowAddFromApps {
+    return Intl.message(
+      '+ Add from /Applications',
+      name: 'macAppFlowAddFromApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count} conn`
+  String macAppFlowConnectionsCount(Object count) {
+    return Intl.message(
+      '$count conn',
+      name: 'macAppFlowConnectionsCount',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `No other running apps detected`
+  String get macAppFlowNoRunningApps {
+    return Intl.message(
+      'No other running apps detected',
+      name: 'macAppFlowNoRunningApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `+ Manage`
+  String get macAppFlowManageAction {
+    return Intl.message(
+      '+ Manage',
+      name: 'macAppFlowManageAction',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select an app on the left to bind an egress`
+  String get macAppFlowSelectAppHint {
+    return Intl.message(
+      'Select an app on the left to bind an egress',
+      name: 'macAppFlowSelectAppHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Active`
+  String get macAppFlowRuleActive {
+    return Intl.message(
+      'Active',
+      name: 'macAppFlowRuleActive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System Proxy only`
+  String get macAppFlowRuleSystemProxyOnly {
+    return Intl.message(
+      'System Proxy only',
+      name: 'macAppFlowRuleSystemProxyOnly',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Disabled`
+  String get macAppFlowRuleDisabled {
+    return Intl.message(
+      'Disabled',
+      name: 'macAppFlowRuleDisabled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open App`
+  String get macAppFlowOpenApp {
+    return Intl.message(
+      'Open App',
+      name: 'macAppFlowOpenApp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Remove managed app`
+  String get macAppFlowRemoveManaged {
+    return Intl.message(
+      'Remove managed app',
+      name: 'macAppFlowRemoveManaged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Egress Policy Binding`
+  String get macAppFlowEgressBinding {
+    return Intl.message(
+      'Egress Policy Binding',
+      name: 'macAppFlowEgressBinding',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Direct / Reject`
+  String get macAppFlowFilterBuiltin {
+    return Intl.message(
+      'Direct / Reject',
+      name: 'macAppFlowFilterBuiltin',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Filter egress…`
+  String get macAppFlowFilterEgressHint {
+    return Intl.message(
+      'Filter egress…',
+      name: 'macAppFlowFilterEgressHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a macOS app or executable`
+  String get macAppFlowChooseDialogTitle {
+    return Intl.message(
+      'Choose a macOS app or executable',
+      name: 'macAppFlowChooseDialogTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Executable not found: {path}`
+  String macAppFlowExecutableNotFound(Object path) {
+    return Intl.message(
+      'Executable not found: $path',
+      name: 'macAppFlowExecutableNotFound',
+      desc: '',
+      args: [path],
+    );
+  }
+
+  /// `Add macOS Application`
+  String get macAppFlowAddMacAppTitle {
+    return Intl.message(
+      'Add macOS Application',
+      name: 'macAppFlowAddMacAppTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Browse…`
+  String get macAppFlowBrowseManual {
+    return Intl.message(
+      'Browse…',
+      name: 'macAppFlowBrowseManual',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search installed apps in /Applications…`
+  String get macAppFlowSearchInstalledHint {
+    return Intl.message(
+      'Search installed apps in /Applications…',
+      name: 'macAppFlowSearchInstalledHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selected node is missing from current profile`
+  String get macAppFlowTargetMissing {
+    return Intl.message(
+      'Selected node is missing from current profile',
+      name: 'macAppFlowTargetMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Rule is not active`
+  String get macAppFlowRuleInactive {
+    return Intl.message(
+      'Rule is not active',
+      name: 'macAppFlowRuleInactive',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Keep Window on Top`
+  String get macPinWindow {
+    return Intl.message(
+      'Keep Window on Top',
+      name: 'macPinWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unpin Window`
+  String get macUnpinWindow {
+    return Intl.message(
+      'Unpin Window',
+      name: 'macUnpinWindow',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Toggle Sidebar`
+  String get macToggleSidebar {
+    return Intl.message(
+      'Toggle Sidebar',
+      name: 'macToggleSidebar',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open Proxies`
+  String get macJumpToProxies {
+    return Intl.message(
+      'Open Proxies',
+      name: 'macJumpToProxies',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Command Palette (⌘K)`
+  String get macCommandPalette {
+    return Intl.message(
+      'Command Palette (⌘K)',
+      name: 'macCommandPalette',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Click to free memory`
+  String get macTapToGc {
+    return Intl.message(
+      'Click to free memory',
+      name: 'macTapToGc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Memory cleanup requested`
+  String get macMemoryGcRequested {
+    return Intl.message(
+      'Memory cleanup requested',
+      name: 'macMemoryGcRequested',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Click to copy local IP`
+  String get macTapToCopyIp {
+    return Intl.message(
+      'Click to copy local IP',
+      name: 'macTapToCopyIp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Click to toggle virtual interface (VIF)`
+  String get macAppFlowToggleVifTip {
+    return Intl.message(
+      'Click to toggle virtual interface (VIF)',
+      name: 'macAppFlowToggleVifTip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Click to copy app path`
+  String get macAppFlowCopyPathTip {
+    return Intl.message(
+      'Click to copy app path',
+      name: 'macAppFlowCopyPathTip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Stop and remove the AppFlow rule for "{name}"?`
+  String macAppFlowRemoveConfirmBody(Object name) {
+    return Intl.message(
+      'Stop and remove the AppFlow rule for "$name"?',
+      name: 'macAppFlowRemoveConfirmBody',
+      desc: '',
+      args: [name],
+    );
+  }
+
+  /// `Stop all {count} active AppFlow rules?`
+  String macAppFlowStopAllConfirmBody(Object count) {
+    return Intl.message(
+      'Stop all $count active AppFlow rules?',
+      name: 'macAppFlowStopAllConfirmBody',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `Refresh running apps`
+  String get macAppFlowRefreshRunning {
+    return Intl.message(
+      'Refresh running apps',
+      name: 'macAppFlowRefreshRunning',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -136,7 +136,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       hideAppBar: true,
       hideTitle: true,
       title: appLocalizations.connections,
-      backgroundColor: surface,
+      backgroundColor: system.isMacOS ? Colors.transparent : surface,
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _connectionsStateNotifier,
         builder: (context, state, _) {

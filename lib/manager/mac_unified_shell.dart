@@ -7,6 +7,7 @@ import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/views/command_palette/command_palette.dart';
+import 'package:quanclash/widgets/popup.dart';
 import 'package:quanclash/widgets/text.dart';
 import 'package:window_ext/window_ext.dart';
 import 'package:window_manager/window_manager.dart';
@@ -14,12 +15,13 @@ import 'package:window_manager/window_manager.dart';
 import 'window_manager.dart';
 
 const double _macSidebarExpandedWidth = 224;
-const double _macSidebarCompactWidth = 68;
-const double _macToolbarHeight = 56;
+const double _macSidebarCompactWidth = 92;
+const double _macToolbarRowHeight = 40;
+const double _macToolbarBottomPadding = 6;
 
 /// Native macOS Sequoia/Tahoe unified split-view shell:
-/// - Persistent translucent `.sidebar` with inset traffic lights (52pt header)
-/// - Continuous draggable 52pt unified top toolbar with Live Status Pill & ⌘K
+/// - Floating concentric translucent sidebar with inset traffic lights
+/// - Clean draggable unified top toolbar with bare page title, Live Status Pill & ⌘K
 /// - Automatic inactive-window desaturation & native `setSidebarWidth` sync
 /// - Global macOS shortcuts (`⌘1`–`⌘7`, `⌘,`, `⌘K`, `⌃⌘S`, `⇧⌘T`, `⇧⌘P`)
 class MacUnifiedShell extends ConsumerStatefulWidget {
@@ -41,7 +43,8 @@ class MacUnifiedShell extends ConsumerStatefulWidget {
 }
 
 class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
-  bool _userCollapsed = false;
+  bool? _manualCompact;
+  bool _lastAutoCompact = false;
   double _lastSyncedWidth = -1;
 
   void _syncNativeSidebarWidth(double width) {
@@ -57,7 +60,8 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
 
   void _toggleSidebar() {
     setState(() {
-      _userCollapsed = !_userCollapsed;
+      final effectiveCompact = _manualCompact ?? _lastAutoCompact;
+      _manualCompact = !effectiveCompact;
     });
   }
 
@@ -71,7 +75,7 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
   Map<ShortcutActivator, VoidCallback> _buildShortcuts(BuildContext context) {
     final map = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
-        showMacCommandPalette(context);
+        showMacCommandPalette(context, onToggleSidebar: _toggleSidebar);
       },
       const SingleActivator(LogicalKeyboardKey.comma, meta: true): () {
         _selectByLabel(PageLabel.settings);
@@ -125,7 +129,9 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
           builder: (context, constraints) {
             final maxWidth = constraints.maxWidth;
             final bool hideSidebar = maxWidth < 660;
-            final bool compact = !hideSidebar && (_userCollapsed || maxWidth < 820);
+            final bool autoCompact = maxWidth < 820;
+            _lastAutoCompact = autoCompact;
+            final bool compact = !hideSidebar && (_manualCompact ?? autoCompact);
             final double sidebarWidth = hideSidebar
                 ? 0
                 : (compact ? _macSidebarCompactWidth : _macSidebarExpandedWidth);
@@ -148,9 +154,10 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
                 MacWindowVisualState.osMajorVersion,
               ]),
               builder: (context, _) {
-                final reduced = MacWindowVisualState.reduceTransparency.value;
                 final railMargin = MacWindowVisualState.railMargin;
                 final railRadius = MacWindowVisualState.concentricRailRadius;
+                final toolbarHeight =
+                    railMargin + _macToolbarRowHeight + _macToolbarBottomPadding;
                 return Row(
                   children: [
                     if (!hideSidebar)
@@ -182,21 +189,13 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
                     Expanded(
                       child: Stack(
                         children: [
-                          // Scrollable page content glides smoothly beneath the
-                          // floating Liquid Glass toolbar via Scroll Edge Effect.
                           Positioned.fill(
                             child: Padding(
-                              padding: EdgeInsets.only(
-                                top: _macToolbarHeight + railMargin - 8,
-                              ),
-                              child: MacScrollEdgeEffect(
-                                topFadeHeight: 24,
-                                enabled: !reduced,
-                                child: ClipRect(child: widget.child),
-                              ),
+                              padding: EdgeInsets.only(top: toolbarHeight),
+                              child: ClipRect(child: widget.child),
                             ),
                           ),
-                          // Floating Liquid Glass Top Toolbar (Shared BackdropGroup)
+                          // Unified Top Toolbar (Shared BackdropGroup)
                           Positioned(
                             top: 0,
                             left: 0,
@@ -204,10 +203,16 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
                             child: _MacUnifiedToolbar(
                               title: pageTitle,
                               leadingTrafficLightInset: hideSidebar,
+                              showExpandSidebar: !hideSidebar && compact,
+                              items: widget.items,
+                              currentIndex: widget.currentIndex,
+                              onSelected: widget.onSelected,
                               railMargin: railMargin,
                               onToggleSidebar: _toggleSidebar,
-                              onOpenPalette: () =>
-                                  showMacCommandPalette(context),
+                              onOpenPalette: () => showMacCommandPalette(
+                                context,
+                                onToggleSidebar: _toggleSidebar,
+                              ),
                               onJumpToProxies: () =>
                                   _selectByLabel(PageLabel.proxies),
                             ),
@@ -246,9 +251,10 @@ class _MacSidebar extends ConsumerWidget {
     return switch (label) {
       PageLabel.dashboard ||
       PageLabel.proxies ||
-      PageLabel.appFlow ||
       PageLabel.profiles => l10n.sectionMain,
-      PageLabel.settings || PageLabel.tools => l10n.sectionSystem,
+      PageLabel.appFlow ||
+      PageLabel.settings ||
+      PageLabel.tools => l10n.sectionSystem,
       _ => l10n.sectionMonitor,
     };
   }
@@ -264,203 +270,258 @@ class _MacSidebar extends ConsumerWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: MacWindowVisualState.isKeyWindow,
       builder: (context, isKeyWindow, _) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 44pt header inside floating Side Rail: left reserved for centered traffic lights.
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => windowManager.startDragging(),
-              child: SizedBox(
-                height: 44,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: compact
-                        ? const SizedBox.shrink()
-                        : _ToolbarGlassIconButton(
-                            symbol: MacSFSymbols.sidebar,
-                            fallback: Icons.view_sidebar_outlined,
-                            tooltip: '折叠侧边栏 (⌃⌘S)',
-                            onPressed: onToggleCollapse,
-                          ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = compact || constraints.maxWidth < 168;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 40pt header inside floating Side Rail: shares exact horizontal axis
+                // with native traffic lights and the right-hand unified toolbar.
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) => windowManager.startDragging(),
+                  child: SizedBox(
+                    height: _macToolbarRowHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: isCompact
+                            ? const SizedBox.shrink()
+                            : _ToolbarGlassIconButton(
+                                symbol: MacSFSymbols.sidebar,
+                                fallback: Icons.view_sidebar_outlined,
+                                tooltip:
+                                    context.appLocalizations.macSidebarCollapse,
+                                onPressed: onToggleCollapse,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            // Brand lockup beneath traffic lights.
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 14 : 16,
-                2,
-                compact ? 14 : 16,
-                12,
-              ),
-              child: Row(
-                mainAxisAlignment: compact
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: tokens.accent.withValues(alpha: 0.28),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
+                // Brand lockup beneath traffic lights.
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isCompact ? 14 : 16,
+                    2,
+                    isCompact ? 14 : 16,
+                    12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: isCompact
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: tokens.accent.withValues(alpha: 0.28),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const ClipRRect(
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                          child: AppIcon(size: 30),
+                        ),
+                      ),
+                      if (!isCompact) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                appName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      letterSpacing: -0.2,
+                                    ),
+                              ),
+                              Text(
+                                'mihomo · v$coreVersion',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: macMonoStyle(
+                                  Theme.of(context).textTheme.labelSmall,
+                                  fontSize: 10.5,
+                                  color: context.quanX.textTertiary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 8 : 10,
+                      vertical: 2,
                     ),
-                    child: const ClipRRect(
-                      borderRadius: BorderRadius.all(Radius.circular(8)),
-                      child: AppIcon(size: 30),
+                    children: _buildNavWidgets(context, isKeyWindow, isCompact),
+                  ),
+                ),
+                // Bottom mini live status pill with quick outbound mode switcher.
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    isCompact ? 8 : 10,
+                    6,
+                    isCompact ? 8 : 10,
+                    12,
+                  ),
+                  child: CommonPopupBox(
+                    targetBuilder: (open) {
+                      final modeTrigger = isCompact
+                          ? Center(
+                              child: Tooltip(
+                                message:
+                                    '${Intl.message(mode.name)} · ↑${lastTraffic.up.traffic.show} ↓${lastTraffic.down.traffic.show}',
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: tokens.sunkenWell,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: tokens.hairlineBorder,
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: isStart
+                                            ? const Color(0xFF34C759)
+                                            : context.quanX.textTertiary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.sunkenWell,
+                                borderRadius: BorderRadius.circular(
+                                  MacGlassRadii.nav,
+                                ),
+                                border: Border.all(
+                                  color: tokens.hairlineBorder,
+                                  width: 0.75,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isStart
+                                          ? const Color(0xFF34C759)
+                                          : context.quanX.textTertiary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    Intl.message(mode.name),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    Icons.unfold_more_rounded,
+                                    size: 12,
+                                    color: context.quanX.textTertiary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '↑${lastTraffic.up.traffic.show} ↓${lastTraffic.down.traffic.show}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.right,
+                                      style: macMonoStyle(
+                                        Theme.of(context).textTheme.labelSmall,
+                                        fontSize: 10,
+                                        color: context.quanX.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                      return MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => open(offset: const Offset(0, -1)),
+                          child: modeTrigger,
+                        ),
+                      );
+                    },
+                    popup: CommonPopupMenu(
+                      minWidth: 150,
+                      items: [
+                        for (final targetMode in Mode.values)
+                          PopupMenuItemData(
+                            icon: targetMode == mode
+                                ? QuanXIcons.check
+                                : QuanXIcons.shuffle,
+                            label: Intl.message(targetMode.name),
+                            onPressed: () {
+                              ref
+                                  .read(setupActionProvider.notifier)
+                                  .changeMode(targetMode);
+                            },
+                          ),
+                      ],
                     ),
                   ),
-                  if (!compact) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            appName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  letterSpacing: -0.2,
-                                ),
-                          ),
-                          Text(
-                            'mihomo · v$coreVersion',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: macMonoStyle(
-                              Theme.of(context).textTheme.labelSmall,
-                              fontSize: 10.5,
-                              color: context.quanX.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 10,
-                  vertical: 2,
                 ),
-                children: _buildNavWidgets(context, isKeyWindow),
-              ),
-            ),
-            // Bottom mini live status pill.
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 8 : 10,
-                6,
-                compact ? 8 : 10,
-                12,
-              ),
-              child: compact
-                  ? Center(
-                      child: Tooltip(
-                        message:
-                            '${Intl.message(mode.name)} · ↑${lastTraffic.up.traffic.show} ↓${lastTraffic.down.traffic.show}',
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: tokens.sunkenWell,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: tokens.hairlineBorder,
-                              width: 0.75,
-                            ),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isStart
-                                    ? const Color(0xFF34C759)
-                                    : context.quanX.textTertiary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  : Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.sunkenWell,
-                        borderRadius: BorderRadius.circular(MacGlassRadii.nav),
-                        border: Border.all(
-                          color: tokens.hairlineBorder,
-                          width: 0.75,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isStart
-                                  ? const Color(0xFF34C759)
-                                  : context.quanX.textTertiary,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            Intl.message(mode.name),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '↑${lastTraffic.up.traffic.show} ↓${lastTraffic.down.traffic.show}',
-                            style: macMonoStyle(
-                              Theme.of(context).textTheme.labelSmall,
-                              fontSize: 10,
-                              color: context.quanX.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
   }
 
-  List<Widget> _buildNavWidgets(BuildContext context, bool isKeyWindow) {
+  List<Widget> _buildNavWidgets(
+    BuildContext context,
+    bool isKeyWindow,
+    bool isCompact,
+  ) {
     final children = <Widget>[];
     String? currentSection;
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
-      if (!compact) {
+      if (!isCompact) {
         final section = _sectionOf(context, item.label);
         if (section != currentSection) {
           if (currentSection != null) {
@@ -509,7 +570,7 @@ class _MacSidebar extends ConsumerWidget {
           label: Intl.message(item.label.name),
           shortcut: shortcut,
           selected: i == currentIndex,
-          compact: compact,
+          compact: isCompact,
           isKeyWindow: isKeyWindow,
           onTap: () => onSelected(i),
         ),
@@ -657,10 +718,14 @@ class _MacSidebarNavItemState extends State<_MacSidebarNavItem> {
   }
 }
 
-class _MacUnifiedToolbar extends ConsumerWidget {
+class _MacUnifiedToolbar extends ConsumerStatefulWidget {
   const _MacUnifiedToolbar({
     required this.title,
     required this.leadingTrafficLightInset,
+    required this.showExpandSidebar,
+    required this.items,
+    required this.currentIndex,
+    required this.onSelected,
     required this.railMargin,
     required this.onToggleSidebar,
     required this.onOpenPalette,
@@ -669,13 +734,57 @@ class _MacUnifiedToolbar extends ConsumerWidget {
 
   final String title;
   final bool leadingTrafficLightInset;
+  final bool showExpandSidebar;
+  final List<NavigationItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
   final double railMargin;
   final VoidCallback onToggleSidebar;
   final VoidCallback onOpenPalette;
   final VoidCallback onJumpToProxies;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MacUnifiedToolbar> createState() => _MacUnifiedToolbarState();
+}
+
+class _MacUnifiedToolbarState extends ConsumerState<_MacUnifiedToolbar> {
+  final BackdropKey _toolbarBackdropKey = BackdropKey();
+  bool _isPinned = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPinState();
+  }
+
+  Future<void> _loadPinState() async {
+    try {
+      final pinned = await windowManager.isAlwaysOnTop();
+      if (mounted && pinned != _isPinned) {
+        setState(() => _isPinned = pinned);
+      }
+    } catch (_) {
+      // Ignore platform channel errors in headless widget tests.
+    }
+  }
+
+  Future<void> _togglePin() async {
+    final next = !_isPinned;
+    setState(() => _isPinned = next);
+    try {
+      await windowManager.setAlwaysOnTop(next);
+      final actual = await windowManager.isAlwaysOnTop();
+      if (mounted && actual != _isPinned) {
+        setState(() => _isPinned = actual);
+      }
+    } catch (_) {
+      // Ignore platform channel errors in headless widget tests.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
     final coreStatus = ref.watch(coreStatusProvider);
     final groups = ref.watch(groupsProvider);
     final selectedMap = ref.watch(selectedMapProvider);
@@ -711,201 +820,263 @@ class _MacUnifiedToolbar extends ConsumerWidget {
 
     final statusSummary = isConnected && nodeName.isNotEmpty
         ? (delay != null && delay > 0 ? '$nodeName · ${delay}ms' : nodeName)
-        : (isConnected
-              ? context.appLocalizations.connected
-              : context.appLocalizations.disconnected);
+        : (isConnected ? l10n.connected : l10n.disconnected);
 
-    final toolbarBackdropKey = BackdropKey();
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onPanStart: (_) => windowManager.startDragging(),
-      onDoubleTap: () async {
-        if (await windowManager.isMaximized()) {
-          await windowManager.unmaximize();
-        } else {
-          await windowManager.maximize();
-        }
-      },
-      child: BackdropGroup(
-        backdropKey: toolbarBackdropKey,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            leadingTrafficLightInset ? 82 : 16,
-            railMargin,
-            16,
-            6,
+    return BackdropGroup(
+      backdropKey: _toolbarBackdropKey,
+      child: Stack(
+        children: [
+          // Keep window drag & titlebar double-tap behind interactive toolbar
+          // buttons so button clicks fire immediately without 300ms double-tap lag.
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) => windowManager.startDragging(),
+              onDoubleTap: () async {
+                if (await windowManager.isMaximized()) {
+                  await windowManager.unmaximize();
+                } else {
+                  await windowManager.maximize();
+                }
+              },
+            ),
           ),
-          child: SizedBox(
-            height: 40,
-            child: Row(
-              children: [
-                if (leadingTrafficLightInset) ...[
-                  _ToolbarGlassIconButton(
-                    symbol: MacSFSymbols.sidebar,
-                    fallback: Icons.view_sidebar_outlined,
-                    tooltip: '展开侧边栏 (⌃⌘S)',
-                    onPressed: onToggleSidebar,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                // Left floating Liquid Glass Title Pill
-                MacGlassSurface(
-                  radius: MacGlassRadii.pill,
-                  blur: true,
-                  blurSigma: 24,
-                  backdropKey: toolbarBackdropKey,
-                  shadow: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                // Center floating Liquid Glass Mode Capsule (Rule / Global / Direct)
-                MacGlassSurface(
-                  radius: MacGlassRadii.pill,
-                  blur: true,
-                  blurSigma: 24,
-                  backdropKey: toolbarBackdropKey,
-                  shadow: false,
-                  padding: const EdgeInsets.all(2),
-                  child: SizedBox(
-                    width: 186,
-                    child: MacGlassSegmentedControl<Mode>(
-                      items: Mode.values,
-                      selected: mode,
-                      height: 32,
-                      pillShape: true,
-                      labelBuilder: (item) => Intl.message(item.name),
-                      onSelected: (next) {
-                        ref
-                            .read(setupActionProvider.notifier)
-                            .changeMode(next);
-                      },
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                // Right Shared-Backdrop Liquid Glass Control Group: Live Node + ⌘K
-                MacGlassSurface(
-                  radius: MacGlassRadii.pill,
-                  blur: true,
-                  blurSigma: 24,
-                  backdropKey: toolbarBackdropKey,
-                  shadow: false,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              widget.leadingTrafficLightInset ? 88 : 18,
+              widget.railMargin,
+              16,
+              _macToolbarBottomPadding,
+            ),
+            child: SizedBox(
+              height: _macToolbarRowHeight,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final availableWidth = constraints.maxWidth;
+                  final statusMaxWidth = (availableWidth * 0.36).clamp(
+                    72.0,
+                    190.0,
+                  );
+                  final showStatusLabel = availableWidth >= 300;
+                  return Row(
                     children: [
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onJumpToProxies,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: dotColor,
-                                    boxShadow: isConnected
-                                        ? [
-                                            BoxShadow(
-                                              color: dotColor.withValues(
-                                                alpha: 0.55,
-                                              ),
-                                              blurRadius: 6,
-                                            ),
-                                          ]
-                                        : null,
+                      if (widget.leadingTrafficLightInset) ...[
+                        CommonPopupBox(
+                          targetBuilder: (open) {
+                            return _ToolbarGlassIconButton(
+                              symbol: MacSFSymbols.sidebar,
+                              fallback: Icons.view_sidebar_outlined,
+                              tooltip: l10n.macNavigationMenu,
+                              onPressed: () => open(offset: const Offset(0, 10)),
+                            );
+                          },
+                          popup: CommonPopupMenu(
+                            minWidth: 180,
+                            items: [
+                              for (var i = 0; i < widget.items.length; i++)
+                                PopupMenuItemData(
+                                  icon: i == widget.currentIndex
+                                      ? QuanXIcons.check
+                                      : widget.items[i].icon.icon,
+                                  label: Intl.message(
+                                    widget.items[i].label.name,
                                   ),
+                                  onPressed: () => widget.onSelected(i),
                                 ),
-                                const SizedBox(width: 7),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 180,
-                                  ),
-                                  child: EmojiText(
-                                    statusSummary,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: macMonoStyle(
-                                      Theme.of(context).textTheme.labelSmall,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: context.quanX.textPrimary,
-                                    ),
-                                  ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ] else if (widget.showExpandSidebar) ...[
+                        _ToolbarGlassIconButton(
+                          symbol: MacSFSymbols.sidebar,
+                          fallback: Icons.view_sidebar_outlined,
+                          tooltip: l10n.macSidebarExpand,
+                          onPressed: widget.onToggleSidebar,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      // Clean native macOS bare page title (no glass pill around static text)
+                      Expanded(
+                        child: IgnorePointer(
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.25,
+                                  color: context.quanX.textPrimary,
                                 ),
-                              ],
-                            ),
                           ),
                         ),
                       ),
-                      Container(
-                        width: 0.75,
-                        height: 16,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        color: MacGlassTokens.of(context).hairlineBorder,
+                      const SizedBox(width: 8),
+                      _ToolbarGlassIconButton(
+                        symbol: _isPinned
+                            ? MacSFSymbols.pinFill
+                            : MacSFSymbols.pin,
+                        fallback: QuanXIcons.pin,
+                        tooltip: _isPinned
+                            ? l10n.macUnpinWindow
+                            : l10n.macPinWindow,
+                        active: _isPinned,
+                        onPressed: _togglePin,
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onOpenPalette,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
+                      const SizedBox(width: 6),
+                      // Right Shared-Backdrop Liquid Glass Control Group: Live Node + ⌘K
+                      MacGlassSurface(
+                        radius: MacGlassRadii.pill,
+                        blur: true,
+                        blurSigma: 24,
+                        backdropKey: _toolbarBackdropKey,
+                        shadow: false,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 3,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _ToolbarCapsuleSegment(
+                              tooltip: l10n.macJumpToProxies,
+                              onTap: widget.onJumpToProxies,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: dotColor,
+                                      boxShadow: isConnected
+                                          ? [
+                                              BoxShadow(
+                                                color: dotColor.withValues(
+                                                  alpha: 0.55,
+                                                ),
+                                                blurRadius: 6,
+                                              ),
+                                            ]
+                                          : null,
+                                    ),
+                                  ),
+                                  if (showStatusLabel) ...[
+                                    const SizedBox(width: 7),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: statusMaxWidth,
+                                      ),
+                                      child: EmojiText(
+                                        statusSummary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: macMonoStyle(
+                                          Theme.of(
+                                            context,
+                                          ).textTheme.labelSmall,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: context.quanX.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                MacIcon(
-                                  MacSFSymbols.search,
-                                  fallback: QuanXIcons.search,
-                                  size: 13,
-                                  color: context.quanX.textSecondary,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  '⌘K',
-                                  style: macMonoStyle(
-                                    Theme.of(context).textTheme.labelSmall,
-                                    fontSize: 11,
+                            Container(
+                              width: 0.75,
+                              height: 16,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              color: MacGlassTokens.of(context).hairlineBorder,
+                            ),
+                            _ToolbarCapsuleSegment(
+                              tooltip: l10n.macCommandPalette,
+                              onTap: widget.onOpenPalette,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  MacIcon(
+                                    MacSFSymbols.search,
+                                    fallback: QuanXIcons.search,
+                                    size: 13,
                                     color: context.quanX.textSecondary,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    '⌘K',
+                                    style: macMonoStyle(
+                                      Theme.of(
+                                        context,
+                                      ).textTheme.labelSmall,
+                                      fontSize: 11,
+                                      color: context.quanX.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolbarCapsuleSegment extends StatefulWidget {
+  const _ToolbarCapsuleSegment({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_ToolbarCapsuleSegment> createState() => _ToolbarCapsuleSegmentState();
+}
+
+class _ToolbarCapsuleSegmentState extends State<_ToolbarCapsuleSegment> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = MacGlassTokens.of(context);
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MacGlassRadii.pill),
+              color: _hovered
+                  ? (tokens.isDark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.black.withValues(alpha: 0.06))
+                  : Colors.transparent,
+            ),
+            child: widget.child,
           ),
         ),
       ),
@@ -919,12 +1090,14 @@ class _ToolbarGlassIconButton extends StatefulWidget {
     required this.fallback,
     required this.tooltip,
     required this.onPressed,
+    this.active = false,
   });
 
   final String symbol;
   final IconData fallback;
   final String tooltip;
   final VoidCallback onPressed;
+  final bool active;
 
   @override
   State<_ToolbarGlassIconButton> createState() =>
@@ -937,6 +1110,16 @@ class _ToolbarGlassIconButtonState extends State<_ToolbarGlassIconButton> {
   @override
   Widget build(BuildContext context) {
     final tokens = MacGlassTokens.of(context);
+    final bgColor = widget.active
+        ? tokens.accent.withValues(alpha: tokens.isDark ? 0.24 : 0.14)
+        : (_hovered
+              ? (tokens.isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.black.withValues(alpha: 0.06))
+              : Colors.transparent);
+    final fgColor = widget.active
+        ? tokens.accent
+        : (_hovered ? context.quanX.textPrimary : context.quanX.textSecondary);
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
@@ -952,20 +1135,14 @@ class _ToolbarGlassIconButtonState extends State<_ToolbarGlassIconButton> {
             height: 28,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(7),
-              color: _hovered
-                  ? (tokens.isDark
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.black.withValues(alpha: 0.06))
-                  : Colors.transparent,
+              color: bgColor,
             ),
             child: Center(
               child: MacIcon(
                 widget.symbol,
                 fallback: widget.fallback,
                 size: 15,
-                color: _hovered
-                    ? context.quanX.textPrimary
-                    : context.quanX.textSecondary,
+                color: fgColor,
               ),
             ),
           ),

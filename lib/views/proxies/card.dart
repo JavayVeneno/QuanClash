@@ -372,10 +372,39 @@ class ProxyRow extends ConsumerWidget {
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
     final selectedProxyName = ref.watch(selectedProxyNameProvider(groupName));
     final manualProxyName = ref.watch(proxyNameProvider(groupName));
+    final profile = ref.watch(currentProfileProvider);
+    final chains = profile == null
+        ? const <ProxyChain>[]
+        : ref.watch(profileProxyChainsProvider(profile.id));
+    final isChainNode =
+        resolveActiveProxyChain(
+          chains,
+          proxyName: proxy.name,
+          chainsEnabled: profile?.chainsEnabled ?? true,
+        ) !=
+        null;
     final selected = selectedProxyName == proxy.name;
     final showMark = groupType.isComputedSelected
         ? manualProxyName == proxy.name
         : selected;
+    final nameWidget = EmojiText(
+      proxy.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w500,
+        color: quanX.textPrimary,
+      ),
+    );
+    final displayName = isChainNode
+        ? Row(
+            children: [
+              MobiusIcon(size: 13, color: quanX.accent),
+              const SizedBox(width: 5),
+              Expanded(child: nameWidget),
+            ],
+          )
+        : nameWidget;
     if (system.isMacOS) {
       final tokens = MacGlassTokens.of(context);
       return MacContentSurface(
@@ -398,17 +427,7 @@ class ProxyRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              Expanded(
-                child: EmojiText(
-                  proxy.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: quanX.textPrimary,
-                  ),
-                ),
-              ),
+              Expanded(child: displayName),
               const SizedBox(width: 8),
               Text(
                 proxy.type,
@@ -419,7 +438,12 @@ class ProxyRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              ProxyRiskBadge(proxyName: proxy.name),
+              ProxyRiskBadge(
+                proxyName: proxy.name,
+                onPressed: () {
+                  openNodeQualityDialog(context, ref, proxy.name);
+                },
+              ),
               ProxyQualityButton(proxyName: proxy.name, size: 15),
               const SizedBox(width: 2),
               _ProxyRowDelay(proxy: proxy, testUrl: testUrl),
@@ -465,17 +489,7 @@ class ProxyRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              Expanded(
-                child: EmojiText(
-                  proxy.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: quanX.textPrimary,
-                  ),
-                ),
-              ),
+              Expanded(child: displayName),
               const SizedBox(width: 8),
               Text(
                 proxy.type,
@@ -486,7 +500,12 @@ class ProxyRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              ProxyRiskBadge(proxyName: proxy.name),
+              ProxyRiskBadge(
+                proxyName: proxy.name,
+                onPressed: () {
+                  openNodeQualityDialog(context, ref, proxy.name);
+                },
+              ),
               ProxyQualityButton(proxyName: proxy.name, size: 15),
               const SizedBox(width: 2),
               _ProxyRowDelay(proxy: proxy, testUrl: testUrl),

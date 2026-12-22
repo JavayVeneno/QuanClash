@@ -27,6 +27,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   final GlobalKey<CommonScaffoldState> _scaffoldKey = GlobalKey();
   final GlobalKey<ProxiesTabViewState> _proxiesTabKey = GlobalKey();
   final TextEditingController _macSearchController = TextEditingController();
+  final BackdropKey _macBarBackdropKey = BackdropKey();
   bool _hasProviders = false;
   bool _macTesting = false;
 
@@ -206,6 +207,13 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       (prev, next) {
         if (prev != next && next == false) {
           _scaffoldKey.currentState?.handleExitSearching();
+          if (system.isMacOS && _macSearchController.text.isNotEmpty) {
+            _macSearchController.clear();
+            _onSearch('');
+            if (mounted) {
+              setState(() {});
+            }
+          }
         }
       },
     );
@@ -237,222 +245,258 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final proxiesType = ref.watch(
       proxiesStyleSettingProvider.select((state) => state.type),
     );
-    final barBackdropKey = BackdropKey();
 
     return BackdropGroup(
-      backdropKey: barBackdropKey,
+      backdropKey: _macBarBackdropKey,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Row(
-          children: [
-            // Shared-Backdrop Liquid Glass Search Capsule (Native SF Symbol)
-            SizedBox(
-              width: 210,
-              height: 32,
-              child: MacGlassSurface(
-                radius: MacGlassRadii.pill,
-                blur: true,
-                blurSigma: 20,
-                backdropKey: barBackdropKey,
-                shadow: false,
-                padding: const EdgeInsets.symmetric(horizontal: 11),
-                child: Row(
-                  children: [
-                    MacIcon(
-                      MacSFSymbols.search,
-                      fallback: QuanXIcons.search,
-                      size: 13.5,
-                      color: qx.textTertiary,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxWidth = constraints.maxWidth;
+            final compactDelayButton = maxWidth < 560;
+            final searchWidth = (maxWidth - 360).clamp(110.0, 210.0);
+            final segmentWidth = maxWidth < 520 ? 108.0 : 132.0;
+
+            return Row(
+              children: [
+                // Shared-Backdrop Liquid Glass Search Capsule (Native SF Symbol)
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: 96,
+                      maxWidth: searchWidth,
                     ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: TextField(
-                        controller: _macSearchController,
-                        onChanged: (value) {
-                          _onSearch(value);
-                          setState(() {});
-                        },
-                        style: Theme.of(context).textTheme.bodySmall,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: appLocalizations.search,
-                          hintStyle: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: qx.textTertiary),
+                    child: SizedBox(
+                      height: 32,
+                      child: MacGlassSurface(
+                        radius: MacGlassRadii.pill,
+                        blur: true,
+                        blurSigma: 20,
+                        backdropKey: _macBarBackdropKey,
+                        shadow: false,
+                        padding: const EdgeInsets.symmetric(horizontal: 11),
+                        child: Row(
+                          children: [
+                            MacIcon(
+                              MacSFSymbols.search,
+                              fallback: QuanXIcons.search,
+                              size: 13.5,
+                              color: qx.textTertiary,
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: TextField(
+                                controller: _macSearchController,
+                                onChanged: (value) {
+                                  _onSearch(value);
+                                  setState(() {});
+                                },
+                                style: Theme.of(context).textTheme.bodySmall,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: InputBorder.none,
+                                  hintText: appLocalizations.search,
+                                  hintStyle: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: qx.textTertiary),
+                                ),
+                              ),
+                            ),
+                            if (_macSearchController.text.isNotEmpty)
+                              GestureDetector(
+                                onTap: () {
+                                  _macSearchController.clear();
+                                  _onSearch('');
+                                  setState(() {});
+                                },
+                                child: MacIcon(
+                                  MacSFSymbols.close,
+                                  fallback: QuanXIcons.x,
+                                  size: 12,
+                                  color: qx.textTertiary,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                    if (_macSearchController.text.isNotEmpty)
-                      GestureDetector(
-                        onTap: () {
-                          _macSearchController.clear();
-                          _onSearch('');
-                          setState(() {});
-                        },
-                        child: MacIcon(
-                          MacSFSymbols.close,
-                          fallback: QuanXIcons.x,
-                          size: 12,
-                          color: qx.textTertiary,
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Spring-sliding Liquid Glass View Mode Capsule (Region / All)
-            SizedBox(
-              width: 130,
-              child: MacGlassSegmentedControl<ProxiesGroupMode>(
-                items: const [ProxiesGroupMode.region, ProxiesGroupMode.all],
-                selected: mode,
-                height: 30,
-                pillShape: true,
-                labelBuilder: (item) => item == ProxiesGroupMode.region
-                    ? appLocalizations.proxiesViewRegion
-                    : appLocalizations.proxiesViewAll,
-                onSelected: (next) {
-                  ref.read(proxiesViewModeProvider.notifier).updateMode(next);
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Shared-Backdrop Liquid Glass Action Cluster (Native SF Symbols!)
-            MacGlassSurface(
-              radius: MacGlassRadii.pill,
-              blur: true,
-              blurSigma: 20,
-              backdropKey: barBackdropKey,
-              shadow: false,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _MacBarIconButton(
-                    symbol: MacSFSymbols.locate,
-                    fallback: QuanXIcons.locate,
-                    tooltip: appLocalizations.proxiesLocateSelected,
-                    onTap: () =>
-                        _proxiesTabKey.currentState?.scrollToGroupSelected(),
-                  ),
-                  _MacBarIconButton(
-                    symbol: proxiesType == ProxiesType.list
-                        ? MacSFSymbols.grid
-                        : MacSFSymbols.list,
-                    fallback: proxiesType == ProxiesType.list
-                        ? QuanXIcons.layoutDashboard
-                        : QuanXIcons.list,
-                    tooltip: proxiesType == ProxiesType.list ? '网格视图' : '列表视图',
-                    onTap: () {
-                      final nextType = proxiesType == ProxiesType.list
-                          ? ProxiesType.tab
-                          : ProxiesType.list;
+                const SizedBox(width: 10),
+                // Spring-sliding Liquid Glass View Mode Capsule (Region / All)
+                SizedBox(
+                  width: segmentWidth,
+                  child: MacGlassSegmentedControl<ProxiesGroupMode>(
+                    items: const [ProxiesGroupMode.region, ProxiesGroupMode.all],
+                    selected: mode,
+                    height: 30,
+                    pillShape: true,
+                    labelBuilder: (item) => item == ProxiesGroupMode.region
+                        ? appLocalizations.proxiesViewRegion
+                        : appLocalizations.proxiesViewAll,
+                    onSelected: (next) {
                       ref
-                          .read(proxiesStyleSettingProvider.notifier)
-                          .update((s) => s.copyWith(type: nextType));
+                          .read(proxiesViewModeProvider.notifier)
+                          .updateMode(next);
                     },
                   ),
-                  _MacBarIconButton(
-                    symbol: MacSFSymbols.chain,
-                    fallback: QuanXIcons.waypoints,
-                    tooltip: appLocalizations.proxyChainTitle,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ProxyChainsPage(),
-                        ),
-                      );
-                    },
+                ),
+                const SizedBox(width: 8),
+                // Shared-Backdrop Liquid Glass Action Cluster (Native SF Symbols!)
+                MacGlassSurface(
+                  radius: MacGlassRadii.pill,
+                  blur: true,
+                  blurSigma: 20,
+                  backdropKey: _macBarBackdropKey,
+                  shadow: false,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 3,
                   ),
-                  CommonPopupBox(
-                    targetBuilder: (open) {
-                      return _MacBarIconButton(
-                        symbol: MacSFSymbols.more,
-                        fallback: QuanXIcons.ellipsisVertical,
-                        tooltip: appLocalizations.more,
-                        onTap: () => open(offset: const Offset(0, 12)),
-                      );
-                    },
-                    popup: CommonPopupMenu(
-                      items: [
-                        PopupMenuItemData(
-                          icon: Icons.policy_outlined,
-                          label: appLocalizations.nodeQualityTitle,
-                          onPressed: () => _openNodeQuality(context),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _MacBarIconButton(
+                        symbol: MacSFSymbols.locate,
+                        fallback: QuanXIcons.locate,
+                        tooltip: appLocalizations.proxiesLocateSelected,
+                        onTap: () => _proxiesTabKey.currentState
+                            ?.scrollToGroupSelected(),
+                      ),
+                      _MacBarIconButton(
+                        symbol: proxiesType == ProxiesType.list
+                            ? MacSFSymbols.grid
+                            : MacSFSymbols.list,
+                        fallback: proxiesType == ProxiesType.list
+                            ? QuanXIcons.layoutDashboard
+                            : QuanXIcons.list,
+                        tooltip: proxiesType == ProxiesType.list
+                            ? appLocalizations.macGridView
+                            : appLocalizations.macListView,
+                        onTap: () {
+                          final nextType = proxiesType == ProxiesType.list
+                              ? ProxiesType.tab
+                              : ProxiesType.list;
+                          ref
+                              .read(proxiesStyleSettingProvider.notifier)
+                              .update((s) => s.copyWith(type: nextType));
+                        },
+                      ),
+                      _MacBarIconButton(
+                        symbol: MacSFSymbols.chain,
+                        fallback: QuanXIcons.waypoints,
+                        tooltip: appLocalizations.proxyChainTitle,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ProxyChainsPage(),
+                            ),
+                          );
+                        },
+                      ),
+                      CommonPopupBox(
+                        targetBuilder: (open) {
+                          return _MacBarIconButton(
+                            symbol: MacSFSymbols.more,
+                            fallback: QuanXIcons.ellipsisVertical,
+                            tooltip: appLocalizations.more,
+                            onTap: () => open(offset: const Offset(0, 12)),
+                          );
+                        },
+                        popup: CommonPopupMenu(
+                          items: [
+                            PopupMenuItemData(
+                              icon: Icons.policy_outlined,
+                              label: appLocalizations.nodeQualityTitle,
+                              onPressed: () => _openNodeQuality(context),
+                            ),
+                            PopupMenuItemData(
+                              icon: QuanXIcons.slidersHorizontal,
+                              label: appLocalizations.settings,
+                              onPressed: () {
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (_) => const ProxiesSettingDialog(),
+                                );
+                              },
+                            ),
+                            if (_hasProviders)
+                              PopupMenuItemData(
+                                icon: QuanXIcons.listChecks,
+                                label: appLocalizations.providers,
+                                onPressed: () {
+                                  showExtend(
+                                    context,
+                                    builder: (_) => const ProvidersView(),
+                                  );
+                                },
+                              ),
+                          ],
                         ),
-                        PopupMenuItemData(
-                          icon: QuanXIcons.slidersHorizontal,
-                          label: appLocalizations.settings,
-                          onPressed: () {
-                            showDialog<void>(
-                              context: context,
-                              builder: (_) => const ProxiesSettingDialog(),
-                            );
-                          },
-                        ),
-                        if (_hasProviders)
-                          PopupMenuItemData(
-                            icon: QuanXIcons.listChecks,
-                            label: appLocalizations.providers,
-                            onPressed: () {
-                              showExtend(
-                                context,
-                                builder: (_) => const ProvidersView(),
-                              );
-                            },
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                const SizedBox(width: 8),
+                // Shared-Backdrop Liquid Glass Delay Test Pill
+                Tooltip(
+                  message: appLocalizations.delayTest,
+                  child: MacGlassSurface(
+                    radius: MacGlassRadii.pill,
+                    blur: true,
+                    blurSigma: 20,
+                    backdropKey: _macBarBackdropKey,
+                    shadow: false,
+                    accentTint: tokens.accent,
+                    accentTintAlpha: tokens.isDark ? 0.20 : 0.12,
+                    borderColor: tokens.accent.withValues(alpha: 0.45),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compactDelayButton ? 9 : 13,
+                      vertical: 6,
+                    ),
+                    onTap: _macTesting ? null : _handleMacDelayTest,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_macTesting)
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: tokens.accent,
+                            ),
+                          )
+                        else
+                          MacIcon(
+                            MacSFSymbols.delayTest,
+                            fallback: QuanXIcons.zap,
+                            size: 13,
+                            color: tokens.accent,
                           ),
+                        if (!compactDelayButton) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            _macTesting
+                                ? appLocalizations.macTestingDelay
+                                : appLocalizations.delayTest,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.accent,
+                                ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            // Shared-Backdrop Liquid Glass Surge-Speed Delay Test Pill
-            MacGlassSurface(
-              radius: MacGlassRadii.pill,
-              blur: true,
-              blurSigma: 20,
-              backdropKey: barBackdropKey,
-              shadow: false,
-              accentTint: tokens.accent,
-              accentTintAlpha: tokens.isDark ? 0.20 : 0.12,
-              borderColor: tokens.accent.withValues(alpha: 0.45),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-              onTap: _macTesting ? null : _handleMacDelayTest,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_macTesting)
-                    SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.8,
-                        color: tokens.accent,
-                      ),
-                    )
-                  else
-                    MacIcon(
-                      MacSFSymbols.delayTest,
-                      fallback: QuanXIcons.zap,
-                      size: 13,
-                      color: tokens.accent,
-                    ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _macTesting ? '测速中…' : appLocalizations.delayTest,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.accent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

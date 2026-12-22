@@ -76,9 +76,29 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
 
   Widget _buildMoreButton() {
     return Consumer(
-      builder: (_, ref, _) {
+      builder: (context, ref, _) {
         final isMobileView = ref.watch(isMobileViewProvider);
+        if (system.isMacOS) {
+          return Tooltip(
+            message: context.appLocalizations.proxyGroup,
+            child: MacGlassSurface(
+              radius: MacGlassRadii.pill,
+              blur: true,
+              blurSigma: 18,
+              shadow: false,
+              padding: const EdgeInsets.all(6),
+              onTap: _showMoreMenu,
+              child: MacIcon(
+                MacSFSymbols.chevronRight,
+                fallback: QuanXIcons.chevronRight,
+                size: 14,
+                color: context.quanX.textSecondary,
+              ),
+            ),
+          );
+        }
         return IconButton(
+          tooltip: context.appLocalizations.proxyGroup,
           onPressed: _showMoreMenu,
           icon: isMobileView
               ? const Icon(QuanXIcons.chevronDown)
@@ -261,11 +281,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
               if (value)
                 Positioned(
                   right: 8,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: system.isMacOS
-                          ? null
-                          : LinearGradient(
+                  child: system.isMacOS
+                      ? child!
+                      : Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                               colors: [
@@ -276,9 +296,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                               ],
                               stops: const [0.0, 0.35],
                             ),
-                    ),
-                    child: child!,
-                  ),
+                          ),
+                          child: child!,
+                        ),
                 ),
             ],
           );
@@ -364,6 +384,7 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   String? testUrl;
   Timer? _navHideTimer;
   bool _navVisible = false;
+  bool _navHovered = false;
 
   static const _rowHeight = 48.0;
 
@@ -382,8 +403,11 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
 
   void _scheduleHideNav() {
     _navHideTimer?.cancel();
+    if (_navHovered) {
+      return;
+    }
     _navHideTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted && _navVisible) {
+      if (mounted && _navVisible && !_navHovered) {
         setState(() => _navVisible = false);
       }
     });
@@ -514,7 +538,16 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
       duration: const Duration(milliseconds: 180),
       child: IgnorePointer(
         ignoring: !_navVisible,
-        child: AnimatedBuilder(
+        child: MouseRegion(
+          onEnter: (_) {
+            _navHovered = true;
+            _navHideTimer?.cancel();
+          },
+          onExit: (_) {
+            _navHovered = false;
+            _scheduleHideNav();
+          },
+          child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
             final offset = _controller.hasClients ? _controller.offset : 0.0;
@@ -579,6 +612,7 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
               ),
             );
           },
+          ),
         ),
       ),
     );

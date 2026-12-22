@@ -6,6 +6,7 @@ import FlutterMacOS
 import Foundation
 
 import app_links
+import appflow
 import connectivity_plus
 import desktop_multi_window
 import device_info_plus
@@ -28,6 +29,7 @@ import window_manager
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
   AppLinksMacosPlugin.register(with: registry.registrar(forPlugin: "AppLinksMacosPlugin"))
+  AppflowPlugin.register(with: registry.registrar(forPlugin: "AppflowPlugin"))
   ConnectivityPlusPlugin.register(with: registry.registrar(forPlugin: "ConnectivityPlusPlugin"))
   FlutterMultiWindowPlugin.register(with: registry.registrar(forPlugin: "FlutterMultiWindowPlugin"))
   DeviceInfoPlusMacosPlugin.register(with: registry.registrar(forPlugin: "DeviceInfoPlusMacosPlugin"))

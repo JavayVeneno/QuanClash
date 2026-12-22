@@ -43,7 +43,25 @@ class DashboardIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sfSymbol = system.isMacOS ? MacSFSymbols.fromIconData(icon) : null;
+    if (system.isMacOS) {
+      final tokens = MacGlassTokens.of(context);
+      final sfSymbol = MacSFSymbols.fromIconData(icon);
+      final ink = context.quanX.textSecondary;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: tokens.sunkenWell,
+          borderRadius: BorderRadius.circular(size * 0.28),
+          border: Border.all(color: tokens.hairlineBorder, width: 0.75),
+        ),
+        child: Center(
+          child: sfSymbol != null
+              ? MacIcon(sfSymbol, fallback: icon, size: size * 0.48, color: ink)
+              : Icon(icon, size: size * 0.48, color: ink),
+        ),
+      );
+    }
     return Container(
       width: size,
       height: size,
@@ -52,9 +70,7 @@ class DashboardIconTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * 0.29),
       ),
       child: Center(
-        child: sfSymbol != null
-            ? MacIcon(sfSymbol, fallback: icon, size: size * 0.48, color: color)
-            : Icon(icon, size: size * 0.48, color: color),
+        child: Icon(icon, size: size * 0.48, color: color),
       ),
     );
   }
@@ -75,6 +91,7 @@ class DashboardMiniBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final barColor = system.isMacOS ? context.quanX.textTertiary : color;
     return SizedBox(
       height: height,
       child: Row(
@@ -87,7 +104,11 @@ class DashboardMiniBars extends StatelessWidget {
               width: 4,
               height: (height * values[i]).clamp(4.0, height),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.20 + 0.55 * values[i]),
+                color: barColor.withValues(
+                  alpha: system.isMacOS
+                      ? 0.14 + 0.30 * values[i]
+                      : 0.20 + 0.55 * values[i],
+                ),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

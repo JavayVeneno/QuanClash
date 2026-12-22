@@ -1,5 +1,7 @@
 import Cocoa
 import FlutterMacOS
+import desktop_multi_window
+import window_ext
 import window_manager
 import LaunchAtLogin
 
@@ -36,6 +38,9 @@ class MainFlutterWindow: NSWindow {
         }
 
         RegisterGeneratedPlugins(registry: flutterViewController)
+        FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
+            WindowExtPlugin.register(with: controller.registrar(forPlugin: "WindowExtPlugin"))
+        }
         super.awakeFromNib()
     }
 

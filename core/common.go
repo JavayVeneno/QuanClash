@@ -161,7 +161,7 @@ func patchSelectGroup(mapping map[string]string) {
 
 func defaultSetupParams() *SetupParams {
 	return &SetupParams{
-		TestURL:     defaultHTTPGstaticURL,
+		TestURL:     defaultHTTPSGstaticURL,
 		SelectedMap: map[string]string{},
 	}
 }
@@ -235,9 +235,6 @@ func updateConfig(params *UpdateParams) {
 		general.Tun.Stack = *params.Tun.Stack
 		if general.Tun.Enable && general.Tun.AutoRoute {
 			general.Tun.AutoDetectInterface = true
-			if runtime.GOOS == "darwin" {
-				general.Tun.StrictRoute = true
-			}
 		}
 	}
 

@@ -39,6 +39,33 @@ class MacSFSymbols {
   static const String close = 'xmark';
   static const String check = 'checkmark';
   static const String trash = 'trash';
+  static const String pin = 'pin';
+  static const String pinFill = 'pin.fill';
+  static const String refresh = 'arrow.clockwise';
+  static const String copy = 'doc.on.doc';
+  static const String info = 'info.circle';
+  static const String chevronRight = 'chevron.right';
+  static const String waypoints = 'point.3.connected.trianglepath.dotted';
+  static const String router = 'wifi.router';
+  static const String memory = 'memorychip';
+  static const String device = 'desktopcomputer';
+  static const String chartPie = 'chart.pie';
+  static const String palette = 'paintpalette';
+  static const String languages = 'character.book.closed';
+  static const String cloudSync = 'icloud';
+  static const String cloudDownload = 'icloud.and.arrow.down';
+  static const String keyboard = 'keyboard';
+  static const String playCircle = 'play.circle';
+  static const String cable = 'cable.connector';
+  static const String arrowLeftRight = 'arrow.left.arrow.right';
+  static const String wrench = 'wrench.and.screwdriver';
+  static const String cpu = 'cpu';
+  static const String database = 'internaldrive';
+  static const String externalLink = 'arrow.up.right.square';
+  static const String books = 'books.vertical';
+  static const String scale = 'scale.3d';
+  static const String clock = 'clock';
+  static const String star = 'star';
 
   /// Maps legacy `QuanXIcons` / Material `IconData` to crisp native SF Symbols
   /// so shared widgets (Dashboard tiles, dialogs, popups) automatically upgrade
@@ -64,6 +91,37 @@ class MacSFSymbols {
     if (icon == QuanXIcons.listChecks) return list;
     if (icon == QuanXIcons.plus) return plus;
     if (icon == QuanXIcons.trash2) return trash;
+    if (icon == QuanXIcons.pin) return pin;
+    if (icon == QuanXIcons.refreshCw) return refresh;
+    if (icon == QuanXIcons.rotateCcw) return refresh;
+    if (icon == QuanXIcons.copy) return copy;
+    if (icon == QuanXIcons.info) return info;
+    if (icon == QuanXIcons.chevronRight) return chevronRight;
+    if (icon == QuanXIcons.waypoints) return waypoints;
+    if (icon == QuanXIcons.router) return router;
+    if (icon == QuanXIcons.memoryStick) return memory;
+    if (icon == QuanXIcons.monitorSmartphone) return device;
+    if (icon == QuanXIcons.chartPie) return chartPie;
+    if (icon == QuanXIcons.palette) return palette;
+    if (icon == QuanXIcons.languages) return languages;
+    if (icon == QuanXIcons.cloudSync) return cloudSync;
+    if (icon == QuanXIcons.cloudDownload) return cloudDownload;
+    if (icon == QuanXIcons.keyboard) return keyboard;
+    if (icon == QuanXIcons.circlePlay) return playCircle;
+    if (icon == QuanXIcons.cable) return cable;
+    if (icon == QuanXIcons.arrowRightLeft) return arrowLeftRight;
+    if (icon == QuanXIcons.wrench) return wrench;
+    if (icon == QuanXIcons.cpu) return cpu;
+    if (icon == QuanXIcons.database) return database;
+    if (icon == QuanXIcons.scrollText) return logs;
+    if (icon == QuanXIcons.fileText) return logs;
+    if (icon == QuanXIcons.folder) return profiles;
+    if (icon == QuanXIcons.link) return chain;
+    if (icon == QuanXIcons.externalLink) return externalLink;
+    if (icon == QuanXIcons.library) return books;
+    if (icon == QuanXIcons.scale) return scale;
+    if (icon == QuanXIcons.clock) return clock;
+    if (icon == QuanXIcons.star) return star;
     return null;
   }
 }

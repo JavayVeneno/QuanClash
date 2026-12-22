@@ -151,6 +151,25 @@ class SettingsIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (system.isMacOS) {
+      final tokens = MacGlassTokens.of(context);
+      final sfSymbol = MacSFSymbols.fromIconData(icon);
+      final ink = context.quanX.textSecondary;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: tokens.sunkenWell,
+          borderRadius: BorderRadius.circular(size * 0.28),
+          border: Border.all(color: tokens.hairlineBorder, width: 0.75),
+        ),
+        child: Center(
+          child: sfSymbol != null
+              ? MacIcon(sfSymbol, fallback: icon, size: size * 0.5, color: ink)
+              : Icon(icon, size: size * 0.5, color: ink),
+        ),
+      );
+    }
     return Container(
       width: size,
       height: size,

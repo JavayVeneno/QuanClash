@@ -198,17 +198,18 @@ class _CardSwitchTrailing extends StatelessWidget {
         const SizedBox(width: 2),
         Tooltip(
           message: context.appLocalizations.more,
-          child: InkResponse(
-            onTap: onMore,
-            radius: 14,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: MacIcon(
-                MacSFSymbols.more,
-                fallback: QuanXIcons.ellipsisVertical,
-                size: 15,
-                color: context.quanX.textTertiary,
-              ),
+          child: IconButton(
+            onPressed: onMore,
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(24, 24),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: MacIcon(
+              MacSFSymbols.more,
+              fallback: QuanXIcons.ellipsisVertical,
+              size: 15,
+              color: context.quanX.textSecondary,
             ),
           ),
         ),

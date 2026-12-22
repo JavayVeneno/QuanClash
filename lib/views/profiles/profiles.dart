@@ -46,6 +46,7 @@ class _ProfilesViewState extends State<ProfilesView> {
             : DashboardPalette.background(context);
         return CommonScaffold(
           hideTitle: true,
+          hideAppBar: system.isMacOS,
           isLoading: isLoading,
           backgroundColor: background,
           appBarBackgroundColor: background,

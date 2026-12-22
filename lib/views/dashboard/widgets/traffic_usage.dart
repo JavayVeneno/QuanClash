@@ -70,7 +70,6 @@ class TrafficUsage extends StatelessWidget {
       height: getWidgetHeight(2),
       child: RepaintBoundary(
         child: DashboardCard(
-          onPressed: () {},
           padding: EdgeInsets.all(14.ap),
           child: Consumer(
             builder: (_, ref, _) {

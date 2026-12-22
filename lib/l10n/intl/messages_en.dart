@@ -109,75 +109,88 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m36(appName) =>
       "1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check ${appName} in the right list\n\nAfter completing the setup, return to the app and use it normally. Thank you for your cooperation.";
 
-  static String m37(count) =>
+  static String m37(active, total) => "${active} / ${total} active";
+
+  static String m38(count) => "${count} conn";
+
+  static String m39(path) => "Executable not found: ${path}";
+
+  static String m40(count) => "Managed (${count})";
+
+  static String m41(name) =>
+      "Stop and remove the AppFlow rule for \"${name}\"?";
+
+  static String m42(count) => "Stop all ${count} active AppFlow rules?";
+
+  static String m43(count) =>
       "${Intl.plural(count, one: '1 minute ago', other: '${count} minutes ago')}";
 
-  static String m38(count) =>
+  static String m44(count) =>
       "${Intl.plural(count, one: '1 month ago', other: '${count} months ago')}";
 
-  static String m39(seconds) => "Checked recently. Try again in ${seconds}s.";
+  static String m45(seconds) => "Checked recently. Try again in ${seconds}s.";
 
-  static String m40(host) => "Custom · ${host}";
+  static String m46(host) => "Custom · ${host}";
 
-  static String m41(host) =>
+  static String m47(host) =>
       "Opt-in for this dialog only: your configured risk service (${host}) receives the node\'s egress IP and request metadata. Cloudflare receives its own probe. Nothing runs automatically.";
 
-  static String m42(code) => "The service returned HTTP ${code}";
+  static String m48(code) => "The service returned HTTP ${code}";
 
-  static String m43(time) => "Sampled at ${time}";
+  static String m49(time) => "Sampled at ${time}";
 
-  static String m44(label) => "No ${label} yet";
+  static String m50(label) => "No ${label} yet";
 
-  static String m45(label) => "${label} must be a number";
+  static String m51(label) => "${label} must be a number";
 
-  static String m46(label) => "${label} must be between 1024 and 49151";
+  static String m52(label) => "${label} must be between 1024 and 49151";
 
-  static String m47(days) => "${days} days";
+  static String m53(days) => "${days} days";
 
-  static String m48(days) => "${days} days left";
+  static String m54(days) => "${days} days left";
 
-  static String m49(days) => "${days} d left";
+  static String m55(days) => "${days} d left";
 
-  static String m50(hours) => "Every ${hours} h";
+  static String m56(hours) => "Every ${hours} h";
 
-  static String m51(minutes) => "Every ${minutes} min";
+  static String m57(minutes) => "Every ${minutes} min";
 
-  static String m52(count) => "${count} nodes";
+  static String m58(count) => "${count} nodes";
 
-  static String m53(percent) => "Used ${percent}%";
+  static String m59(percent) => "Used ${percent}%";
 
-  static String m54(name) => "Applied \"${name}\"";
+  static String m60(name) => "Applied \"${name}\"";
 
-  static String m55(name) => "Delete chain \"${name}\"?";
+  static String m61(name) => "Delete chain \"${name}\"?";
 
-  static String m56(name) => "\"${name}\" cannot be in both entry and exit";
+  static String m62(name) => "\"${name}\" cannot be in both entry and exit";
 
-  static String m57(name) =>
+  static String m63(name) =>
       "\"${name}\" is a built-in policy and cannot be used in a chain";
 
-  static String m58(name, dialer) =>
+  static String m64(name, dialer) =>
       "Exit \"${name}\" already has dialer-proxy \"${dialer}\"";
 
-  static String m59(name) => "Node \"${name}\" not found in current profile";
+  static String m65(name) => "Node \"${name}\" not found in current profile";
 
-  static String m60(name) =>
+  static String m66(name) =>
       "Name \"${name}\" conflicts with an existing proxy or group";
 
-  static String m61(count) =>
+  static String m67(count) =>
       "Referenced by ${count} rule(s). Removing or disabling this chain will break those rules.";
 
-  static String m62(name) => "Unapplied changes in \"${name}\"";
+  static String m68(name) => "Unapplied changes in \"${name}\"";
 
-  static String m63(exit, entry) =>
+  static String m69(exit, entry) =>
       "Exit \"${exit}\" uses QUIC, but entry \"${entry}\" does not support UDP";
 
-  static String m64(count) => "${count} seconds";
+  static String m70(count) => "${count} seconds";
 
-  static String m65(count) => "${count} items have been selected";
+  static String m71(count) => "${count} items have been selected";
 
-  static String m66(label) => "${label} must be a url";
+  static String m72(label) => "${label} must be a url";
 
-  static String m67(count) =>
+  static String m73(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -984,6 +997,117 @@ class MessageLookup extends MessageLookupByLibrary {
       "Used for UWP loopback unlocking",
     ),
     "loose": MessageLookupByLibrary.simpleMessage("Loose"),
+    "macAppFlowActiveCount": m37,
+    "macAppFlowAddFromApps": MessageLookupByLibrary.simpleMessage(
+      "+ Add from /Applications",
+    ),
+    "macAppFlowAddMacAppTitle": MessageLookupByLibrary.simpleMessage(
+      "Add macOS Application",
+    ),
+    "macAppFlowBrowseManual": MessageLookupByLibrary.simpleMessage("Browse…"),
+    "macAppFlowChooseDialogTitle": MessageLookupByLibrary.simpleMessage(
+      "Choose a macOS app or executable",
+    ),
+    "macAppFlowConnectionsCount": m38,
+    "macAppFlowCopyPathTip": MessageLookupByLibrary.simpleMessage(
+      "Click to copy app path",
+    ),
+    "macAppFlowEgressBinding": MessageLookupByLibrary.simpleMessage(
+      "Egress Policy Binding",
+    ),
+    "macAppFlowEmptyTitle": MessageLookupByLibrary.simpleMessage(
+      "No macOS apps added yet",
+    ),
+    "macAppFlowEnableVif": MessageLookupByLibrary.simpleMessage("Enable VIF"),
+    "macAppFlowExecutableNotFound": m39,
+    "macAppFlowFilterBuiltin": MessageLookupByLibrary.simpleMessage(
+      "Direct / Reject",
+    ),
+    "macAppFlowFilterEgressHint": MessageLookupByLibrary.simpleMessage(
+      "Filter egress…",
+    ),
+    "macAppFlowManageAction": MessageLookupByLibrary.simpleMessage("+ Manage"),
+    "macAppFlowManagedCount": m40,
+    "macAppFlowNoRunningApps": MessageLookupByLibrary.simpleMessage(
+      "No other running apps detected",
+    ),
+    "macAppFlowOpenApp": MessageLookupByLibrary.simpleMessage("Open App"),
+    "macAppFlowRefreshRunning": MessageLookupByLibrary.simpleMessage(
+      "Refresh running apps",
+    ),
+    "macAppFlowRemoveConfirmBody": m41,
+    "macAppFlowRemoveManaged": MessageLookupByLibrary.simpleMessage(
+      "Remove managed app",
+    ),
+    "macAppFlowRuleActive": MessageLookupByLibrary.simpleMessage("Active"),
+    "macAppFlowRuleDisabled": MessageLookupByLibrary.simpleMessage("Disabled"),
+    "macAppFlowRuleInactive": MessageLookupByLibrary.simpleMessage(
+      "Rule is not active",
+    ),
+    "macAppFlowRuleSystemProxyOnly": MessageLookupByLibrary.simpleMessage(
+      "System Proxy only",
+    ),
+    "macAppFlowSearchHint": MessageLookupByLibrary.simpleMessage(
+      "Search .app or process…",
+    ),
+    "macAppFlowSearchInstalledHint": MessageLookupByLibrary.simpleMessage(
+      "Search installed apps in /Applications…",
+    ),
+    "macAppFlowSelectAppHint": MessageLookupByLibrary.simpleMessage(
+      "Select an app on the left to bind an egress",
+    ),
+    "macAppFlowStopAllConfirmBody": m42,
+    "macAppFlowTargetMissing": MessageLookupByLibrary.simpleMessage(
+      "Selected node is missing from current profile",
+    ),
+    "macAppFlowToggleVifTip": MessageLookupByLibrary.simpleMessage(
+      "Click to toggle virtual interface (VIF)",
+    ),
+    "macAppFlowVifActive": MessageLookupByLibrary.simpleMessage("VIF Active"),
+    "macBatchDelayTest": MessageLookupByLibrary.simpleMessage("Batch test"),
+    "macCommandPalette": MessageLookupByLibrary.simpleMessage(
+      "Command Palette (⌘K)",
+    ),
+    "macCommandPaletteHint": MessageLookupByLibrary.simpleMessage(
+      "Search nodes, switch mode, AppFlow or pages…",
+    ),
+    "macGridView": MessageLookupByLibrary.simpleMessage("Grid view"),
+    "macJumpToProxies": MessageLookupByLibrary.simpleMessage("Open Proxies"),
+    "macListView": MessageLookupByLibrary.simpleMessage("List view"),
+    "macMemoryGcRequested": MessageLookupByLibrary.simpleMessage(
+      "Memory cleanup requested",
+    ),
+    "macNavigationMenu": MessageLookupByLibrary.simpleMessage("Navigation"),
+    "macNoResults": MessageLookupByLibrary.simpleMessage("No matching results"),
+    "macPinWindow": MessageLookupByLibrary.simpleMessage("Keep Window on Top"),
+    "macPopoverAll": MessageLookupByLibrary.simpleMessage("All ›"),
+    "macPopoverChooseNode": MessageLookupByLibrary.simpleMessage(
+      "Choose a proxy node",
+    ),
+    "macPopoverDisabled": MessageLookupByLibrary.simpleMessage("Off"),
+    "macPopoverEnabled": MessageLookupByLibrary.simpleMessage("Enabled"),
+    "macPopoverOpenMain": MessageLookupByLibrary.simpleMessage("Open Main ⌘O"),
+    "macPopoverQuickSwitch": MessageLookupByLibrary.simpleMessage(
+      "Quick switch",
+    ),
+    "macPopoverQuit": MessageLookupByLibrary.simpleMessage("Quit ⌘Q"),
+    "macPopoverVifActive": MessageLookupByLibrary.simpleMessage(
+      "VIF · utun active",
+    ),
+    "macPopoverVifOff": MessageLookupByLibrary.simpleMessage("VIF · Off"),
+    "macSidebarCollapse": MessageLookupByLibrary.simpleMessage(
+      "Collapse sidebar (⌃⌘S)",
+    ),
+    "macSidebarExpand": MessageLookupByLibrary.simpleMessage(
+      "Expand sidebar (⌃⌘S)",
+    ),
+    "macTapToCopyIp": MessageLookupByLibrary.simpleMessage(
+      "Click to copy local IP",
+    ),
+    "macTapToGc": MessageLookupByLibrary.simpleMessage("Click to free memory"),
+    "macTestingDelay": MessageLookupByLibrary.simpleMessage("Testing…"),
+    "macToggleSidebar": MessageLookupByLibrary.simpleMessage("Toggle Sidebar"),
+    "macUnpinWindow": MessageLookupByLibrary.simpleMessage("Unpin Window"),
     "matchSourceIp": MessageLookupByLibrary.simpleMessage("Match source IP"),
     "maxFailedTimes": MessageLookupByLibrary.simpleMessage("Max failed times"),
     "memoryInfo": MessageLookupByLibrary.simpleMessage("Memory info"),
@@ -996,11 +1120,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Modify the default system exit event",
     ),
-    "minutesAgo": m37,
+    "minutesAgo": m43,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed Port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Monochrome"),
-    "monthsAgo": m38,
+    "monthsAgo": m44,
     "more": MessageLookupByLibrary.simpleMessage("More"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Nameserver"),
@@ -1051,9 +1175,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityConcreteOnly": MessageLookupByLibrary.simpleMessage(
       "Select a concrete node. Mutable or load-balancing groups are not supported.",
     ),
-    "nodeQualityCooldown": m39,
+    "nodeQualityCooldown": m45,
     "nodeQualityCustom": MessageLookupByLibrary.simpleMessage("Custom API"),
-    "nodeQualityCustomProvider": m40,
+    "nodeQualityCustomProvider": m46,
     "nodeQualityEdge": MessageLookupByLibrary.simpleMessage("Edge / country"),
     "nodeQualityEgressIp": MessageLookupByLibrary.simpleMessage("Egress IP"),
     "nodeQualityFailed": MessageLookupByLibrary.simpleMessage(
@@ -1085,14 +1209,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityPrivacy": MessageLookupByLibrary.simpleMessage(
       "Opt-in for this dialog only: IPPure receives the node\'s egress IP and request metadata. No account or proxy credentials are sent by QuanClash. Cloudflare receives its own probe. Nothing runs automatically.",
     ),
-    "nodeQualityPrivacyCustom": m41,
+    "nodeQualityPrivacyCustom": m47,
     "nodeQualityProbeFootprint": MessageLookupByLibrary.simpleMessage(
       "Each manual check sends one HTTPS request per selected provider: no automatic retries, no shared cookies and no spoofed browser fingerprint. Third parties may still log it; zero impact cannot be guaranteed.",
     ),
     "nodeQualityReasonBusy": MessageLookupByLibrary.simpleMessage(
       "Too many checks are running, try again shortly",
     ),
-    "nodeQualityReasonHttpStatus": m42,
+    "nodeQualityReasonHttpStatus": m48,
     "nodeQualityReasonInactive": MessageLookupByLibrary.simpleMessage(
       "The core is not running",
     ),
@@ -1124,7 +1248,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "IP risk score (custom API)",
     ),
     "nodeQualityRun": MessageLookupByLibrary.simpleMessage("Check now"),
-    "nodeQualitySampledAt": m43,
+    "nodeQualitySampledAt": m49,
     "nodeQualityScope": MessageLookupByLibrary.simpleMessage(
       "Manual HTTPS checks through this node. Cloudflare measures reachability, egress IP and edge TTFB, not IP purity. Adapter DNS/bootstrap may still be direct. DIRECT tests your direct connection.",
     ),
@@ -1151,8 +1275,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile, Please add a profile",
     ),
-    "nullTip": m44,
-    "numberTip": m45,
+    "nullTip": m50,
+    "numberTip": m51,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -1215,7 +1339,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m46,
+    "portTip": m52,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize the use of DOH\'s http/3",
     ),
@@ -1242,15 +1366,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileCollapse": MessageLookupByLibrary.simpleMessage("Collapse"),
     "profileCurrentConfig": MessageLookupByLibrary.simpleMessage("Current"),
     "profileCurrentNode": MessageLookupByLibrary.simpleMessage("Current node"),
-    "profileDaysCount": m47,
-    "profileDaysLeft": m48,
-    "profileDaysLeftShort": m49,
+    "profileDaysCount": m53,
+    "profileDaysLeft": m54,
+    "profileDaysLeftShort": m55,
     "profileDraftHint": MessageLookupByLibrary.simpleMessage(
       "Enter a name and subscription URL; the config is fetched on save",
     ),
     "profileEditTitle": MessageLookupByLibrary.simpleMessage("Edit profile"),
-    "profileEveryHours": m50,
-    "profileEveryMinutes": m51,
+    "profileEveryHours": m56,
+    "profileEveryMinutes": m57,
     "profileExpire": MessageLookupByLibrary.simpleMessage("Expires"),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "The profile has been modified. Do you want to disable auto update?",
@@ -1270,7 +1394,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "No traffic info",
     ),
     "profileNodeCount": MessageLookupByLibrary.simpleMessage("Nodes"),
-    "profileNodeCountValue": m52,
+    "profileNodeCountValue": m58,
     "profileNotLoaded": MessageLookupByLibrary.simpleMessage(
       "Shown after switching",
     ),
@@ -1307,7 +1431,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Enter a subscription URL",
     ),
     "profileUsed": MessageLookupByLibrary.simpleMessage("Used"),
-    "profileUsedPercent": m53,
+    "profileUsedPercent": m59,
     "profiles": MessageLookupByLibrary.simpleMessage("Profiles"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Profiles sort"),
     "project": MessageLookupByLibrary.simpleMessage("Project"),
@@ -1331,7 +1455,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+In"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+Out"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("All"),
-    "proxyChainApplied": m54,
+    "proxyChainApplied": m60,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("Apply"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage(
       "Apply & Leave",
@@ -1340,7 +1464,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Available Nodes",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("Delete Chain"),
-    "proxyChainDeleteConfirm": m55,
+    "proxyChainDeleteConfirm": m61,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Your chain drafts are preserved, but chain groups will not be generated.",
     ),
@@ -1361,8 +1485,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "Multiple nodes form a group with auto failover",
     ),
-    "proxyChainErrBothSides": m56,
-    "proxyChainErrBuiltin": m57,
+    "proxyChainErrBothSides": m62,
+    "proxyChainErrBuiltin": m63,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage(
       "Cycle detected in dialer-proxy path",
     ),
@@ -1372,15 +1496,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "Entry is empty: add at least 1 node",
     ),
-    "proxyChainErrExitDialer": m58,
+    "proxyChainErrExitDialer": m64,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "Exit is empty: add at least 1 node",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "Exit group only supports fallback or select",
     ),
-    "proxyChainErrMissingNode": m59,
-    "proxyChainErrNameConflict": m60,
+    "proxyChainErrMissingNode": m65,
+    "proxyChainErrNameConflict": m66,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "Provider nodes are not allowed under strict DNS mode",
     ),
@@ -1429,7 +1553,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Rule-matched traffic always uses its assigned chain; selecting a chain here only affects default unmatched traffic.",
     ),
     "proxyChainRename": MessageLookupByLibrary.simpleMessage("Rename Chain"),
-    "proxyChainRuleRefWarning": m61,
+    "proxyChainRuleRefWarning": m67,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage(
       "Set as current",
     ),
@@ -1443,11 +1567,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "Leaving now will discard your draft changes.",
     ),
-    "proxyChainUnsavedTitle": m62,
+    "proxyChainUnsavedTitle": m68,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "Entry url-test Parameters",
     ),
-    "proxyChainWarnUdpQuic": m63,
+    "proxyChainWarnUdpQuic": m69,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "Generated YAML Preview",
     ),
@@ -1693,7 +1817,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m64,
+    "secondsCount": m70,
     "sectionMain": MessageLookupByLibrary.simpleMessage("Main"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("Monitor"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("System"),
@@ -1712,7 +1836,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m65,
+    "selectedCountTitle": m71,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Service running"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("About QuanClash"),
@@ -1875,7 +1999,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m66,
+    "urlTip": m72,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
@@ -1896,7 +2020,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "WebDAV configuration",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m67,
+    "yearsAgo": m73,
     "zh_CN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
   };
 }

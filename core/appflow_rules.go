@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/netip"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -212,6 +213,9 @@ func normalizeAppFlowRulePath(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
+	}
+	if strings.HasPrefix(trimmed, "/") {
+		return path.Clean(trimmed)
 	}
 	cleaned := filepath.Clean(trimmed)
 	if runtime.GOOS == "windows" {

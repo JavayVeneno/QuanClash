@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/panel/panel_state.dart';
+import 'package:quanclash/widgets/mobius_icon.dart';
 import 'package:quanclash/widgets/text.dart';
 
 import 'panel_body.dart';
@@ -129,6 +130,15 @@ class MacPopoverPanelBody extends StatelessWidget {
                       tooltip: l10n.settings,
                       onTap: () => actions.onOpenMain(PageLabel.settings),
                     ),
+                    const SizedBox(width: 2),
+                    _PopoverMiniIconButton(
+                      symbol: MacSFSymbols.close,
+                      fallback: QuanXIcons.x,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      onTap: actions.onHide,
+                    ),
                   ],
                 ),
               ),
@@ -202,9 +212,9 @@ class MacPopoverPanelBody extends StatelessWidget {
                               title: l10n.systemProxy,
                               subtitle: state.systemProxy
                                   ? (state.port > 0
-                                        ? '已开启 · :${state.port}'
-                                        : '已开启')
-                                  : '未开启',
+                                        ? '${l10n.macPopoverEnabled} · :${state.port}'
+                                        : l10n.macPopoverEnabled)
+                                  : l10n.macPopoverDisabled,
                               active: state.systemProxy,
                               activeColor: tokens.accent,
                               onTap: () => actions.onSystemProxyChanged(
@@ -218,7 +228,9 @@ class MacPopoverPanelBody extends StatelessWidget {
                               symbol: MacSFSymbols.quality,
                               fallback: QuanXIcons.shield,
                               title: l10n.tun,
-                              subtitle: state.tun ? 'VIF · utun 已接管' : 'VIF · 未开启',
+                              subtitle: state.tun
+                                  ? l10n.macPopoverVifActive
+                                  : l10n.macPopoverVifOff,
                               active: state.tun,
                               activeColor: const Color(0xFF34C759),
                               onTap: () => actions.onTunChanged(!state.tun),
@@ -227,13 +239,72 @@ class MacPopoverPanelBody extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
+                      if (state.isChain &&
+                          state.proxyName?.isNotEmpty == true) ...[
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => actions.onOpenMain(PageLabel.proxies),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.accent.withValues(
+                                  alpha: tokens.isDark ? 0.18 : 0.10,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  MacGlassRadii.nav,
+                                ),
+                                border: Border.all(
+                                  color: tokens.accent.withValues(alpha: 0.35),
+                                  width: 0.75,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  MobiusIcon(size: 14, color: tokens.accent),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      state.proxyName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: quanX.textPrimary,
+                                          ),
+                                    ),
+                                  ),
+                                  if (state.chainSummary?.isNotEmpty == true)
+                                    Text(
+                                      state.chainSummary!,
+                                      style: macMonoStyle(
+                                        Theme.of(context).textTheme.labelSmall,
+                                        fontSize: 10,
+                                        color: tokens.accent,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       // Inline Quick Proxy Switcher
                       Row(
                         children: [
                           Text(
                             state.groupName?.isNotEmpty == true
-                                ? '代理快切 · ${state.groupName}'
-                                : '代理快切',
+                                ? '${l10n.macPopoverQuickSwitch} · ${state.groupName}'
+                                : l10n.macPopoverQuickSwitch,
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   fontSize: 11,
@@ -247,7 +318,7 @@ class MacPopoverPanelBody extends StatelessWidget {
                             child: MouseRegion(
                               cursor: SystemMouseCursors.click,
                               child: Text(
-                                '全部 ›',
+                                l10n.macPopoverAll,
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       fontSize: 11,
@@ -278,7 +349,8 @@ class MacPopoverPanelBody extends StatelessWidget {
                                     onTap: () =>
                                         actions.onOpenMain(PageLabel.proxies),
                                     child: Text(
-                                      state.proxyName ?? '前往选择代理节点',
+                                      state.proxyName ??
+                                          l10n.macPopoverChooseNode,
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
@@ -336,12 +408,12 @@ class MacPopoverPanelBody extends StatelessWidget {
                 child: Row(
                   children: [
                     _FooterTextAction(
-                      label: '打开主界面 ⌘O',
+                      label: l10n.macPopoverOpenMain,
                       onTap: () => actions.onOpenMain(null),
                     ),
                     const Spacer(),
                     _FooterTextAction(
-                      label: '退出 ⌘Q',
+                      label: l10n.macPopoverQuit,
                       destructive: true,
                       onTap: actions.onExit,
                     ),

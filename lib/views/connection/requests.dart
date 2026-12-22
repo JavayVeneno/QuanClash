@@ -90,7 +90,7 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
       hideAppBar: true,
       hideTitle: true,
       title: appLocalizations.requests,
-      backgroundColor: surface,
+      backgroundColor: system.isMacOS ? Colors.transparent : surface,
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _requestsStateNotifier,
         builder: (context, state, _) {

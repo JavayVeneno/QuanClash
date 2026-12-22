@@ -156,9 +156,6 @@ Future<RealProfileResult> _makeRealProfileTask(
   rawConfig['tun']['auto-route'] = realPatchConfig.tun.autoRoute;
   if (realPatchConfig.tun.autoRoute) {
     rawConfig['tun']['auto-detect-interface'] = true;
-    if (Platform.isMacOS) {
-      rawConfig['tun']['strict-route'] = true;
-    }
   }
   rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
   if (rawConfig['sniffer']?['sniff'] != null) {

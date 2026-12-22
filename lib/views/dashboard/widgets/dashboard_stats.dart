@@ -368,10 +368,19 @@ class _StatCard extends StatelessWidget {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(36 * 0.29),
-                    ),
+                    decoration: system.isMacOS
+                        ? BoxDecoration(
+                            color: MacGlassTokens.of(context).sunkenWell,
+                            borderRadius: BorderRadius.circular(36 * 0.28),
+                            border: Border.all(
+                              color: MacGlassTokens.of(context).hairlineBorder,
+                              width: 0.75,
+                            ),
+                          )
+                        : BoxDecoration(
+                            color: color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(36 * 0.29),
+                          ),
                     child: Center(child: iconWidget),
                   )
                 else

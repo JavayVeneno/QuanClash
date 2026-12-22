@@ -457,12 +457,32 @@ class CommonScaffoldState extends State<CommonScaffold> {
         ],
       ),
     );
+    final effectiveBody = widget.hideAppBar
+        ? Stack(
+            children: [
+              Positioned.fill(child: body),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _loadingNotifier,
+                  builder: (_, value, _) {
+                    return value
+                        ? const LinearProgressIndicator(minHeight: 2.5)
+                        : const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ],
+          )
+        : body;
     return Scaffold(
       appBar: widget.hideAppBar
           ? null
           : _buildAppBar(backActionProvider?.backAction),
       body: NotificationListener<UserScrollNotification>(
-        child: body,
+        child: effectiveBody,
         onNotification: (notification) {
           if (notification.direction == ScrollDirection.reverse) {
             _isFabExtendedNotifier.value = false;

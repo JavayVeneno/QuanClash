@@ -3,15 +3,21 @@ import FlutterMacOS
 
 public class WindowExtPlugin: NSObject, FlutterPlugin {
     public static var instance: WindowExtPlugin?
+    private static var sharedSFSymbolCache: [String: Data] = [:]
 
     public static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(name: "window_ext", binaryMessenger: registrar.messenger)
-        instance = WindowExtPlugin(registrar, channel)
-        registrar.addMethodCallDelegate(instance!, channel: channel)
+        let isPrimary = (instance == nil)
+        let plugin = WindowExtPlugin(registrar, channel, isPrimary: isPrimary)
+        if isPrimary {
+            instance = plugin
+        }
+        registrar.addMethodCallDelegate(plugin, channel: channel)
     }
 
     private weak var registrar: FlutterPluginRegistrar?
     private let channel: FlutterMethodChannel
+    private let isPrimary: Bool
 
     private weak var backdropEffectView: NSVisualEffectView?
     private weak var sidebarEffectView: NSVisualEffectView?
@@ -21,7 +27,6 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
     private var trafficLightLeading: CGFloat = 16
     private var glassConfigured = false
     private var observers: [NSObjectProtocol] = []
-    private var sfSymbolCache: [String: Data] = [:]
 
     private var osMajorVersion: Int {
         ProcessInfo.processInfo.operatingSystemVersion.majorVersion
@@ -35,11 +40,14 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
         return 12.0
     }
 
-    public init(_ registrar: FlutterPluginRegistrar, _ channel: FlutterMethodChannel) {
+    public init(_ registrar: FlutterPluginRegistrar, _ channel: FlutterMethodChannel, isPrimary: Bool = true) {
         self.registrar = registrar
         self.channel = channel
+        self.isPrimary = isPrimary
         super.init()
-        installObservers()
+        if isPrimary {
+            installObservers()
+        }
     }
 
     deinit {
@@ -229,8 +237,9 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
         let buttonSize = closeBtn.frame.size
         let spacing: CGFloat = 20
         let containerHeight = titlebarContainer.bounds.height
-        // Center traffic lights inside the floating Side Rail top header (railMargin + 22pt).
-        let centerFromTop = railMargin + 22.0
+        // Center traffic lights on the exact 40pt horizontal axis shared by
+        // the Side Rail header and the Unified Toolbar (railMargin + 20pt).
+        let centerFromTop = railMargin + 20.0
         let targetY = containerHeight - centerFromTop - (buttonSize.height / 2.0)
         let leadingX = railMargin + 14.0
 
@@ -245,7 +254,7 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
 
     private func renderSFSymbolPNG(name: String, pointSize: CGFloat, weightName: String) -> Data? {
         let key = "\(name)_\(Int(pointSize.rounded()))_\(weightName)"
-        if let cached = sfSymbolCache[key] {
+        if let cached = WindowExtPlugin.sharedSFSymbolCache[key] {
             return cached
         }
         guard #available(macOS 11.0, *) else { return nil }
@@ -305,7 +314,7 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
         guard let data = rep.representation(using: .png, properties: [:]) else {
             return nil
         }
-        sfSymbolCache[key] = data
+        WindowExtPlugin.sharedSFSymbolCache[key] = data
         return data
     }
 

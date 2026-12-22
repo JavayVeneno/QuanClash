@@ -8,15 +8,20 @@ import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
+import 'package:window_manager/window_manager.dart';
 
-Future<void> showMacCommandPalette(BuildContext context) async {
+Future<void> showMacCommandPalette(
+  BuildContext context, {
+  VoidCallback? onToggleSidebar,
+}) async {
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Command Palette',
     barrierColor: Colors.black.withValues(alpha: 0.28),
     transitionDuration: const Duration(milliseconds: 160),
-    pageBuilder: (dialogContext, _, _) => const _MacCommandPaletteDialog(),
+    pageBuilder: (dialogContext, _, _) =>
+        _MacCommandPaletteDialog(onToggleSidebar: onToggleSidebar),
     transitionBuilder: (context, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
@@ -58,7 +63,9 @@ class _PaletteEntry {
 }
 
 class _MacCommandPaletteDialog extends ConsumerStatefulWidget {
-  const _MacCommandPaletteDialog();
+  const _MacCommandPaletteDialog({this.onToggleSidebar});
+
+  final VoidCallback? onToggleSidebar;
 
   @override
   ConsumerState<_MacCommandPaletteDialog> createState() =>
@@ -70,13 +77,26 @@ class _MacCommandPaletteDialogState
   final TextEditingController _queryController = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
   int _selectedIndex = 0;
+  bool _alwaysOnTop = false;
 
   @override
   void initState() {
     super.initState();
+    _loadPinState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _inputFocus.requestFocus();
     });
+  }
+
+  Future<void> _loadPinState() async {
+    try {
+      final pinned = await windowManager.isAlwaysOnTop();
+      if (mounted && pinned != _alwaysOnTop) {
+        setState(() => _alwaysOnTop = pinned);
+      }
+    } catch (_) {
+      // Ignore platform channel errors in headless widget tests.
+    }
   }
 
   @override
@@ -151,6 +171,37 @@ class _MacCommandPaletteDialogState
         },
       ),
     );
+    entries.add(
+      _PaletteEntry(
+        kind: _PaletteItemKind.action,
+        title: _alwaysOnTop ? l10n.macUnpinWindow : l10n.macPinWindow,
+        subtitle: _alwaysOnTop ? 'On → Off' : 'Off → On',
+        icon: QuanXIcons.pin,
+        accentColor: _alwaysOnTop ? tokens.accent : null,
+        searchBlob: 'pin always on top float window 置顶 窗口',
+        onExecute: () async {
+          try {
+            final current = await windowManager.isAlwaysOnTop();
+            await windowManager.setAlwaysOnTop(!current);
+          } catch (_) {
+            // Ignore platform channel errors in headless widget tests.
+          }
+        },
+      ),
+    );
+    if (widget.onToggleSidebar != null) {
+      entries.add(
+        _PaletteEntry(
+          kind: _PaletteItemKind.action,
+          title: l10n.macToggleSidebar,
+          subtitle: 'Sidebar',
+          icon: Icons.view_sidebar_outlined,
+          trailingText: '⌃⌘S',
+          searchBlob: 'sidebar collapse expand toggle 侧边栏 折叠 展开',
+          onExecute: widget.onToggleSidebar!,
+        ),
+      );
+    }
     for (final targetMode in Mode.values) {
       if (targetMode == mode) continue;
       entries.add(
@@ -354,7 +405,8 @@ class _MacCommandPaletteDialogState
                             decoration: InputDecoration(
                               isDense: true,
                               border: InputBorder.none,
-                              hintText: '搜索节点、切换模式、应用分流或页面…',
+                              hintText:
+                                  context.appLocalizations.macCommandPaletteHint,
                               hintStyle: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: context.quanX.textTertiary,
@@ -384,7 +436,7 @@ class _MacCommandPaletteDialogState
                     child: filtered.isEmpty
                         ? Center(
                             child: Text(
-                              '无匹配结果',
+                              context.appLocalizations.macNoResults,
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: context.quanX.textTertiary),
                             ),

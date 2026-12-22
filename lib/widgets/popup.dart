@@ -6,12 +6,14 @@ import 'animated_cross_slide.dart';
 
 class CommonPopupRoute<T> extends PopupRoute<T> {
   final WidgetBuilder builder;
-  ValueNotifier<Offset> offsetNotifier;
+  final ValueNotifier<Rect> targetRectNotifier;
+  final Offset extraOffset;
 
   CommonPopupRoute({
     required this.barrierLabel,
     required this.builder,
-    required this.offsetNotifier,
+    required this.targetRectNotifier,
+    this.extraOffset = Offset.zero,
   });
 
   @override
@@ -39,49 +41,41 @@ class CommonPopupRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    const align = Alignment.topRight;
+    final safePadding = MediaQuery.paddingOf(context);
     final curveAnimation = animation
         .drive(Tween(begin: 0.0, end: 1.0))
-        .drive(CurveTween(curve: Curves.easeOutBack));
-    return SafeArea(
-      child: ValueListenableBuilder(
-        valueListenable: offsetNotifier,
-        builder: (_, value, child) {
-          return Align(
-            alignment: align,
-            child: CustomSingleChildLayout(
-              delegate: OverflowAwareLayoutDelegate(
-                offset: value.translate(48, -8),
-              ),
-              child: child,
+        .drive(CurveTween(curve: Curves.easeOutCubic));
+    return ValueListenableBuilder<Rect>(
+      valueListenable: targetRectNotifier,
+      builder: (_, targetRect, animatedChild) {
+        return CustomSingleChildLayout(
+          delegate: OverflowAwareLayoutDelegate(
+            targetRect: targetRect,
+            extraOffset: extraOffset,
+            safePadding: safePadding,
+          ),
+          child: animatedChild,
+        );
+      },
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (_, innerChild) {
+          return FadeTransition(
+            opacity: curveAnimation,
+            child: ScaleTransition(
+              alignment: Alignment.topCenter,
+              scale: curveAnimation.drive(Tween(begin: 0.96, end: 1.0)),
+              child: innerChild,
             ),
           );
         },
-        child: AnimatedBuilder(
-          animation: animation,
-          builder: (_, child) {
-            return FadeTransition(
-              opacity: curveAnimation,
-              child: ScaleTransition(
-                alignment: align,
-                scale: curveAnimation,
-                child: SlideTransition(
-                  position: curveAnimation.drive(
-                    Tween(begin: const Offset(0, -0.02), end: Offset.zero),
-                  ),
-                  child: child,
-                ),
-              ),
-            );
-          },
-          child: builder(context),
-        ),
+        child: child,
       ),
     );
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 250);
+  Duration get transitionDuration => const Duration(milliseconds: 180);
 }
 
 class PopupController extends ValueNotifier<bool> {
@@ -114,21 +108,28 @@ class CommonPopupBox extends StatefulWidget {
 
 class _CommonPopupBoxState extends State<CommonPopupBox> {
   bool _isOpen = false;
-  final _targetOffsetValueNotifier = ValueNotifier<Offset>(Offset.zero);
+  final _targetRectNotifier = ValueNotifier<Rect>(Rect.zero);
   Offset _offset = Offset.zero;
+
+  @override
+  void dispose() {
+    _targetRectNotifier.dispose();
+    super.dispose();
+  }
 
   void _open({Offset offset = Offset.zero}) {
     _offset = offset;
-    _updateOffset();
+    _updateTargetRect();
     _isOpen = true;
-    Navigator.of(context)
+    Navigator.of(context, rootNavigator: true)
         .push(
           CommonPopupRoute(
             barrierLabel: utils.id,
             builder: (BuildContext context) {
               return widget.popup;
             },
-            offsetNotifier: _targetOffsetValueNotifier,
+            targetRectNotifier: _targetRectNotifier,
+            extraOffset: _offset,
           ),
         )
         .then((_) {
@@ -136,17 +137,15 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
         });
   }
 
-  void _updateOffset() {
+  void _updateTargetRect() {
     final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null) {
+    if (renderBox == null || !renderBox.attached) {
       return;
     }
-    final viewPadding = MediaQuery.of(context).viewPadding;
-    _targetOffsetValueNotifier.value = renderBox
-        .localToGlobal(
-          Offset.zero.translate(viewPadding.right, viewPadding.top),
-        )
-        .translate(_offset.dx, _offset.dy);
+    final rootOverlay = Navigator.of(context, rootNavigator: true).overlay;
+    final overlayBox = rootOverlay?.context.findRenderObject() as RenderBox?;
+    final origin = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    _targetRectNotifier.value = origin & renderBox.size;
   }
 
   @override
@@ -154,8 +153,8 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
     return LayoutBuilder(
       builder: (_, _) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_isOpen) {
-            _updateOffset();
+          if (_isOpen && mounted) {
+            _updateTargetRect();
           }
         });
         return widget.targetBuilder(_open);
@@ -165,9 +164,15 @@ class _CommonPopupBoxState extends State<CommonPopupBox> {
 }
 
 class OverflowAwareLayoutDelegate extends SingleChildLayoutDelegate {
-  final Offset offset;
+  final Rect targetRect;
+  final Offset extraOffset;
+  final EdgeInsets safePadding;
 
-  OverflowAwareLayoutDelegate({required this.offset});
+  OverflowAwareLayoutDelegate({
+    required this.targetRect,
+    this.extraOffset = Offset.zero,
+    this.safePadding = EdgeInsets.zero,
+  });
 
   @override
   Size getSize(BoxConstraints constraints) {
@@ -175,22 +180,59 @@ class OverflowAwareLayoutDelegate extends SingleChildLayoutDelegate {
   }
 
   @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    const margin = 12.0;
+    final maxWidth =
+        (constraints.maxWidth - safePadding.horizontal - margin * 2).clamp(
+          0.0,
+          double.infinity,
+        );
+    final maxHeight =
+        (constraints.maxHeight - safePadding.vertical - margin * 2).clamp(
+          0.0,
+          double.infinity,
+        );
+    return BoxConstraints.loose(Size(maxWidth, maxHeight));
+  }
+
+  @override
   Offset getPositionForChild(Size size, Size childSize) {
-    const safeOffset = Offset(16, 16);
-    final double x = (offset.dx - childSize.width).clamp(
-      0,
-      size.width - safeOffset.dx - childSize.width,
-    );
-    final double y = (offset.dy).clamp(
-      0,
-      size.height - safeOffset.dy - childSize.height,
-    );
+    const margin = 12.0;
+    final minX = safePadding.left + margin;
+    final maxX = (size.width - safePadding.right - margin - childSize.width)
+        .clamp(minX, double.infinity);
+    final minY = safePadding.top + margin;
+    final maxY = (size.height - safePadding.bottom - margin - childSize.height)
+        .clamp(minY, double.infinity);
+
+    // Prefer right-aligning to the target's trailing edge (standard for action
+    // icons); when the target sits near the left edge (e.g. sidebar or compact
+    // toolbar menu), flip cleanly to left-align so the popup never hugs x=0 or
+    // overlaps macOS traffic lights.
+    final rightAlignedX = targetRect.right - childSize.width + extraOffset.dx;
+    final leftAlignedX = targetRect.left + extraOffset.dx;
+    final preferredX = rightAlignedX >= minX ? rightAlignedX : leftAlignedX;
+    final double x = preferredX.clamp(minX, maxX);
+
+    // Open below the trigger when space permits; otherwise flip cleanly above
+    // (or when caller requests a negative vertical offset).
+    const verticalGap = 6.0;
+    final belowY = targetRect.bottom + verticalGap;
+    final aboveY = targetRect.top - childSize.height - verticalGap;
+    final fitsBelow =
+        belowY + childSize.height <= size.height - safePadding.bottom - margin;
+    final preferAbove = extraOffset.dy < 0 || (!fitsBelow && aboveY >= minY);
+    final preferredY = preferAbove ? aboveY : belowY;
+    final double y = preferredY.clamp(minY, maxY);
+
     return Offset(x, y);
   }
 
   @override
   bool shouldRelayout(covariant OverflowAwareLayoutDelegate oldDelegate) {
-    return oldDelegate.offset != offset;
+    return oldDelegate.targetRect != targetRect ||
+        oldDelegate.extraOffset != extraOffset ||
+        oldDelegate.safePadding != safePadding;
   }
 }
 

@@ -320,20 +320,23 @@ class ProxiesSettingDialog extends StatelessWidget {
                       child: Row(
                         children: [
                           Container(
-                            width: 36,
-                            height: 36,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
-                              color: DashboardPalette.primary.withValues(
-                                alpha: 0.14,
+                              color: MacGlassTokens.of(context).sunkenWell,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color:
+                                    MacGlassTokens.of(context).hairlineBorder,
+                                width: 0.75,
                               ),
-                              borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: MacIcon(
                                 MacSFSymbols.sliders,
                                 fallback: QuanXIcons.slidersHorizontal,
-                                size: 17,
-                                color: DashboardPalette.primary,
+                                size: 16,
+                                color: quanX.textSecondary,
                               ),
                             ),
                           ),
