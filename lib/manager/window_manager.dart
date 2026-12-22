@@ -64,6 +64,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
       titlebarHeight: 52,
       sidebarWidth: 224,
       railMargin: MacWindowVisualState.railMargin,
+      material: 'popover',
     );
   }
 

@@ -271,7 +271,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
                       child: MacGlassSurface(
                         radius: MacGlassRadii.pill,
                         blur: true,
-                        blurSigma: 20,
+                        blurSigma: 16,
                         backdropKey: _macBarBackdropKey,
                         shadow: false,
                         padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -347,7 +347,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
                 MacGlassSurface(
                   radius: MacGlassRadii.pill,
                   blur: true,
-                  blurSigma: 20,
+                  blurSigma: 16,
                   backdropKey: _macBarBackdropKey,
                   shadow: false,
                   padding: const EdgeInsets.symmetric(
@@ -446,7 +446,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
                   child: MacGlassSurface(
                     radius: MacGlassRadii.pill,
                     blur: true,
-                    blurSigma: 20,
+                    blurSigma: 16,
                     backdropKey: _macBarBackdropKey,
                     shadow: false,
                     accentTint: tokens.accent,

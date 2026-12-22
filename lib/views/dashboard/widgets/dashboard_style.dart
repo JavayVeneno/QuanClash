@@ -22,10 +22,14 @@ class DashboardPalette {
       ? backgroundDark
       : backgroundLight;
 
-  static Color surface(BuildContext context) =>
-      Theme.brightnessOf(context) == Brightness.dark
-      ? surfaceDark
-      : surfaceLight;
+  static Color surface(BuildContext context) {
+    if (system.isMacOS) {
+      return MacGlassTokens.of(context).contentFill;
+    }
+    return Theme.brightnessOf(context) == Brightness.dark
+        ? surfaceDark
+        : surfaceLight;
+  }
 }
 
 /// 仪表盘统一图标块：彩色底 + 同色图标，对应设计稿里的圆角图标格。

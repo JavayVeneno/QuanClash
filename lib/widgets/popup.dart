@@ -256,7 +256,7 @@ class CommonPopupMenu extends StatelessWidget {
       return MacGlassSurface(
         radius: MacGlassRadii.popover,
         blur: true,
-        blurSigma: 26,
+        blurSigma: 18,
         enableHoverSheen: true,
         child: IntrinsicWidth(
           child: _CommonPopupMenuItems(

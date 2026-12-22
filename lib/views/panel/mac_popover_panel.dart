@@ -63,23 +63,21 @@ class MacPopoverPanelBody extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(MacGlassRadii.popover),
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: tokens.isDark
                   ? [
-                      const Color(0x88141722),
-                      const Color(0x9910131D),
+                      const Color(0x61161A2A),
+                      const Color(0x47101422),
                     ]
                   : [
-                      const Color(0xB8F8F9FD),
-                      const Color(0xC8F2F4FA),
+                      const Color(0x78FFFFFF),
+                      const Color(0x4AF2F5FC),
                     ],
             ),
             border: Border.all(
-              color: tokens.isDark
-                  ? Colors.white.withValues(alpha: 0.16)
-                  : Colors.white.withValues(alpha: 0.85),
-              width: 0.75,
+              color: tokens.hairlineBorder,
+              width: 0.9,
             ),
           ),
           child: Column(

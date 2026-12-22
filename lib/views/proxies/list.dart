@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
@@ -352,23 +353,48 @@ class _ProxiesListViewState extends State<ProxiesListView> {
                         children: [
                           Positioned(
                             top: -headerState.offset,
-                            child: Container(
-                                  width: container.maxWidth,
-                                  color: system.isMacOS
-                                      ? MacGlassTokens.of(context).canvasWash
-                                      : DashboardPalette.background(context),
-                                  padding: const EdgeInsets.only(
-                                    top: 16,
-                                    left: 16,
-                                    right: 16,
-                                    bottom: 8,
+                            child: system.isMacOS
+                                ? ClipRect(
+                                    child: BackdropFilter(
+                                      filter: ui.ImageFilter.blur(
+                                        sigmaX: 16,
+                                        sigmaY: 16,
+                                      ),
+                                      child: Container(
+                                        width: container.maxWidth,
+                                        color: MacGlassTokens.of(
+                                          context,
+                                        ).toolbarWash,
+                                        padding: const EdgeInsets.only(
+                                          top: 16,
+                                          left: 16,
+                                          right: 16,
+                                          bottom: 8,
+                                        ),
+                                        child: _buildHeader(
+                                          ref,
+                                          group: state.groups[index],
+                                          currentUnfoldSet:
+                                              state.currentUnfoldSet,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    width: container.maxWidth,
+                                    color: DashboardPalette.background(context),
+                                    padding: const EdgeInsets.only(
+                                      top: 16,
+                                      left: 16,
+                                      right: 16,
+                                      bottom: 8,
+                                    ),
+                                    child: _buildHeader(
+                                      ref,
+                                      group: state.groups[index],
+                                      currentUnfoldSet: state.currentUnfoldSet,
+                                    ),
                                   ),
-                                  child: _buildHeader(
-                                    ref,
-                                    group: state.groups[index],
-                                    currentUnfoldSet: state.currentUnfoldSet,
-                                  ),
-                            ),
                           ),
                         ],
                       );

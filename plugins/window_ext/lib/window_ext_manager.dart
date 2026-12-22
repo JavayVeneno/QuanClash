@@ -76,7 +76,7 @@ class WindowExtManager {
     double titlebarHeight = 52,
     double sidebarWidth = 220,
     double? railMargin,
-    String material = 'underWindowBackground',
+    String material = 'popover',
   }) async {
     try {
       final res = await _channel.invokeMethod<bool>('configureMacOSGlass', {

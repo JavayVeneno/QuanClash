@@ -358,4 +358,156 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'MacGlassTokens exposes translucent Pure Liquid Glass tokens and degrades under Reduce Transparency',
+    (tester) async {
+      late MacGlassTokens lightTokens;
+      late MacGlassTokens darkTokens;
+      late MacGlassTokens lightReduced;
+      late MacGlassTokens darkReduced;
+      late MacGlassTokens oledTokens;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('mac-glass-light'),
+          theme: ThemeData.light(),
+          home: Builder(
+            builder: (context) {
+              lightTokens = MacGlassTokens.of(
+                context,
+                reduceTransparency: false,
+              );
+              lightReduced = MacGlassTokens.of(
+                context,
+                reduceTransparency: true,
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('mac-glass-oled'),
+          theme: ThemeData.dark(),
+          home: GlassScope(
+            plain: true,
+            child: Builder(
+              builder: (context) {
+                oledTokens = MacGlassTokens.of(
+                  context,
+                  reduceTransparency: false,
+                );
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('mac-glass-dark'),
+          theme: ThemeData.dark(),
+          home: Builder(
+            builder: (context) {
+              darkTokens = MacGlassTokens.of(
+                context,
+                reduceTransparency: false,
+              );
+              darkReduced = MacGlassTokens.of(
+                context,
+                reduceTransparency: true,
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      // Pure Liquid Glass window wash & content cards stay genuinely translucent.
+      expect(lightTokens.canvasWash.a, lessThan(0.35));
+      expect(darkTokens.canvasWash.a, lessThan(0.35));
+      expect(lightTokens.contentFill.a, lessThan(0.55));
+      expect(darkTokens.contentFill.a, lessThan(0.25));
+
+      // Accessibility Reduce Transparency & Pure OLED remain high-contrast opaque.
+      expect(lightReduced.canvasWash.a, equals(1.0));
+      expect(darkReduced.canvasWash.a, equals(1.0));
+      expect(lightReduced.contentFill.a, equals(1.0));
+      expect(darkReduced.contentFill.a, equals(1.0));
+      expect(oledTokens.contentFill.a, equals(1.0));
+    },
+  );
+
+  testWidgets(
+    'MacGlassSurface and MacContentSurface render cleanly across light, dark, and Reduce Transparency states',
+    (tester) async {
+      addTearDown(() {
+        MacWindowVisualState.reduceTransparency.value = false;
+        MacWindowVisualState.isKeyWindow.value = true;
+      });
+
+      var toggled = true;
+      var mode = Mode.rule;
+
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        for (final reduced in [false, true]) {
+          MacWindowVisualState.reduceTransparency.value = reduced;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              home: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: GlassBackdrop(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MacGlassSurface(
+                          blur: true,
+                          refract: true,
+                          padding: const EdgeInsets.all(12),
+                          onTap: () {},
+                          child: const Text('LiquidChrome'),
+                        ),
+                        const SizedBox(height: 8),
+                        MacContentSurface(
+                          selected: true,
+                          padding: const EdgeInsets.all(12),
+                          onTap: () {},
+                          child: const Text('LiquidCard'),
+                        ),
+                        const SizedBox(height: 8),
+                        MacGlassToggle(
+                          value: toggled,
+                          onChanged: (v) => toggled = v,
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: 200,
+                          child: MacGlassSegmentedControl<Mode>(
+                            items: Mode.values,
+                            selected: mode,
+                            labelBuilder: (m) => m.name,
+                            onSelected: (m) => mode = m,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('LiquidChrome'), findsOneWidget);
+          expect(find.text('LiquidCard'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      }
+    },
+  );
 }

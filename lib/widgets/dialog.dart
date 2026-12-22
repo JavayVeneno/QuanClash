@@ -138,7 +138,7 @@ class QuanXDialog extends StatelessWidget {
             ? MacGlassSurface(
                 radius: MacGlassRadii.hero,
                 blur: true,
-                blurSigma: 28,
+                blurSigma: 20,
                 enableHoverSheen: false,
                 child: dialogBody,
               )
@@ -190,19 +190,73 @@ class CommonDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final size = ref.watch(viewSizeProvider);
+    final body = Container(
+      constraints: BoxConstraints(
+        maxHeight: min(size.height - 40, 500),
+        maxWidth: 300,
+      ),
+      width: size.width - 40,
+      child: !overrideScroll ? SingleChildScrollView(child: child) : child,
+    );
+    if (system.isMacOS) {
+      final quanX = context.quanX;
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: MacGlassSurface(
+            radius: MacGlassRadii.hero,
+            blur: true,
+            blurSigma: 20,
+            enableHoverSheen: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+                  child: Text(
+                    title,
+                    style: context.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: Padding(
+                    padding:
+                        padding ??
+                        const EdgeInsets.fromLTRB(22, 0, 22, 16),
+                    child: body,
+                  ),
+                ),
+                if (actions != null && actions!.isNotEmpty) ...[
+                  Divider(height: 1, color: quanX.separator),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: actions!,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return AlertDialog(
       title: Text(title),
       actions: actions,
       contentPadding: padding,
       backgroundColor: backgroundColor,
-      content: Container(
-        constraints: BoxConstraints(
-          maxHeight: min(size.height - 40, 500),
-          maxWidth: 300,
-        ),
-        width: size.width - 40,
-        child: !overrideScroll ? SingleChildScrollView(child: child) : child,
-      ),
+      content: body,
     );
   }
 }

@@ -174,7 +174,7 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
                         child: MacGlassSurface(
                           radius: railRadius,
                           blur: true,
-                          blurSigma: 28,
+                          blurSigma: 18,
                           shadow: true,
                           enableHoverSheen: true,
                           child: _MacSidebar(
@@ -748,7 +748,6 @@ class _MacUnifiedToolbar extends ConsumerStatefulWidget {
 }
 
 class _MacUnifiedToolbarState extends ConsumerState<_MacUnifiedToolbar> {
-  final BackdropKey _toolbarBackdropKey = BackdropKey();
   bool _isPinned = false;
 
   @override
@@ -822,10 +821,8 @@ class _MacUnifiedToolbarState extends ConsumerState<_MacUnifiedToolbar> {
         ? (delay != null && delay > 0 ? '$nodeName · ${delay}ms' : nodeName)
         : (isConnected ? l10n.connected : l10n.disconnected);
 
-    return BackdropGroup(
-      backdropKey: _toolbarBackdropKey,
-      child: Stack(
-        children: [
+    return Stack(
+      children: [
           // Keep window drag & titlebar double-tap behind interactive toolbar
           // buttons so button clicks fire immediately without 300ms double-tap lag.
           Positioned.fill(
@@ -926,12 +923,11 @@ class _MacUnifiedToolbarState extends ConsumerState<_MacUnifiedToolbar> {
                         onPressed: _togglePin,
                       ),
                       const SizedBox(width: 6),
-                      // Right Shared-Backdrop Liquid Glass Control Group: Live Node + ⌘K
+                      // Right Liquid Glass Control Group with real-time refraction: Live Node + ⌘K
                       MacGlassSurface(
                         radius: MacGlassRadii.pill,
                         blur: true,
-                        blurSigma: 24,
-                        backdropKey: _toolbarBackdropKey,
+                        blurSigma: 16,
                         shadow: false,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,
@@ -1030,8 +1026,7 @@ class _MacUnifiedToolbarState extends ConsumerState<_MacUnifiedToolbar> {
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 }
 

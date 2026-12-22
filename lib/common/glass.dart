@@ -173,11 +173,39 @@ class GlassBackdrop extends StatelessWidget {
             context,
             reduceTransparency: reduced,
           );
+          final pureGlass = !reduced && !context.glassPlain;
           return Stack(
             fit: StackFit.expand,
             children: [
-              // Translucent wash over native AppKit behind-window NSVisualEffectView.
-              ColoredBox(color: tokens.canvasWash),
+              // Translucent Pure Liquid Glass wash over native AppKit behind-window vibrancy.
+              if (pureGlass)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: tokens.isDark
+                          ? [
+                              tokens.canvasWash,
+                              const Color(0x3D14182B),
+                              const Color(0x47101322),
+                            ]
+                          : [
+                              const Color(0x4DFFFFFF),
+                              tokens.canvasWash,
+                              const Color(0x33EEF2FF),
+                            ],
+                    ),
+                    border: Border.all(
+                      color: tokens.isDark
+                          ? const Color(0x2EFFFFFF)
+                          : const Color(0x8CFFFFFF),
+                      width: 0.75,
+                    ),
+                  ),
+                )
+              else
+                ColoredBox(color: tokens.canvasWash),
               ?child,
             ],
           );

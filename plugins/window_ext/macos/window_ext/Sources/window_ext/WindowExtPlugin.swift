@@ -74,7 +74,7 @@ public class WindowExtPlugin: NSObject, FlutterPlugin {
             let tbHeight = CGFloat((args["titlebarHeight"] as? NSNumber)?.doubleValue ?? 52.0)
             let sbWidth = CGFloat((args["sidebarWidth"] as? NSNumber)?.doubleValue ?? 220.0)
             let rMargin = CGFloat((args["railMargin"] as? NSNumber)?.doubleValue ?? (osMajorVersion >= 26 ? 10.0 : 8.0))
-            let materialName = (args["material"] as? String) ?? "underWindowBackground"
+            let materialName = (args["material"] as? String) ?? "popover"
             DispatchQueue.main.async {
                 self.railMargin = max(0, rMargin)
                 self.configureMacOSGlass(

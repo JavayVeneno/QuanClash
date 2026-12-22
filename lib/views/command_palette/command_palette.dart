@@ -365,14 +365,14 @@ class _MacCommandPaletteDialogState
             child: MacGlassSurface(
               radius: MacGlassRadii.popover,
               blur: true,
-              blurSigma: 28,
+              blurSigma: 20,
               enableHoverSheen: false,
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: [
                   tokens.overlayFill,
-                  tokens.overlayFill.withValues(alpha: tokens.isDark ? 0.86 : 0.90),
+                  tokens.overlayFill.withValues(alpha: tokens.isDark ? 0.36 : 0.38),
                 ],
               ),
               child: Column(

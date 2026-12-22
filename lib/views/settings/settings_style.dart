@@ -26,8 +26,12 @@ class SettingsPalette {
   static bool isDark(BuildContext context) =>
       Theme.brightnessOf(context) == Brightness.dark;
 
-  static Color surface(BuildContext context) =>
-      isDark(context) ? darkSurface : Colors.white;
+  static Color surface(BuildContext context) {
+    if (system.isMacOS) {
+      return MacGlassTokens.of(context).contentFill;
+    }
+    return isDark(context) ? darkSurface : Colors.white;
+  }
 
   static Color pageBackground(BuildContext context) =>
       isDark(context) ? darkBackground : background;
@@ -936,81 +940,169 @@ Future<T?> showSettingsModal<T>(
                 maxWidth: width,
                 maxHeight: maxHeight,
               ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: SettingsPalette.surface(context),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: SettingsPalette.isDark(context)
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.05),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: SettingsPalette.isDark(context) ? 0.45 : 0.14,
-                      ),
-                      blurRadius: 40,
-                      offset: const Offset(0, 16),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
-                        child: Row(
+              child: system.isMacOS
+                  ? MacGlassSurface(
+                      radius: MacGlassRadii.hero,
+                      blur: true,
+                      blurSigma: 20,
+                      enableHoverSheen: false,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    title,
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                      color: SettingsPalette.text1(context),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.3,
+                                            color: SettingsPalette.text1(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        if (subtitle != null) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            subtitle,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: SettingsPalette.text3(
+                                                context,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  if (subtitle != null) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      subtitle,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: SettingsPalette.text3(context),
-                                      ),
+                                  IconButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                    icon: MacIcon(
+                                      MacSFSymbols.close,
+                                      fallback: QuanXIcons.x,
+                                      size: 16,
+                                      color: SettingsPalette.text3(context),
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(QuanXIcons.x),
-                              iconSize: 18,
-                              color: SettingsPalette.text3(context),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  20,
+                                ),
+                                child: child,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                          child: child,
+                    )
+                  : Container(
+                      decoration: BoxDecoration(
+                        color: SettingsPalette.surface(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: SettingsPalette.isDark(context)
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.05),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: SettingsPalette.isDark(context)
+                                  ? 0.45
+                                  : 0.14,
+                            ),
+                            blurRadius: 40,
+                            offset: const Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.3,
+                                            color: SettingsPalette.text1(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        if (subtitle != null) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            subtitle,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: SettingsPalette.text3(
+                                                context,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
+                                    icon: const Icon(QuanXIcons.x),
+                                    iconSize: 18,
+                                    color: SettingsPalette.text3(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  20,
+                                ),
+                                child: child,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ),
         ],
