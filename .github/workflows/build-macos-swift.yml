@@ -1,0 +1,66 @@
+name: build-macos-swift
+
+on:
+  push:
+    branches:
+      - feat/macos-native-swift
+    paths:
+      - 'macos_swift/**'
+      - 'core/**'
+      - '.github/workflows/build-macos-swift.yml'
+  workflow_dispatch:
+
+jobs:
+  build-native-macos:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+          cache-dependency-path: core/go.sum
+
+      - name: Build QuanClashCore (Go)
+        working-directory: core
+        env:
+          GOOS: darwin
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p ../libclash/macos
+          go build -ldflags="-w -s" -tags=with_gvisor -o ../libclash/macos/QuanClashCore .
+
+      - name: Test Native Swift Package
+        working-directory: macos_swift
+        run: swift test
+
+      - name: Build & Package QuanClash.app
+        run: |
+          chmod +x macos_swift/scripts/package_app.sh
+          macos_swift/scripts/package_app.sh release
+
+      - name: Create DMG
+        run: |
+          mkdir -p dist
+          hdiutil create -volname "QuanClash" -srcfolder macos_swift/build/QuanClash.app -ov -format UDZO "dist/QuanClash-macOS-Swift-${{ matrix.arch }}.dmg"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quanclash-macos-swift-${{ matrix.arch }}
+          path: dist/*.dmg
+          overwrite: true

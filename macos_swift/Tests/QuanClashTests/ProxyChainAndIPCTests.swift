@@ -1,0 +1,343 @@
+import AppKit
+import Foundation
+import SwiftUI
+@testable import QuanClash
+
+#if canImport(Testing)
+import Testing
+
+private let sampleValidClashYAML = """
+mixed-port: 7890
+mode: rule
+
+proxies:
+  - { name: "🇭🇰 香港 A1 · IPLC", type: hysteria2, server: hk1.example.net, port: 443, udp: true }
+  - { name: "🇭🇰 香港 B2 · BGP", type: vless, server: hk2.example.net, port: 443, udp: true }
+  - { name: "🇭🇰 香港 C3 · CMI", type: trojan, server: hk3.example.net, port: 443, udp: true }
+  - { name: "🇯🇵 东京 01 · 软银", type: trojan, server: jp1.example.net, port: 443, udp: true }
+  - { name: "🇯🇵 大阪 02 · IIJ", type: vless, server: jp2.example.net, port: 443, udp: true }
+  - { name: "🇸🇬 新加坡 01 · 狮城", type: hysteria2, server: sg1.example.net, port: 443, udp: true }
+  - { name: "🇺🇸 洛杉矶住宅家宽", type: vless, server: us1.example.net, port: 443, udp: true }
+  - { name: "🇺🇸 纽约原生 IP", type: trojan, server: us2.example.net, port: 443, udp: true }
+  - { name: "🇺🇸 硅谷解锁节点", type: ss, server: us3.example.net, port: 8388, udp: false }
+  - { name: "🇬🇧 伦敦原生住宅", type: vless, server: gb1.example.net, port: 443, udp: true }
+  - { name: "🇩🇪 法兰克福 01", type: vmess, server: de1.example.net, port: 443, udp: true }
+  - { name: "剩余流量：357.4 GB", type: ss, server: 127.0.0.1, port: 80, udp: false }
+
+proxy-groups:
+  - name: "国外流量"
+    type: select
+    proxies:
+      - "自动选择"
+      - "🇭🇰 香港 A1 · IPLC"
+      - "🇭🇰 香港 B2 · BGP"
+      - "🇭🇰 香港 C3 · CMI"
+      - "🇯🇵 东京 01 · 软银"
+      - "🇯🇵 大阪 02 · IIJ"
+      - "🇸🇬 新加坡 01 · 狮城"
+      - "🇺🇸 洛杉矶住宅家宽"
+      - "🇺🇸 纽约原生 IP"
+      - "🇺🇸 硅谷解锁节点"
+      - "🇬🇧 伦敦原生住宅"
+      - "🇩🇪 法兰克福 01"
+      - "剩余流量：357.4 GB"
+      - "DIRECT"
+  - name: "自动选择"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    proxies:
+      - "🇭🇰 香港 A1 · IPLC"
+      - "🇯🇵 东京 01 · 软银"
+      - "🇸🇬 新加坡 01 · 狮城"
+  - name: "AI 专用"
+    type: select
+    proxies:
+      - "🇺🇸 洛杉矶住宅家宽"
+      - "🇺🇸 纽约原生 IP"
+      - "🇯🇵 东京 01 · 软银"
+  - name: "流媒体解锁"
+    type: select
+    proxies:
+      - "🇭🇰 香港 B2 · BGP"
+      - "🇯🇵 大阪 02 · IIJ"
+      - "🇺🇸 硅谷解锁节点"
+      - "🇬🇧 伦敦原生住宅"
+"""
+
+private let sampleBackupYAML = """
+proxies:
+  - { name: "🇯🇵 东京低延迟 01", type: vless, server: jp-bak.example.org, port: 443, udp: true }
+  - { name: "🇸🇬 新加坡备用 02", type: trojan, server: sg-bak.example.org, port: 443, udp: true }
+
+proxy-groups:
+  - name: "Proxy"
+    type: select
+    proxies:
+      - "🇯🇵 东京低延迟 01"
+      - "🇸🇬 新加坡备用 02"
+      - "DIRECT"
+"""
+
+@Test func clashYAMLParserExtractsRealNodesGroupsAndRegions() {
+    let parsed = ClashConfigParser.parse(yaml: sampleValidClashYAML)
+    #expect(parsed.nodes.count == 12)
+    #expect(parsed.groups.count == 4)
+    #expect(parsed.groups[0].name == "国外流量")
+    #expect(parsed.groups[0].type == .selector)
+    #expect(parsed.groups[1].type == .urlTest)
+
+    let hk = parsed.nodes.first(where: { $0.name.contains("香港 A1") })
+    #expect(hk?.regionId == "hk")
+    #expect(hk?.regionFlag == "🇭🇰")
+    #expect(hk?.supportsUdp == true)
+
+    let usNonUdp = parsed.nodes.first(where: { $0.name.contains("硅谷") })
+    #expect(usNonUdp?.supportsUdp == false)
+
+    let info = ClashConfigParser.parseSubscriptionUserInfo("upload=10737418240; download=142337890713; total=536870912000; expire=1829400000")
+    #expect(info != nil)
+    #expect(info?.hasTraffic == true)
+    #expect((info?.usedPercent ?? 0) > 25.0)
+}
+
+@Test @MainActor func proxyChainWorkbenchDnDReorderUndoApplyWorkflow() throws {
+    let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("qc-test-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+    let yamlURL = tmpDir.appendingPathComponent("main.yaml")
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+    try sampleValidClashYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
+
+    let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
+    let state = AppState(storage: store, startBackgroundTasks: false)
+
+    // 1. Starts genuinely empty (zero hardcoded fake state)
+    #expect(state.profiles.isEmpty)
+    #expect(state.proxyGroups.isEmpty)
+    #expect(state.availableNodeNames.isEmpty)
+
+    // 2. Import real local YAML profile
+    #expect(state.importLocalYAMLFile(from: yamlURL, customLabel: "主力 IPLC 专线"))
+    #expect(state.profiles.count == 1)
+    #expect(state.proxyGroups.count == 4)
+    #expect(state.availableNodeNames.count == 12)
+
+    // 3. Create new chain
+    guard let chain = state.createNewChain() else {
+        Issue.record("Failed to create chain")
+        return
+    }
+    let cid = chain.id
+
+    // 4. Drag nodes from pool into Entry & Exit
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇭🇰 香港 A1 · IPLC", to: .entry, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇯🇵 东京 01 · 软银", to: .entry, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇺🇸 洛杉矶住宅家宽", to: .exit, from: .pool))
+    #expect(state.isChainDirty(cid))
+    #expect(state.workingChain(for: cid)?.entryNodes == ["🇭🇰 香港 A1 · IPLC", "🇯🇵 东京 01 · 软银"])
+
+    // 5. Reorder Entry nodes (via drag-insertBefore AND explicit reorder)
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇯🇵 东京 01 · 软银", to: .entry, from: .entry, insertBefore: "🇭🇰 香港 A1 · IPLC"))
+    #expect(state.workingChain(for: cid)?.entryNodes == ["🇯🇵 东京 01 · 软银", "🇭🇰 香港 A1 · IPLC"])
+
+    state.reorderChainNode(chainId: cid, isEntry: true, from: 0, to: 1)
+    #expect(state.workingChain(for: cid)?.entryNodes == ["🇭🇰 香港 A1 · IPLC", "🇯🇵 东京 01 · 软银"])
+
+    // 6. Move node across sides: Entry → Exit
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇯🇵 东京 01 · 软银", to: .exit, from: .entry))
+    #expect(state.workingChain(for: cid)?.entryNodes == ["🇭🇰 香港 A1 · IPLC"])
+    #expect(state.workingChain(for: cid)?.exitNodes == ["🇺🇸 洛杉矶住宅家宽", "🇯🇵 东京 01 · 软银"])
+
+    // 7. Undo / Discard draft restores applied empty chain
+    state.discardChainDraft(id: cid)
+    #expect(!state.isChainDirty(cid))
+    #expect(state.workingChain(for: cid)?.entryNodes.isEmpty == true)
+
+    // 8. Re-orchestrate, rename, change strategy, and Apply
+    state.updateChainDraft(id: cid) {
+        $0.name = "AI 住宅纯净链"
+        $0.entryStrategy = .urlTest
+        $0.exitStrategy = .select
+    }
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇭🇰 香港 A1 · IPLC", to: .entry, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇯🇵 东京 01 · 软银", to: .entry, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇺🇸 洛杉矶住宅家宽", to: .exit, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: cid, nodeName: "🇺🇸 纽约原生 IP", to: .exit, from: .pool))
+    #expect(state.isChainDirty(cid))
+
+    #expect(state.applyChainDraft(id: cid))
+    #expect(!state.isChainDirty(cid))
+
+    // 9. Verify chain is injected into real Proxy Groups (`链式代理` + primary selector `国外流量`)
+    #expect(state.proxyGroups.contains(where: { $0.name == chainAggregateGroupName }))
+    let foreign = state.proxyGroups.first(where: { $0.name == "国外流量" })
+    #expect(foreign?.memberNames.contains("AI 住宅纯净链") == true)
+
+    // 10. Set as current egress & verify Dashboard active chain state
+    #expect(state.setChainAsCurrentEgress(id: cid))
+    #expect(state.currentActiveChain?.groupName == "AI 住宅纯净链")
+
+    let yaml = ProxyChainYAMLGenerator.render(chain: state.appliedChain(for: cid)!)
+    #expect(yaml.contains("dialer-proxy: \"AI 住宅纯净链 · 入口\""))
+}
+
+@Test @MainActor func captureVerificationScreenshotsAt1200x780IfRequested() throws {
+    guard let outDirPath = ProcessInfo.processInfo.environment["QUANCLASH_VERIFY_SCREENSHOT_DIR"],
+          !outDirPath.isEmpty else {
+        return
+    }
+
+    let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
+    try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+    // Initialize AppKit headless offscreen graphics context for true SwiftUI rendering
+    _ = NSApplication.shared
+
+    let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("qc-snap-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+    let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
+    let state = AppState(storage: store, startBackgroundTasks: false)
+    state.themeMode = .light
+
+    func renderPNG(_ filename: String) throws {
+        let rootView = MainShellView(state: state, onToggleMenuPopover: {})
+            .frame(width: 1200, height: 780)
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.appearance = NSAppearance(named: state.themeMode.isDark ? .darkAqua : .aqua)
+        hosting.frame = NSRect(x: 0, y: 0, width: 1200, height: 780)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.appearance = NSAppearance(named: state.themeMode.isDark ? .darkAqua : .aqua)
+        window.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+        hosting.layoutSubtreeIfNeeded()
+
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            Issue.record("Failed to allocate bitmap rep for \(filename)")
+            return
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        guard let pngData = rep.representation(using: .png, properties: [:]) else {
+            Issue.record("Failed to encode PNG for \(filename)")
+            return
+        }
+        try pngData.write(to: outDir.appendingPathComponent(filename))
+        window.orderOut(nil)
+    }
+
+    // Snapshot 0: Genuine Empty State (no profiles imported yet)
+    state.currentPage = .proxies
+    try renderPNG("00_empty_proxies.png")
+
+    // Populate with real parsed YAML profiles (1 remote-metadata + 2 local files) for visual verification
+    let p1URL = tmpDir.appendingPathComponent("iplc.yaml")
+    let p2URL = tmpDir.appendingPathComponent("backup.yaml")
+    try sampleValidClashYAML.write(to: p1URL, atomically: true, encoding: .utf8)
+    try sampleBackupYAML.write(to: p2URL, atomically: true, encoding: .utf8)
+
+    #expect(state.importLocalYAMLFile(from: p1URL, customLabel: "主力 IPLC 专线订阅"))
+    #expect(state.importLocalYAMLFile(from: p2URL, customLabel: "日本软银低延迟备用"))
+    #expect(state.importLocalYAMLFile(from: p2URL, customLabel: "自建 Reality 家宽"))
+
+    // Attach realistic Subscription-Userinfo metadata to Profile 0 to verify ring & progress UI
+    if !state.profiles.isEmpty {
+        state.profiles[0].sourceType = .url
+        state.profiles[0].url = "https://sub.quanclash.net/api/v1/client/subscribe?token=secret999"
+        state.profiles[0].autoUpdate = true
+        state.profiles[0].autoUpdateHours = 12
+        state.profiles[0].subscriptionInfo = ClashConfigParser.parseSubscriptionUserInfo(
+            "upload=15360000000; download=137640000000; total=536870912000; expire=\(Int64(Date().timeIntervalSince1970 + 24 * 86400))"
+        )
+        state.saveStoreToDisk()
+    }
+
+    // Seed measured delays on nodes to verify color-coded latency display
+    state.nodeDelays = [
+        "🇭🇰 香港 A1 · IPLC": 46,
+        "🇭🇰 香港 B2 · BGP": 54,
+        "🇭🇰 香港 C3 · CMI": 62,
+        "🇯🇵 东京 01 · 软银": 68,
+        "🇯🇵 大阪 02 · IIJ": 74,
+        "🇸🇬 新加坡 01 · 狮城": 82,
+        "🇺🇸 洛杉矶住宅家宽": 148,
+        "🇺🇸 纽约原生 IP": 168,
+        "🇺🇸 硅谷解锁节点": 152,
+        "🇬🇧 伦敦原生住宅": 212,
+        "🇩🇪 法兰克福 01": -1
+    ]
+    state.nodeRiskScores = [
+        "🇺🇸 洛杉矶住宅家宽": 5,
+        "🇭🇰 香港 A1 · IPLC": 14
+    ]
+
+    // Create & apply Chain 1, create Chain 2 with unsaved draft after DnD + reorder!
+    if let c1 = state.createNewChain() {
+        state.updateChainDraft(id: c1.id) {
+            $0.name = "AI 住宅纯净链"
+            $0.entryStrategy = .urlTest
+            $0.exitStrategy = .select
+        }
+        state.addOrMoveChainNode(chainId: c1.id, nodeName: "🇭🇰 香港 A1 · IPLC", to: .entry, from: .pool)
+        state.addOrMoveChainNode(chainId: c1.id, nodeName: "🇯🇵 东京 01 · 软银", to: .entry, from: .pool)
+        state.addOrMoveChainNode(chainId: c1.id, nodeName: "🇺🇸 洛杉矶住宅家宽", to: .exit, from: .pool)
+        state.addOrMoveChainNode(chainId: c1.id, nodeName: "🇺🇸 纽约原生 IP", to: .exit, from: .pool)
+        state.applyChainDraft(id: c1.id)
+        state.setChainAsCurrentEgress(id: c1.id)
+    }
+
+    // Snapshot 1: Dashboard (Light)
+    state.toastMessage = nil
+    state.currentPage = .dashboard
+    try renderPNG("01_dashboard_light.png")
+
+    // Snapshot 2: Proxies (Card View + Region Sections + Group Tabs)
+    state.toastMessage = nil
+    state.currentPage = .proxies
+    state.selectGroup("国外流量")
+    state.proxiesGroupMode = .region
+    state.proxiesLayoutMode = .card
+    try renderPNG("02_proxies_cards.png")
+
+    // Snapshot 3: Proxies (List View + Chain Group Banner)
+    state.toastMessage = nil
+    state.selectGroup(chainAggregateGroupName)
+    state.proxiesLayoutMode = .list
+    try renderPNG("03_proxies_list.png")
+
+    // Snapshot 4: Profiles (3D Stacked Carousel)
+    state.toastMessage = nil
+    state.currentPage = .profiles
+    try renderPNG("04_profiles_carousel.png")
+
+    // Snapshot 5: Proxy Chains Workbench (Unsaved Draft after DnD + Reorder)
+    state.toastMessage = nil
+    state.currentPage = .chains
+    if let cid = state.chainsForActiveProfile.first?.id {
+        state.selectedChainId = cid
+        state.reorderChainNode(chainId: cid, isEntry: true, from: 0, to: 1)
+        state.addOrMoveChainNode(chainId: cid, nodeName: "🇸🇬 新加坡 01 · 狮城", to: .entry, from: .pool)
+    }
+    try renderPNG("05_chains_dirty_draft.png")
+
+    // Snapshot 6: Proxy Chains Workbench (After Apply — clean saved state)
+    if let cid = state.chainsForActiveProfile.first?.id {
+        state.applyChainDraft(id: cid)
+    }
+    try renderPNG("06_chains_applied.png")
+
+    // Snapshot 7: Dashboard (Dark Velvet check)
+    state.toastMessage = nil
+    state.themeMode = .dark
+    state.currentPage = .dashboard
+    try renderPNG("07_dashboard_dark.png")
+}
+
+#endif

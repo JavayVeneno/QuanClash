@@ -1,0 +1,1452 @@
+import AppKit
+import Foundation
+import Observation
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+@Observable
+final class AppState {
+    // MARK: - Navigation & Chrome
+    var currentPage: NavPage = .dashboard
+    var settingsSubPage: SettingsSubPage = .appearance
+    var isSettingsExpanded: Bool = true
+    var showCommandPalette: Bool = false
+    var toastMessage: String? = nil
+    var toastIsError: Bool = false
+
+    // MARK: - Theme & Spatial Appearance
+    var themeMode: AppThemeMode = .light { didSet { persistPreferences() } }
+    var accentPreset: AccentPreset = .indigo { didSet { persistPreferences() } }
+    var enableVisionProDepth: Bool = true { didSet { persistPreferences() } }
+    var launchAtLogin: Bool = false { didSet { updateLaunchAtLogin(launchAtLogin) } }
+
+    var palette: ThemePalette {
+        ThemePalette(mode: themeMode, accent: accentPreset.color)
+    }
+
+    // MARK: - Persistence & Core Engine
+    let storage: ProfileStorage
+    let ipc = CoreIPCClient()
+    var coreConnected: Bool = false
+    var coreBinaryPath: String? = nil
+    var coreVersion: String = "—"
+    var coreErrorMessage: String? = nil
+    var memoryMB: Double = 0
+    var isServiceRunning: Bool = false
+    var uptimeSeconds: Int = 0
+
+    // MARK: - Network Controls
+    var systemProxyEnabled: Bool = false
+    var tunEnabled: Bool = false
+    var mixedPort: Int = 7890
+    var tunStack: TunStackMode = .mixed
+    var autoManageDNS: Bool = true
+    var dnsSecurityMode: DNSSecurityMode = .proxyOnly
+    var outboundMode: OutboundMode = .rule
+
+    // MARK: - Dashboard Real Telemetry
+    var intranetIP: String = "—"
+    var networkProbeLatencyMs: Int? = nil
+    var isProbingNetwork: Bool = false
+    var networkProbeFailed: Bool = false
+    var isRunningNodeSpeedTest: Bool = false
+    var nodeSpeedMeasurement: NodeSpeedMeasurement? = nil
+    var nodeSpeedError: String? = nil
+
+    var currentDownloadBps: Double = 0
+    var currentUploadBps: Double = 0
+    var sessionDownloadBytes: Int64 = 0
+    var sessionUploadBytes: Int64 = 0
+    var speedSamples: [SpeedSample] = []
+
+    // MARK: - Real Profiles State
+    var profiles: [ProfileSubscription] = []
+    var activeProfileId: UUID? = nil
+    var isLoadingProfiles: Bool = false
+    var updatingProfileIds: Set<UUID> = []
+    var profileErrorMessage: String? = nil
+
+    // MARK: - Real Proxy Groups & Nodes State (derived from active profile YAML + Core IPC)
+    var baseNodes: [ProxyNodeItem] = []
+    var proxyGroups: [ProxyGroupItem] = []
+    var allNodesByName: [String: ProxyNodeItem] = [:]
+    var selectedGroupName: String = ""
+    var proxiesGroupMode: ProxiesGroupMode = .region
+    var proxiesLayoutMode: ProxiesLayoutMode = .card
+    var proxiesSearchQuery: String = ""
+    var nodeDelays: [String: Int] = [:] // >0: ms, 0: testing, -1: timeout/failed
+    var nodeRiskScores: [String: Int] = [:]
+    var testingGroupName: String? = nil
+    var testingPoolDelay: Bool = false
+    var locateNodeRequestId: UUID = UUID()
+
+    // MARK: - Real Proxy Chains Workbench State
+    var allChains: [ProxyChainModel] = []
+    var chainDrafts: [UUID: ProxyChainModel] = [:]
+    var selectedChainId: UUID? = nil
+    var isApplyingChain: Bool = false
+
+    // MARK: - Connections & AppFlow
+    var connectionFilter: String = "全部"
+    var connectionSearch: String = ""
+    var selectedConnectionID: String? = nil
+    var connections: [ActiveConnectionItem] = []
+
+    var selectedAppIndex: Int = 0
+    var appFlowEntries: [AppFlowEntry] = []
+
+    // MARK: - Cloud Sync Preferences
+    var syncProfiles: Bool = true
+    var syncChains: Bool = true
+    var syncAppFlow: Bool = true
+    var lastSyncLabel: String = "未配置 WebDAV"
+
+    // MARK: - Private Internals
+    private var telemetryTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
+    private let defaults = UserDefaults.standard
+
+    // MARK: - Computed Properties
+
+    var activeProfile: ProfileSubscription? {
+        guard let activeProfileId else { return nil }
+        return profiles.first(where: { $0.id == activeProfileId })
+    }
+
+    var chainsForActiveProfile: [ProxyChainModel] {
+        guard let activeProfileId else { return [] }
+        return allChains.filter { $0.profileId == activeProfileId }
+    }
+
+    var chainsEnabledForActiveProfile: Bool {
+        activeProfile?.chainsEnabled ?? true
+    }
+
+    var currentGroup: ProxyGroupItem? {
+        if let match = proxyGroups.first(where: { $0.name == selectedGroupName }) {
+            return match
+        }
+        return proxyGroups.first
+    }
+
+    var primarySelectorGroup: ProxyGroupItem? {
+        if outboundMode == .global,
+           let global = proxyGroups.first(where: { $0.name == "GLOBAL" }) {
+            return global
+        }
+        if let preferred = activeProfile?.currentGroupName,
+           preferred != chainAggregateGroupName,
+           let g = proxyGroups.first(where: { $0.name == preferred && $0.type == .selector }) {
+            return g
+        }
+        if let sel = proxyGroups.first(where: { $0.type == .selector && $0.name != "GLOBAL" && $0.name != chainAggregateGroupName }) {
+            return sel
+        }
+        return proxyGroups.first(where: { $0.name != chainAggregateGroupName }) ?? proxyGroups.first
+    }
+
+    var affectedTargetGroupName: String {
+        if let primary = primarySelectorGroup {
+            return "\(primary.name) · \(chainAggregateGroupName)"
+        }
+        return chainAggregateGroupName
+    }
+
+    var availableNodeNames: Set<String> {
+        var names = Set<String>()
+        for node in baseNodes where !ProxyRegionMatcher.isBuiltinPolicy(node.name) && !node.isChain {
+            names.insert(node.name)
+        }
+        return names
+    }
+
+    var coveredRegionCount: Int {
+        var ids = Set<String>()
+        for name in availableNodeNames {
+            if let region = ProxyRegionMatcher.match(name: name) {
+                ids.insert(region.id)
+            }
+        }
+        return ids.count
+    }
+
+    var currentActiveNodeName: String {
+        guard let group = primarySelectorGroup else { return "" }
+        let selected = selectedNodeName(inGroup: group.name) ?? group.now ?? ""
+        return resolveRealNodeName(from: selected)
+    }
+
+    var currentActiveChain: ProxyChainModel? {
+        guard chainsEnabledForActiveProfile else { return nil }
+        let directSelected = primarySelectorGroup.flatMap { selectedNodeName(inGroup: $0.name) ?? $0.now } ?? ""
+        let resolved = currentActiveNodeName
+        if directSelected == chainAggregateGroupName {
+            if let aggNow = selectedNodeName(inGroup: chainAggregateGroupName) {
+                return chainsForActiveProfile.first(where: { $0.groupName == aggNow })
+            }
+        }
+        return chainsForActiveProfile.first { ch in
+            ch.groupName == directSelected || ch.groupName == resolved || ch.exitNodes.contains { ch.exitCopyName(for: $0) == resolved }
+        }
+    }
+
+    var currentActiveNodeDelayMs: Int? {
+        let name = currentActiveNodeName
+        guard !name.isEmpty else { return nil }
+        if let d = nodeDelays[name], d > 0 { return d }
+        if let chain = currentActiveChain {
+            return estimatedChainDelayMs(for: chain)
+        }
+        return nil
+    }
+
+    var formattedUptime: String {
+        guard isServiceRunning else { return "--:--:--" }
+        let h = uptimeSeconds / 3600
+        let m = (uptimeSeconds % 3600) / 60
+        let s = uptimeSeconds % 60
+        return String(format: "%02d:%02d:%02d", h, m, s)
+    }
+
+    var menuBarSpeedText: String {
+        guard isServiceRunning else { return "待机" }
+        return "↑\(ByteFormatter.speed(bytesPerSec: currentUploadBps)) ↓\(ByteFormatter.speed(bytesPerSec: currentDownloadBps))"
+    }
+
+    var sessionTotalBytes: Int64 {
+        sessionDownloadBytes + sessionUploadBytes
+    }
+
+    // MARK: - Init
+
+    init(storage: ProfileStorage = .shared, startBackgroundTasks: Bool = true) {
+        self.storage = storage
+        loadPreferences()
+        loadStoreFromDisk()
+        intranetIP = NetworkDiagnostics.intranetIPv4() ?? "未连接局域网"
+        memoryMB = NetworkDiagnostics.currentProcessMemoryMB()
+
+        if startBackgroundTasks {
+            loadRealMacAppsAsync()
+            bootCoreIfAvailable()
+            startTelemetryLoop()
+        }
+    }
+
+    // MARK: - Toast Feedback
+
+    func showToast(_ message: String, isError: Bool = false) {
+        toastTask?.cancel()
+        toastIsError = isError
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            toastMessage = message
+        }
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    self?.toastMessage = nil
+                }
+            }
+        }
+    }
+
+    // MARK: - Persistence & Profile Parsing
+
+    func loadStoreFromDisk() {
+        let snap = storage.loadSnapshot()
+        profiles = snap.profiles
+        allChains = snap.chains
+        if let savedActive = snap.activeProfileId, profiles.contains(where: { $0.id == savedActive }) {
+            activeProfileId = savedActive
+        } else {
+            activeProfileId = profiles.first?.id
+        }
+        rebuildActiveProfileGraph()
+    }
+
+    func saveStoreToDisk() {
+        storage.saveSnapshot(PersistedStoreSnapshot(
+            profiles: profiles,
+            activeProfileId: activeProfileId,
+            chains: allChains
+        ))
+    }
+
+    /// Re-parses the active profile's real YAML file and injects enabled ProxyChains into
+    /// `proxyGroups` & `allNodesByName`, preserving user's `selectedMap`.
+    func rebuildActiveProfileGraph() {
+        guard let activeIdx = profiles.firstIndex(where: { $0.id == activeProfileId }) else {
+            baseNodes = []
+            proxyGroups = []
+            allNodesByName = [:]
+            selectedGroupName = ""
+            selectedChainId = nil
+            return
+        }
+
+        let profile = profiles[activeIdx]
+        guard let yaml = storage.readYAML(for: profile) else {
+            baseNodes = []
+            proxyGroups = []
+            allNodesByName = [:]
+            profileErrorMessage = "无法读取配置文件：\(profile.localFileName)"
+            return
+        }
+
+        profileErrorMessage = nil
+        let parsed = ClashConfigParser.parse(yaml: yaml)
+        baseNodes = parsed.nodes
+
+        var nodeMap: [String: ProxyNodeItem] = [:]
+        for node in parsed.nodes {
+            nodeMap[node.name] = node
+        }
+        // Add builtin policies so selector groups referencing DIRECT/REJECT render cleanly
+        for builtin in ["DIRECT", "REJECT"] {
+            nodeMap[builtin] = ProxyNodeItem(
+                name: builtin,
+                protocolName: builtin == "DIRECT" ? "Direct" : "Reject",
+                server: nil,
+                port: nil,
+                supportsUdp: true,
+                existingDialer: nil,
+                regionId: "other",
+                regionLabel: "内置策略",
+                regionFlag: nil
+            )
+        }
+
+        var groups = parsed.groups
+        let profileChains = allChains.filter { $0.profileId == profile.id && $0.enabled }
+        let validChains = profile.chainsEnabled
+            ? profileChains.filter { !$0.entryNodes.isEmpty && !$0.exitNodes.isEmpty }
+            : []
+
+        if !validChains.isEmpty {
+            // 1. Register chain exit nodes & chain group entries in nodeMap
+            for chain in validChains {
+                let chainMetaNode = ProxyNodeItem(
+                    name: chain.groupName,
+                    protocolName: "ProxyChain · \(chain.entryNodes.count)→\(chain.exitNodes.count)",
+                    server: nil,
+                    port: nil,
+                    supportsUdp: true,
+                    existingDialer: chain.entryGroupName,
+                    regionId: "chain",
+                    regionLabel: "链式代理",
+                    regionFlag: nil,
+                    isProvider: false,
+                    isChain: true
+                )
+                nodeMap[chain.groupName] = chainMetaNode
+
+                for exitName in chain.exitNodes {
+                    let copyName = chain.exitCopyName(for: exitName)
+                    let src = nodeMap[exitName]
+                    nodeMap[copyName] = ProxyNodeItem(
+                        name: copyName,
+                        protocolName: src?.protocolName ?? "ChainExit",
+                        server: src?.server,
+                        port: src?.port,
+                        supportsUdp: src?.supportsUdp ?? true,
+                        existingDialer: chain.entryGroupName,
+                        regionId: src?.regionId ?? "other",
+                        regionLabel: src?.regionLabel ?? "其他地区",
+                        regionFlag: src?.regionFlag,
+                        isProvider: false,
+                        isChain: true
+                    )
+                }
+            }
+
+            // 2. Prepend aggregate `链式代理` group so users can select chains directly from Proxies page
+            let chainNames = validChains.map(\.groupName)
+            let aggSelected = profile.selectedMap[chainAggregateGroupName] ?? chainNames.first
+            let aggGroup = ProxyGroupItem(
+                name: chainAggregateGroupName,
+                type: .selector,
+                memberNames: chainNames,
+                now: aggSelected,
+                testUrl: "https://www.gstatic.com/generate_204"
+            )
+            groups.removeAll { $0.name == chainAggregateGroupName }
+            groups.append(aggGroup)
+
+            // 3. Inject `链式代理` option into primary Selector groups (matching lib/common/proxy_chain.dart)
+            for idx in groups.indices {
+                if groups[idx].type == .selector && groups[idx].name != chainAggregateGroupName {
+                    if !groups[idx].memberNames.contains(chainAggregateGroupName) {
+                        groups[idx].memberNames.insert(chainAggregateGroupName, at: 0)
+                    }
+                    for chName in chainNames.reversed() {
+                        if !groups[idx].memberNames.contains(chName) {
+                            groups[idx].memberNames.insert(chName, at: 0)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also register proxy groups as selectable targets inside parent selector groups
+        for g in groups where nodeMap[g.name] == nil {
+            nodeMap[g.name] = ProxyNodeItem(
+                name: g.name,
+                protocolName: g.type.rawValue,
+                server: nil,
+                port: nil,
+                supportsUdp: true,
+                existingDialer: nil,
+                regionId: "other",
+                regionLabel: "策略组",
+                regionFlag: nil,
+                isChain: g.name == chainAggregateGroupName
+            )
+        }
+
+        // Restore persisted selection per group
+        for idx in groups.indices {
+            let gName = groups[idx].name
+            if let saved = profile.selectedMap[gName], groups[idx].memberNames.contains(saved) {
+                groups[idx].now = saved
+            } else if groups[idx].now == nil {
+                groups[idx].now = groups[idx].memberNames.first
+            }
+        }
+
+        allNodesByName = nodeMap
+        proxyGroups = groups
+
+        // Update profile's real node/group counts
+        profiles[activeIdx].nodeCount = parsed.nodes.count
+        profiles[activeIdx].groupCount = groups.count
+
+        if let savedGroup = profile.currentGroupName, groups.contains(where: { $0.name == savedGroup }) {
+            selectedGroupName = savedGroup
+        } else if !groups.contains(where: { $0.name == selectedGroupName }) {
+            selectedGroupName = groups.first?.name ?? ""
+        }
+
+        // Reconcile selectedChainId
+        let profileChainList = chainsForActiveProfile
+        if let curChain = selectedChainId, profileChainList.contains(where: { $0.id == curChain }) {
+            // keep selection
+        } else {
+            selectedChainId = profileChainList.first?.id
+        }
+
+        // Write merged config.yaml for Core
+        let mergedYAML = buildMergedYAML(baseYAML: yaml, chains: validChains)
+        storage.writeActiveCoreConfig(mergedYAML)
+        saveStoreToDisk()
+
+        if coreConnected {
+            Task {
+                let params = CoreSetupParams(
+                    selectedMap: profile.selectedMap,
+                    testURL: "https://www.gstatic.com/generate_204"
+                )
+                _ = try? await ipc.invokeJSONString(method: .setupConfig, encodable: params)
+            }
+        }
+    }
+
+    private func buildMergedYAML(baseYAML: String, chains: [ProxyChainModel]) -> String {
+        guard !chains.isEmpty else { return baseYAML }
+        let block = chains.map { ProxyChainYAMLGenerator.render(chain: $0) }.joined(separator: "\n")
+        return baseYAML + "\n\n# --- QuanClash Generated ProxyChains ---\n" + block + "\n"
+    }
+
+    // MARK: - Profile Operations (All Real Actions)
+
+    @discardableResult
+    func addSubscriptionProfile(label: String, url: String, autoUpdate: Bool, autoUpdateHours: Int) async -> Bool {
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedURL.isEmpty else {
+            showToast("请输入订阅链接", isError: true)
+            return false
+        }
+
+        isLoadingProfiles = true
+        profileErrorMessage = nil
+        defer { isLoadingProfiles = false }
+
+        do {
+            let fetched = try await NetworkDiagnostics.fetchSubscription(urlString: trimmedURL)
+            let parsed = ClashConfigParser.parse(yaml: fetched.yaml)
+            let id = UUID()
+            let finalLabel = label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? (fetched.suggestedName ?? "新订阅")
+                : label.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            let profile = ProfileSubscription(
+                id: id,
+                label: finalLabel,
+                sourceType: .url,
+                url: trimmedURL,
+                localFileName: "\(id.uuidString).yaml",
+                originalFilePath: nil,
+                autoUpdate: autoUpdate,
+                autoUpdateHours: autoUpdateHours,
+                lastUpdateDate: Date(),
+                subscriptionInfo: fetched.userInfo,
+                nodeCount: parsed.nodes.count,
+                groupCount: parsed.groups.count,
+                chainsEnabled: true,
+                currentGroupName: parsed.groups.first?.name,
+                selectedMap: [:]
+            )
+            try storage.saveYAML(fetched.yaml, for: profile)
+            profiles.append(profile)
+            if activeProfileId == nil {
+                activeProfileId = profile.id
+            }
+            saveStoreToDisk()
+            rebuildActiveProfileGraph()
+            showToast("已添加订阅「\(profile.displayName)」（\(parsed.nodes.count) 个节点）")
+            return true
+        } catch {
+            profileErrorMessage = error.localizedDescription
+            showToast("添加订阅失败：\(error.localizedDescription)", isError: true)
+            return false
+        }
+    }
+
+    @discardableResult
+    func importLocalYAMLFile(from fileURL: URL, customLabel: String? = nil) -> Bool {
+        do {
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            let parsed = ClashConfigParser.parse(yaml: content)
+            guard !parsed.nodes.isEmpty || !parsed.groups.isEmpty else {
+                showToast("文件未包含有效的 Clash proxies 或 proxy-groups", isError: true)
+                return false
+            }
+
+            let id = UUID()
+            let name = (customLabel?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                ? customLabel!.trimmingCharacters(in: .whitespacesAndNewlines)
+                : fileURL.deletingPathExtension().lastPathComponent
+
+            let profile = ProfileSubscription(
+                id: id,
+                label: name,
+                sourceType: .file,
+                url: "",
+                localFileName: "\(id.uuidString).yaml",
+                originalFilePath: fileURL.path,
+                autoUpdate: false,
+                autoUpdateHours: 24,
+                lastUpdateDate: Date(),
+                subscriptionInfo: nil,
+                nodeCount: parsed.nodes.count,
+                groupCount: parsed.groups.count,
+                chainsEnabled: true,
+                currentGroupName: parsed.groups.first?.name,
+                selectedMap: [:]
+            )
+            try storage.saveYAML(content, for: profile)
+            profiles.append(profile)
+            if activeProfileId == nil {
+                activeProfileId = profile.id
+            }
+            saveStoreToDisk()
+            rebuildActiveProfileGraph()
+            showToast("已导入本地配置「\(profile.displayName)」（\(parsed.nodes.count) 个节点）")
+            return true
+        } catch {
+            showToast("读取本地 YAML 失败：\(error.localizedDescription)", isError: true)
+            return false
+        }
+    }
+
+    func importLocalYAMLPanel() -> UUID? {
+        let panel = NSOpenPanel()
+        panel.title = "导入本地 Clash / Mihomo YAML 配置"
+        panel.allowedContentTypes = [.yaml, .plainText]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            if importLocalYAMLFile(from: url) {
+                return profiles.last?.id
+            }
+        }
+        return nil
+    }
+
+    func replaceLocalYAMLPanel(for profileId: UUID) {
+        guard let idx = profiles.firstIndex(where: { $0.id == profileId }) else { return }
+        let panel = NSOpenPanel()
+        panel.title = "替换「\(profiles[idx].displayName)」的 YAML 文件"
+        panel.allowedContentTypes = [.yaml, .plainText]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                let content = try String(contentsOf: url, encoding: .utf8)
+                let parsed = ClashConfigParser.parse(yaml: content)
+                guard !parsed.nodes.isEmpty || !parsed.groups.isEmpty else {
+                    showToast("目标文件未包含有效的代理配置", isError: true)
+                    return
+                }
+                try storage.saveYAML(content, for: profiles[idx])
+                profiles[idx].originalFilePath = url.path
+                profiles[idx].lastUpdateDate = Date()
+                profiles[idx].nodeCount = parsed.nodes.count
+                profiles[idx].groupCount = parsed.groups.count
+                saveStoreToDisk()
+                if activeProfileId == profileId {
+                    rebuildActiveProfileGraph()
+                }
+                showToast("已替换配置文件（\(parsed.nodes.count) 个节点）")
+            } catch {
+                showToast("替换失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    @discardableResult
+    func updateRemoteProfile(_ id: UUID) async -> Bool {
+        guard let idx = profiles.firstIndex(where: { $0.id == id }) else { return false }
+        let profile = profiles[idx]
+        guard profile.sourceType == .url else {
+            showToast("本地配置文件请使用「替换文件」更新")
+            return false
+        }
+        updatingProfileIds.insert(id)
+        defer { updatingProfileIds.remove(id) }
+
+        do {
+            let fetched = try await NetworkDiagnostics.fetchSubscription(urlString: profile.url)
+            let parsed = ClashConfigParser.parse(yaml: fetched.yaml)
+            try storage.saveYAML(fetched.yaml, for: profile)
+            if let curIdx = profiles.firstIndex(where: { $0.id == id }) {
+                profiles[curIdx].lastUpdateDate = Date()
+                if let info = fetched.userInfo {
+                    profiles[curIdx].subscriptionInfo = info
+                }
+                profiles[curIdx].nodeCount = parsed.nodes.count
+                profiles[curIdx].groupCount = parsed.groups.count
+            }
+            saveStoreToDisk()
+            if activeProfileId == id {
+                rebuildActiveProfileGraph()
+            }
+            showToast("已刷新「\(profile.displayName)」（\(parsed.nodes.count) 个节点）")
+            return true
+        } catch {
+            showToast("刷新失败：\(error.localizedDescription)", isError: true)
+            return false
+        }
+    }
+
+    func refreshAllRemoteProfiles() async {
+        let remotes = profiles.filter { $0.sourceType == .url }
+        guard !remotes.isEmpty else {
+            showToast("当前没有可刷新的远程订阅")
+            return
+        }
+        var okCount = 0
+        for p in remotes {
+            if await updateRemoteProfile(p.id) { okCount += 1 }
+        }
+        showToast("已刷新 \(okCount) / \(remotes.count) 份远程订阅", isError: okCount == 0)
+    }
+
+    func activateProfile(_ id: UUID) {
+        guard profiles.contains(where: { $0.id == id }) else { return }
+        activeProfileId = id
+        nodeDelays.removeAll()
+        nodeSpeedMeasurement = nil
+        rebuildActiveProfileGraph()
+        if let name = activeProfile?.displayName {
+            showToast("已启用配置「\(name)」")
+        }
+    }
+
+    @discardableResult
+    func updateProfileMetadata(
+        id: UUID,
+        label: String,
+        url: String,
+        autoUpdate: Bool,
+        autoUpdateHours: Int
+    ) async -> Bool {
+        guard let idx = profiles.firstIndex(where: { $0.id == id }) else { return false }
+        let oldURL = profiles[idx].url
+        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedLabel.isEmpty else {
+            showToast("配置名称不能为空", isError: true)
+            return false
+        }
+
+        profiles[idx].label = trimmedLabel
+        profiles[idx].autoUpdate = autoUpdate
+        profiles[idx].autoUpdateHours = autoUpdateHours
+        if profiles[idx].sourceType == .url {
+            profiles[idx].url = trimmedURL
+        }
+        saveStoreToDisk()
+
+        if profiles[idx].sourceType == .url && trimmedURL != oldURL && !trimmedURL.isEmpty {
+            return await updateRemoteProfile(id)
+        }
+        showToast("已保存配置「\(trimmedLabel)」的修改")
+        return true
+    }
+
+    func readProfileYAML(_ profile: ProfileSubscription) -> String {
+        storage.readYAML(for: profile) ?? "# 未找到本地配置文件：\(profile.localFileName)"
+    }
+
+    @discardableResult
+    func saveEditedProfileYAML(_ profile: ProfileSubscription, content: String) -> Bool {
+        let parsed = ClashConfigParser.parse(yaml: content)
+        guard !parsed.nodes.isEmpty || !parsed.groups.isEmpty else {
+            showToast("保存失败：YAML 未包含有效的代理节点或代理组", isError: true)
+            return false
+        }
+        do {
+            try storage.saveYAML(content, for: profile)
+            if let idx = profiles.firstIndex(where: { $0.id == profile.id }) {
+                profiles[idx].lastUpdateDate = Date()
+                profiles[idx].nodeCount = parsed.nodes.count
+                profiles[idx].groupCount = parsed.groups.count
+            }
+            saveStoreToDisk()
+            if activeProfileId == profile.id {
+                rebuildActiveProfileGraph()
+            }
+            showToast("已保存 YAML 并重新加载（\(parsed.nodes.count) 个节点）")
+            return true
+        } catch {
+            showToast("写入文件失败：\(error.localizedDescription)", isError: true)
+            return false
+        }
+    }
+
+    func deleteProfile(_ id: UUID) {
+        guard let idx = profiles.firstIndex(where: { $0.id == id }) else { return }
+        let removed = profiles.remove(at: idx)
+        storage.deleteYAML(for: removed)
+        allChains.removeAll { $0.profileId == id }
+        chainDrafts = chainDrafts.filter { $0.value.profileId != id }
+        if activeProfileId == id {
+            activeProfileId = profiles.first?.id
+        }
+        saveStoreToDisk()
+        rebuildActiveProfileGraph()
+        showToast("已删除配置「\(removed.displayName)」")
+    }
+
+    // MARK: - Proxies Operations (Group-Centric)
+
+    func selectGroup(_ groupName: String) {
+        selectedGroupName = groupName
+        if let idx = profiles.firstIndex(where: { $0.id == activeProfileId }) {
+            profiles[idx].currentGroupName = groupName
+            saveStoreToDisk()
+        }
+    }
+
+    func selectedNodeName(inGroup groupName: String) -> String? {
+        if let saved = activeProfile?.selectedMap[groupName], !saved.isEmpty {
+            return saved
+        }
+        return proxyGroups.first(where: { $0.name == groupName })?.now
+    }
+
+    func resolveRealNodeName(from name: String, depth: Int = 0) -> String {
+        guard depth < 6 else { return name }
+        if let group = proxyGroups.first(where: { $0.name == name }) {
+            let next = selectedNodeName(inGroup: group.name) ?? group.now ?? ""
+            if next.isEmpty || next == name { return name }
+            return resolveRealNodeName(from: next, depth: depth + 1)
+        }
+        return name
+    }
+
+    func selectProxy(groupName: String, nodeName: String) {
+        guard let gIdx = proxyGroups.firstIndex(where: { $0.name == groupName }) else { return }
+        let group = proxyGroups[gIdx]
+        if group.type != .selector && !group.type.isComputedSelected {
+            showToast("当前策略组「\(groupName)」不支持手动指定节点", isError: true)
+            return
+        }
+
+        proxyGroups[gIdx].now = nodeName
+        if let pIdx = profiles.firstIndex(where: { $0.id == activeProfileId }) {
+            profiles[pIdx].selectedMap[groupName] = nodeName
+            saveStoreToDisk()
+        }
+
+        if coreConnected {
+            Task {
+                _ = try? await ipc.invokeJSONString(
+                    method: .changeProxy,
+                    encodable: CoreChangeProxyParams(groupName: groupName, proxyName: nodeName)
+                )
+            }
+        }
+        showToast("\(groupName) → \(nodeName)")
+    }
+
+    func triggerLocateSelectedNode() {
+        locateNodeRequestId = UUID()
+    }
+
+    func delayTestSingleNode(_ nodeName: String) {
+        Task {
+            await measureNodeDelay(nodeName)
+        }
+    }
+
+    func delayTestCurrentGroup() {
+        guard let group = currentGroup else {
+            showToast("当前无可用代理组", isError: true)
+            return
+        }
+        guard testingGroupName == nil else { return }
+        testingGroupName = group.name
+        let targets = group.memberNames.filter { !ProxyRegionMatcher.isBuiltinPolicy($0) }
+
+        Task {
+            defer { testingGroupName = nil }
+            let okCount = await measureBatchDelays(targets)
+            showToast("「\(group.name)」测速完成：\(okCount) / \(targets.count) 个节点可达")
+        }
+    }
+
+    func delayTestPoolNodes(_ names: [String]) {
+        guard !testingPoolDelay else { return }
+        guard !names.isEmpty else {
+            showToast("当前节点池为空", isError: true)
+            return
+        }
+        testingPoolDelay = true
+        Task {
+            defer { testingPoolDelay = false }
+            let okCount = await measureBatchDelays(names)
+            showToast("节点池测速完成：\(okCount) / \(names.count) 个节点可达")
+        }
+    }
+
+    private func measureBatchDelays(_ names: [String]) async -> Int {
+        for name in names {
+            nodeDelays[name] = 0
+        }
+        var reachable = 0
+        await withTaskGroup(of: (String, Int).self) { group in
+            for name in names {
+                let node = allNodesByName[name]
+                let useCore = coreConnected
+                let ipcClient = ipc
+                group.addTask {
+                    if useCore {
+                        if let raw = try? await ipcClient.invokeJSONString(
+                            method: .asyncTestDelay,
+                            encodable: CoreTestDelayParams(
+                                proxyName: name,
+                                testUrl: "https://www.gstatic.com/generate_204",
+                                timeout: 4000
+                            ),
+                            timeoutSeconds: 6.0
+                        ),
+                           let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+                           let str = outer["data"] as? String,
+                           let d = str.data(using: .utf8),
+                           let ev = try? JSONDecoder().decode(CoreDelayEvent.self, from: d) {
+                            return (name, Int(ev.value))
+                        }
+                        return (name, -1)
+                    } else if let host = node?.server, let port = node?.port, !host.isEmpty {
+                        let ms = await NetworkDiagnostics.tcpConnectLatencyMs(host: host, port: port, timeoutMs: 2200)
+                        return (name, ms)
+                    } else {
+                        return (name, -1)
+                    }
+                }
+            }
+            for await (name, ms) in group {
+                nodeDelays[name] = ms
+                if ms > 0 { reachable += 1 }
+            }
+        }
+        return reachable
+    }
+
+    private func measureNodeDelay(_ name: String) async {
+        _ = await measureBatchDelays([name])
+        if let ms = nodeDelays[name] {
+            if ms > 0 {
+                showToast("\(name)：\(ms) ms")
+            } else {
+                showToast("\(name)：超时或不可达", isError: true)
+            }
+        }
+    }
+
+    // MARK: - Proxy Chains Workbench Operations (Drafts, DnD, Reorder, Undo, Apply)
+
+    func appliedChain(for id: UUID) -> ProxyChainModel? {
+        allChains.first(where: { $0.id == id })
+    }
+
+    func workingChain(for id: UUID) -> ProxyChainModel? {
+        chainDrafts[id] ?? appliedChain(for: id)
+    }
+
+    func isChainDirty(_ id: UUID) -> Bool {
+        guard let draft = chainDrafts[id], let applied = appliedChain(for: id) else {
+            return false
+        }
+        return draft != applied
+    }
+
+    func estimatedChainDelayMs(for chain: ProxyChainModel) -> Int? {
+        let entryDelays = chain.entryNodes.compactMap { nodeDelays[$0] }.filter { $0 > 0 }
+        let exitDelays = chain.exitNodes.compactMap { nodeDelays[$0] }.filter { $0 > 0 }
+        guard let eMin = entryDelays.min(), let xMin = exitDelays.min() else { return nil }
+        return eMin + xMin
+    }
+
+    @discardableResult
+    func createNewChain() -> ProxyChainModel? {
+        guard let profileId = activeProfileId else {
+            showToast("请先在「配置」中导入并启用一个配置文件", isError: true)
+            return nil
+        }
+        let existingNames = Set(chainsForActiveProfile.map(\.name))
+        var seq = chainsForActiveProfile.count + 1
+        var candidate = "新建链 \(seq)"
+        while existingNames.contains(candidate) {
+            seq += 1
+            candidate = "新建链 \(seq)"
+        }
+        let chain = ProxyChainModel(
+            id: UUID(),
+            profileId: profileId,
+            name: candidate,
+            enabled: true,
+            entryStrategy: .fallback,
+            exitStrategy: .fallback,
+            entryNodes: [],
+            exitNodes: [],
+            failurePolicy: .block
+        )
+        allChains.append(chain)
+        selectedChainId = chain.id
+        saveStoreToDisk()
+        showToast("已新建链式代理「\(candidate)」")
+        return chain
+    }
+
+    func updateChainDraft(id: UUID, _ mutate: (inout ProxyChainModel) -> Void) {
+        guard var current = workingChain(for: id) else { return }
+        mutate(&current)
+        if current == appliedChain(for: id) {
+            chainDrafts.removeValue(forKey: id)
+        } else {
+            chainDrafts[id] = current
+        }
+    }
+
+    /// Unified handler for Drag-and-Drop (Pool → Entry/Exit, Entry ↔ Exit, or internal Reorder)
+    /// and button clicks.
+    @discardableResult
+    func addOrMoveChainNode(
+        chainId: UUID,
+        nodeName: String,
+        to target: ChainDragSource,
+        from source: ChainDragSource,
+        insertBefore targetNode: String? = nil
+    ) -> Bool {
+        guard target == .entry || target == .exit else { return false }
+        guard let current = workingChain(for: chainId) else { return false }
+
+        // Prevent duplicate across Entry & Exit when dropping from pool
+        if source == .pool {
+            let otherList = target == .entry ? current.exitNodes : current.entryNodes
+            if otherList.contains(nodeName) {
+                showToast("节点「\(nodeName)」已在另一侧使用，请直接从另一侧拖过来移动", isError: true)
+                return false
+            }
+        }
+
+        updateChainDraft(id: chainId) { chain in
+            // Remove from source side if moving between sides or reordering within same side
+            if source == .entry {
+                chain.entryNodes.removeAll { $0 == nodeName }
+            } else if source == .exit {
+                chain.exitNodes.removeAll { $0 == nodeName }
+            }
+
+            if target == .entry {
+                chain.entryNodes.removeAll { $0 == nodeName }
+                if let before = targetNode, let idx = chain.entryNodes.firstIndex(of: before) {
+                    chain.entryNodes.insert(nodeName, at: idx)
+                } else {
+                    chain.entryNodes.append(nodeName)
+                }
+            } else {
+                chain.exitNodes.removeAll { $0 == nodeName }
+                if let before = targetNode, let idx = chain.exitNodes.firstIndex(of: before) {
+                    chain.exitNodes.insert(nodeName, at: idx)
+                } else {
+                    chain.exitNodes.append(nodeName)
+                }
+            }
+        }
+        return true
+    }
+
+    func reorderChainNode(chainId: UUID, isEntry: Bool, from oldIndex: Int, to newIndex: Int) {
+        updateChainDraft(id: chainId) { chain in
+            var list = isEntry ? chain.entryNodes : chain.exitNodes
+            guard list.indices.contains(oldIndex), list.indices.contains(newIndex), oldIndex != newIndex else { return }
+            let moved = list.remove(at: oldIndex)
+            list.insert(moved, at: newIndex)
+            if isEntry { chain.entryNodes = list } else { chain.exitNodes = list }
+        }
+    }
+
+    func removeChainNode(chainId: UUID, isEntry: Bool, nodeName: String) {
+        updateChainDraft(id: chainId) { chain in
+            if isEntry {
+                chain.entryNodes.removeAll { $0 == nodeName }
+            } else {
+                chain.exitNodes.removeAll { $0 == nodeName }
+            }
+        }
+    }
+
+    func discardChainDraft(id: UUID) {
+        guard chainDrafts.removeValue(forKey: id) != nil else { return }
+        showToast("已放弃未保存的草稿修改")
+    }
+
+    @discardableResult
+    func applyChainDraft(id: UUID) -> Bool {
+        guard let working = workingChain(for: id) else { return false }
+        let issues = ProxyChainYAMLGenerator.validate(
+            chain: working,
+            knownNodes: allNodesByName,
+            strictDNS: dnsSecurityMode == .proxyOnly || autoManageDNS
+        )
+        if let firstError = issues.first(where: \.isError) {
+            showToast(firstError.message, isError: true)
+            return false
+        }
+
+        isApplyingChain = true
+        defer { isApplyingChain = false }
+
+        if let idx = allChains.firstIndex(where: { $0.id == id }) {
+            allChains[idx] = working
+        } else {
+            allChains.append(working)
+        }
+        chainDrafts.removeValue(forKey: id)
+        saveStoreToDisk()
+        rebuildActiveProfileGraph()
+        showToast("已应用链式代理「\(working.groupName)」，已同步至 \(affectedTargetGroupName)")
+        return true
+    }
+
+    @discardableResult
+    func setChainAsCurrentEgress(id: UUID) -> Bool {
+        if isChainDirty(id) {
+            guard applyChainDraft(id: id) else { return false }
+        }
+        guard let chain = appliedChain(for: id) else { return false }
+        guard !chain.entryNodes.isEmpty && !chain.exitNodes.isEmpty else {
+            showToast("请先补全入口与落地节点后再设为当前出口", isError: true)
+            return false
+        }
+        if proxyGroups.contains(where: { $0.name == chainAggregateGroupName }) {
+            selectProxy(groupName: chainAggregateGroupName, nodeName: chain.groupName)
+        }
+        if let primary = primarySelectorGroup, primary.type == .selector {
+            let targetSelection = primary.memberNames.contains(chain.groupName) ? chain.groupName : chainAggregateGroupName
+            selectProxy(groupName: primary.name, nodeName: targetSelection)
+            showToast("已将「\(primary.name)」切换至链式出口「\(chain.groupName)」")
+        }
+        return true
+    }
+
+    func deleteChain(id: UUID) {
+        guard let idx = allChains.firstIndex(where: { $0.id == id }) else { return }
+        let removed = allChains.remove(at: idx)
+        chainDrafts.removeValue(forKey: id)
+        if selectedChainId == id {
+            selectedChainId = chainsForActiveProfile.first?.id
+        }
+        saveStoreToDisk()
+        rebuildActiveProfileGraph()
+        showToast("已删除链式代理「\(removed.groupName)」")
+    }
+
+    func toggleProfileChainsEnabled() {
+        guard let idx = profiles.firstIndex(where: { $0.id == activeProfileId }) else { return }
+        profiles[idx].chainsEnabled.toggle()
+        let enabled = profiles[idx].chainsEnabled
+        saveStoreToDisk()
+        rebuildActiveProfileGraph()
+        showToast("当前配置的链式代理已\(enabled ? "启用" : "停用")")
+    }
+
+    // MARK: - Core Lifecycle & System Controls
+
+    func bootCoreIfAvailable(customPath: String? = nil) {
+        ipc.onConnectionStateChanged = { [weak self] connected, reason in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.coreConnected = connected
+                self.isServiceRunning = connected
+                if !connected {
+                    self.currentDownloadBps = 0
+                    self.currentUploadBps = 0
+                    if let reason {
+                        self.coreErrorMessage = reason
+                    }
+                }
+            }
+        }
+
+        guard let binaryURL = CoreIPCClient.discoverCoreBinary(customPath: customPath ?? coreBinaryPath) else {
+            coreConnected = false
+            isServiceRunning = false
+            coreErrorMessage = "未检测到 QuanClashCore 内核二进制"
+            return
+        }
+
+        coreBinaryPath = binaryURL.path
+        coreErrorMessage = nil
+        Task {
+            do {
+                try await ipc.start(coreBinaryURL: binaryURL)
+                _ = try await ipc.invokeJSONString(
+                    method: .initClash,
+                    encodable: CoreInitParams(homeDir: storage.baseDirectory.path, version: 1)
+                )
+                if let verData = try? await ipc.invoke(method: .getVersion),
+                   let obj = try? JSONSerialization.jsonObject(with: verData) as? [String: Any],
+                   let ver = obj["data"] as? String, !ver.isEmpty {
+                    coreVersion = ver
+                }
+                coreConnected = true
+                isServiceRunning = true
+                uptimeSeconds = 0
+                rebuildActiveProfileGraph()
+                _ = try? await ipc.invoke(method: .startListener)
+                showToast("已连接 QuanClashCore (\(coreVersion))")
+            } catch {
+                coreConnected = false
+                isServiceRunning = false
+                coreErrorMessage = error.localizedDescription
+                showToast(error.localizedDescription, isError: true)
+            }
+        }
+    }
+
+    func chooseCoreBinaryPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "选择 QuanClashCore 内核二进制"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            coreBinaryPath = url.path
+            persistPreferences()
+            bootCoreIfAvailable(customPath: url.path)
+        }
+    }
+
+    func toggleServiceRunning() {
+        guard coreConnected else {
+            showToast("未检测到 QuanClashCore 内核二进制，请在「设置 → 内核与 DNS」挂载内核", isError: true)
+            return
+        }
+        isServiceRunning.toggle()
+        Task {
+            _ = try? await ipc.invoke(method: isServiceRunning ? .startListener : .stopListener)
+        }
+        if !isServiceRunning {
+            currentDownloadBps = 0
+            currentUploadBps = 0
+        } else {
+            uptimeSeconds = 0
+        }
+        showToast(isServiceRunning ? "代理服务已启动" : "代理服务已暂停")
+    }
+
+    func setSystemProxy(_ enabled: Bool) {
+        systemProxyEnabled = enabled
+        SystemProxyManager.apply(enabled: enabled, port: mixedPort)
+        showToast("系统代理已\(enabled ? "开启" : "关闭")（端口 \(mixedPort)）")
+    }
+
+    func setTunEnabled(_ enabled: Bool) {
+        guard coreConnected else {
+            tunEnabled = false
+            showToast("开启虚拟网卡 VIF 需要先连接 QuanClashCore 内核", isError: true)
+            return
+        }
+        tunEnabled = enabled
+        pushCoreUpdateConfig()
+        showToast("虚拟网卡 VIF 已\(enabled ? "开启" : "关闭")")
+    }
+
+    func setOutboundMode(_ mode: OutboundMode) {
+        outboundMode = mode
+        pushCoreUpdateConfig()
+        showToast("出站模式 → \(mode.title)")
+    }
+
+    func setTunStack(_ stack: TunStackMode) {
+        tunStack = stack
+        pushCoreUpdateConfig()
+        showToast("VIF 协议栈 → \(stack.rawValue)")
+    }
+
+    // MARK: - Dashboard Probes
+
+    func runNetworkProbe() {
+        guard !isProbingNetwork else { return }
+        isProbingNetwork = true
+        networkProbeFailed = false
+        Task {
+            let ms = await NetworkDiagnostics.probeNetworkLatencyMs()
+            isProbingNetwork = false
+            if let ms {
+                networkProbeLatencyMs = ms
+                networkProbeFailed = false
+                showToast("网络检测完成：\(ms) ms")
+            } else {
+                networkProbeLatencyMs = nil
+                networkProbeFailed = true
+                showToast("网络检测失败：无法访问探测地址", isError: true)
+            }
+        }
+    }
+
+    func runCurrentNodeSpeedTest() {
+        let name = currentActiveNodeName
+        guard !name.isEmpty, !ProxyRegionMatcher.isBuiltinPolicy(name) else {
+            showToast("请先选择有效的代理节点后再测速", isError: true)
+            return
+        }
+        guard !isRunningNodeSpeedTest else { return }
+        isRunningNodeSpeedTest = true
+        nodeSpeedError = nil
+
+        Task {
+            defer { isRunningNodeSpeedTest = false }
+            _ = await measureBatchDelays([name])
+            if let ms = nodeDelays[name], ms > 0 {
+                nodeSpeedMeasurement = NodeSpeedMeasurement(
+                    nodeName: name,
+                    latencyMs: ms,
+                    downloadMbps: nil,
+                    measuredAt: Date()
+                )
+                showToast("节点「\(name)」连通延迟 \(ms) ms")
+            } else {
+                nodeSpeedError = "测速超时或未连接内核"
+                showToast("节点「\(name)」测速超时或不可达", isError: true)
+            }
+        }
+    }
+
+    func refreshIntranetIPAndCopy() {
+        intranetIP = NetworkDiagnostics.intranetIPv4() ?? "未连接局域网"
+        if intranetIP != "未连接局域网" {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(intranetIP, forType: .string)
+            showToast("已复制内网 IP：\(intranetIP)")
+        } else {
+            showToast("未检测到活跃局域网接口", isError: true)
+        }
+    }
+
+    // MARK: - Connections & AppFlow
+
+    func closeConnection(id: String) {
+        if let removed = connections.first(where: { $0.id == id }) {
+            connections.removeAll { $0.id == id }
+            if selectedConnectionID == id {
+                selectedConnectionID = connections.first?.id
+            }
+            if coreConnected {
+                Task { _ = try? await ipc.invoke(method: .closeConnection, data: id) }
+            }
+            showToast("已断开 \(removed.host)")
+        }
+    }
+
+    func closeAllIdleConnections() {
+        if coreConnected {
+            Task { _ = try? await ipc.invoke(method: .closeConnections) }
+        }
+        connections.removeAll()
+        selectedConnectionID = nil
+        showToast("已清理活跃连接")
+    }
+
+    func bindAppFlow(appIndex: Int, target: String) {
+        guard appFlowEntries.indices.contains(appIndex) else { return }
+        appFlowEntries[appIndex].targetEgress = target
+        appFlowEntries[appIndex].isEnabled = true
+        syncAppFlowRulesToCore()
+        showToast("\(appFlowEntries[appIndex].name) → \(target)")
+    }
+
+    func toggleAppFlow(appIndex: Int) {
+        guard appFlowEntries.indices.contains(appIndex) else { return }
+        appFlowEntries[appIndex].isEnabled.toggle()
+        syncAppFlowRulesToCore()
+        let entry = appFlowEntries[appIndex]
+        showToast("\(entry.name) 分流已\(entry.isEnabled ? "启用" : "暂停")")
+    }
+
+    // MARK: - Private Core Sync & Loops
+
+    private func pushCoreUpdateConfig() {
+        guard coreConnected else { return }
+        let params = CoreUpdateParams(
+            tun: CoreTunSchema(
+                enable: tunEnabled,
+                device: "utun3",
+                stack: tunStack.rawValue,
+                dnsHijack: autoManageDNS ? ["any:53"] : [],
+                autoRoute: true,
+                routeAddress: nil
+            ),
+            allowLan: false,
+            mixedPort: mixedPort,
+            mode: outboundMode.rawValue,
+            unifiedDelay: true
+        )
+        Task {
+            _ = try? await ipc.invokeJSONString(method: .updateConfig, encodable: params)
+        }
+    }
+
+    private func syncAppFlowRulesToCore() {
+        guard coreConnected else { return }
+        let specs = appFlowEntries.map { entry in
+            CoreAppFlowRuleSpec(
+                sessionId: entry.id,
+                appName: entry.name,
+                bundlePath: entry.bundlePath,
+                executablePath: entry.executablePath,
+                targetProxy: entry.targetEgress,
+                includeChildren: true,
+                enabled: entry.isEnabled
+            )
+        }
+        let req = CoreSetAppFlowRulesRequest(rules: specs)
+        Task {
+            if let data = try? JSONEncoder().encode(req),
+               let obj = try? JSONSerialization.jsonObject(with: data) {
+                _ = try? await ipc.invoke(method: .setAppFlowRules, data: obj)
+            }
+        }
+    }
+
+    private func loadRealMacAppsAsync() {
+        Task.detached(priority: .utility) {
+            let discovered = MacAppDiscovery.shared.discoverInstalledApps(limit: 24)
+            await MainActor.run { [weak self] in
+                self?.appFlowEntries = discovered
+            }
+        }
+    }
+
+    private func startTelemetryLoop() {
+        telemetryTask?.cancel()
+        telemetryTask = Task { [weak self] in
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm:ss"
+
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard let self else { return }
+                if self.coreConnected && self.isServiceRunning {
+                    self.uptimeSeconds += 2
+                    await self.pollRealCoreMetrics(formatter: formatter)
+                } else {
+                    self.memoryMB = NetworkDiagnostics.currentProcessMemoryMB()
+                }
+            }
+        }
+    }
+
+    private func pollRealCoreMetrics(formatter: DateFormatter) async {
+        if let raw = try? await ipc.invoke(method: .getTraffic, data: false),
+           let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+           let str = outer["data"] as? String,
+           let strData = str.data(using: .utf8),
+           let reading = try? JSONDecoder().decode(CoreTrafficReading.self, from: strData) {
+            currentDownloadBps = Double(max(0, reading.down))
+            currentUploadBps = Double(max(0, reading.up))
+            var next = speedSamples
+            next.append(SpeedSample(
+                timestamp: formatter.string(from: Date()),
+                downloadBytesPerSec: currentDownloadBps,
+                uploadBytesPerSec: currentUploadBps
+            ))
+            if next.count > 24 { next.removeFirst() }
+            speedSamples = next
+        }
+        if let rawTotal = try? await ipc.invoke(method: .getTotalTraffic, data: false),
+           let outer = try? JSONSerialization.jsonObject(with: rawTotal) as? [String: Any],
+           let str = outer["data"] as? String,
+           let strData = str.data(using: .utf8),
+           let total = try? JSONDecoder().decode(CoreTrafficReading.self, from: strData) {
+            sessionDownloadBytes = max(0, total.down)
+            sessionUploadBytes = max(0, total.up)
+        }
+        if let rawMem = try? await ipc.invoke(method: .getMemory),
+           let outer = try? JSONSerialization.jsonObject(with: rawMem) as? [String: Any],
+           let memStr = outer["data"] as? String,
+           let bytes = Double(memStr) {
+            memoryMB = ((bytes / (1024.0 * 1024.0)) * 10).rounded() / 10
+        }
+    }
+
+    private func updateLaunchAtLogin(_ enabled: Bool) {
+        if #available(macOS 13.0, *) {
+            do {
+                if enabled {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+            } catch {}
+        }
+    }
+
+    private func persistPreferences() {
+        defaults.set(themeMode.rawValue, forKey: "qc.themeMode")
+        defaults.set(accentPreset.rawValue, forKey: "qc.accentPreset")
+        defaults.set(enableVisionProDepth, forKey: "qc.vpDepth")
+        if let coreBinaryPath {
+            defaults.set(coreBinaryPath, forKey: "qc.coreBinaryPath")
+        }
+    }
+
+    private func loadPreferences() {
+        if let raw = defaults.string(forKey: "qc.themeMode"), let m = AppThemeMode(rawValue: raw) {
+            themeMode = m
+        }
+        if let raw = defaults.string(forKey: "qc.accentPreset"), let a = AccentPreset(rawValue: raw) {
+            accentPreset = a
+        }
+        if defaults.object(forKey: "qc.vpDepth") != nil {
+            enableVisionProDepth = defaults.bool(forKey: "qc.vpDepth")
+        }
+        coreBinaryPath = defaults.string(forKey: "qc.coreBinaryPath")
+    }
+}

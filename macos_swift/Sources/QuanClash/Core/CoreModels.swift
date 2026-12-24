@@ -1,0 +1,169 @@
+import Foundation
+
+// MARK: - Core Wire Protocol Models (matches core/action.go & core/constant.go)
+
+enum CoreActionMethod: String, Codable {
+    case initClash
+    case getIsInit
+    case forceGc
+    case shutdown
+    case validateConfig
+    case updateConfig
+    case setupConfig
+    case getProxies
+    case getDnsDiagnostic
+    case changeProxy
+    case getTraffic
+    case getTotalTraffic
+    case resetTraffic
+    case asyncTestDelay
+    case getConnections
+    case closeConnections
+    case closeConnection
+    case resetConnections
+    case getMemory
+    case getVersion
+    case startListener
+    case stopListener
+    case startLog
+    case stopLog
+    case updateGeoData
+    case setAppFlowRules
+    case getAppFlowRules
+    case message
+}
+
+struct CoreInitParams: Codable {
+    let homeDir: String
+    let version: Int
+
+    enum CodingKeys: String, CodingKey {
+        case homeDir = "home-dir"
+        case version
+    }
+}
+
+struct CoreSetupParams: Codable {
+    let selectedMap: [String: String]
+    let testURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case selectedMap = "selected-map"
+        case testURL = "test-url"
+    }
+}
+
+struct CoreTunSchema: Codable {
+    let enable: Bool
+    let device: String?
+    let stack: String?
+    let dnsHijack: [String]?
+    let autoRoute: Bool?
+    let routeAddress: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case enable
+        case device
+        case stack
+        case dnsHijack = "dns-hijack"
+        case autoRoute = "auto-route"
+        case routeAddress = "route-address"
+    }
+}
+
+struct CoreUpdateParams: Codable {
+    var tun: CoreTunSchema?
+    var allowLan: Bool?
+    var mixedPort: Int?
+    var mode: String?
+    var unifiedDelay: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case tun
+        case allowLan = "allow-lan"
+        case mixedPort = "mixed-port"
+        case mode
+        case unifiedDelay = "unified-delay"
+    }
+}
+
+struct CoreChangeProxyParams: Codable {
+    let groupName: String
+    let proxyName: String
+
+    enum CodingKeys: String, CodingKey {
+        case groupName = "group-name"
+        case proxyName = "proxy-name"
+    }
+}
+
+struct CoreTestDelayParams: Codable {
+    let proxyName: String
+    let testUrl: String
+    let timeout: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case proxyName = "proxy-name"
+        case testUrl = "test-url"
+        case timeout
+    }
+}
+
+struct CoreTrafficReading: Codable {
+    let up: Int64
+    let down: Int64
+}
+
+struct CoreAppFlowRuleSpec: Codable {
+    let sessionId: String
+    let appName: String
+    let bundlePath: String
+    let executablePath: String
+    let targetProxy: String
+    let includeChildren: Bool
+    let enabled: Bool
+}
+
+struct CoreSetAppFlowRulesRequest: Codable {
+    let rules: [CoreAppFlowRuleSpec]
+}
+
+struct CoreDelayEvent: Codable {
+    let url: String?
+    let name: String
+    let value: Int32
+}
+
+struct CorePushEvent: Sendable {
+    let type: String
+    let rawJSON: String
+}
+
+enum CoreIPCError: LocalizedError {
+    case binaryNotFound
+    case socketCreationFailed(Int32)
+    case socketBindFailed(Int32)
+    case notConnected
+    case timeout(String)
+    case coreReturnedError(String)
+    case encodingFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .binaryNotFound:
+            return "未检测到 QuanClashCore 二进制，当前以本地预览引擎运行"
+        case .socketCreationFailed(let code):
+            return "Unix Socket 创建失败 (errno=\(code))"
+        case .socketBindFailed(let code):
+            return "Unix Socket 绑定失败 (errno=\(code))"
+        case .notConnected:
+            return "Mihomo 内核未连接"
+        case .timeout(let method):
+            return "内核调用超时：\(method)"
+        case .coreReturnedError(let msg):
+            return "内核返回错误：\(msg)"
+        case .encodingFailed:
+            return "IPC 协议编码失败"
+        }
+    }
+}
