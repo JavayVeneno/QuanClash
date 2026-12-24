@@ -18,10 +18,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: macos-26-intel
             arch: arm64
+            run_tests: false
           - os: macos-26-intel
             arch: amd64
+            run_tests: true
 
     steps:
       - name: Checkout
@@ -41,6 +43,7 @@ jobs:
           cache-dependency-path: core/go.sum
 
       - name: Run Swift unit tests
+        if: matrix.run_tests
         working-directory: macos-swiftui
         run: swift test
 
