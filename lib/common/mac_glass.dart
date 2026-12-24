@@ -160,65 +160,65 @@ class MacGlassTokens {
 
   static const MacGlassTokens lightPorcelain = MacGlassTokens(
     isDark: false,
-    sidebarWash: Color(0x52FFFFFF),
-    canvasWash: Color(0x42FFFFFF),
-    toolbarWash: Color(0x6EFFFFFF),
-    cardTop: Color(0x73FFFFFF),
-    cardBottom: Color(0x2BFFFFFF),
-    cardHoverTop: Color(0x8CFFFFFF),
-    cardHoverBottom: Color(0x42FFFFFF),
-    contentFill: Color(0x75FFFFFF),
-    contentHover: Color(0x94FFFFFF),
-    contentBorder: Color(0xA8FFFFFF),
-    specularRimPeak: Color(0xFAFFFFFF),
-    specularRimEdge: Color(0x80BAE6FD),
-    hairlineBorder: Color(0xB3FFFFFF),
-    splitSeamPrimary: Color(0x1F0F172A),
-    splitSeamHighlight: Color(0x99FFFFFF),
-    sunkenWell: Color(0x140F172A),
-    sunkenBorder: Color(0x24FFFFFF),
-    overlayFill: Color(0x85FFFFFF),
-    ambientShadow: Color(0x1C101828),
-    contactShadow: Color(0x0F101828),
-    hoverSheen: Color(0x66FFFFFF),
+    sidebarWash: Color(0xD6FAFBFD),
+    canvasWash: Color(0xEEF2F3F8),
+    toolbarWash: Color(0xEBF2F3F8),
+    cardTop: Color(0xE0FFFFFF),
+    cardBottom: Color(0xC9F5F7FC),
+    cardHoverTop: Color(0xF0FFFFFF),
+    cardHoverBottom: Color(0xDBF5F7FC),
+    contentFill: Color(0xFCFFFFFF),
+    contentHover: Color(0xFFFFFFFF),
+    contentBorder: Color(0x120F172A),
+    specularRimPeak: Color(0xEBFFFFFF),
+    specularRimEdge: Color(0x4DFFFFFF),
+    hairlineBorder: Color(0x180F172A),
+    splitSeamPrimary: Color(0x170F172A),
+    splitSeamHighlight: Color(0x80FFFFFF),
+    sunkenWell: Color(0x0E0F172A),
+    sunkenBorder: Color(0x0D0F172A),
+    overlayFill: Color(0xF2FFFFFF),
+    ambientShadow: Color(0x14101828),
+    contactShadow: Color(0x0A101828),
+    hoverSheen: Color(0x36FFFFFF),
     accent: Color(0xFF6C5CE7),
   );
 
   static const MacGlassTokens darkObsidian = MacGlassTokens(
     isDark: true,
-    sidebarWash: Color(0x38121624),
-    canvasWash: Color(0x4D0F121E),
-    toolbarWash: Color(0x52121624),
-    cardTop: Color(0x36FFFFFF),
-    cardBottom: Color(0x0EFFFFFF),
-    cardHoverTop: Color(0x47FFFFFF),
-    cardHoverBottom: Color(0x1AFFFFFF),
-    contentFill: Color(0x2BFFFFFF),
-    contentHover: Color(0x3DFFFFFF),
-    contentBorder: Color(0x47FFFFFF),
-    specularRimPeak: Color(0x9EFFFFFF),
-    specularRimEdge: Color(0x477DD3FC),
-    hairlineBorder: Color(0x57FFFFFF),
-    splitSeamPrimary: Color(0x66000000),
-    splitSeamHighlight: Color(0x26FFFFFF),
-    sunkenWell: Color(0x33000000),
-    sunkenBorder: Color(0x24FFFFFF),
-    overlayFill: Color(0x7A121626),
-    ambientShadow: Color(0x6E000000),
-    contactShadow: Color(0x4D000000),
-    hoverSheen: Color(0x36FFFFFF),
+    sidebarWash: Color(0xC4131620),
+    canvasWash: Color(0xEB0B0D13),
+    toolbarWash: Color(0xE60F121A),
+    cardTop: Color(0xC2191D2A),
+    cardBottom: Color(0xB012151F),
+    cardHoverTop: Color(0xD4212636),
+    cardHoverBottom: Color(0xC2171B28),
+    contentFill: Color(0xF5161922),
+    contentHover: Color(0xFA1D212D),
+    contentBorder: Color(0x14FFFFFF),
+    specularRimPeak: Color(0x47FFFFFF),
+    specularRimEdge: Color(0x1A7DD3FC),
+    hairlineBorder: Color(0x1EFFFFFF),
+    splitSeamPrimary: Color(0x8C000000),
+    splitSeamHighlight: Color(0x0FFFFFFF),
+    sunkenWell: Color(0x52090B10),
+    sunkenBorder: Color(0x14FFFFFF),
+    overlayFill: Color(0xED151822),
+    ambientShadow: Color(0x59000000),
+    contactShadow: Color(0x3D000000),
+    hoverSheen: Color(0x14FFFFFF),
     accent: Color(0xFF7C6FF7),
   );
 
   static const MacGlassTokens pureOled = MacGlassTokens(
     isDark: true,
-    sidebarWash: Color(0xE008090D),
-    canvasWash: Color(0xF5000000),
-    toolbarWash: Color(0xEB0A0C12),
-    cardTop: Color(0xE0141720),
-    cardBottom: Color(0xD10E1017),
-    cardHoverTop: Color(0xF01A1E29),
-    cardHoverBottom: Color(0xE0131620),
+    sidebarWash: Color(0xE608090D),
+    canvasWash: Color(0xFF000000),
+    toolbarWash: Color(0xF008090D),
+    cardTop: Color(0xE6141720),
+    cardBottom: Color(0xD90E1017),
+    cardHoverTop: Color(0xF21A1E29),
+    cardHoverBottom: Color(0xE6131620),
     contentFill: Color(0xFF12141B),
     contentHover: Color(0xFF191C26),
     contentBorder: Color(0x1AFFFFFF),
@@ -229,7 +229,7 @@ class MacGlassTokens {
     splitSeamHighlight: Color(0x08FFFFFF),
     sunkenWell: Color(0xF2050608),
     sunkenBorder: Color(0x14FFFFFF),
-    overlayFill: Color(0xE00A0B0E),
+    overlayFill: Color(0xF20A0B0F),
     ambientShadow: Color(0x00000000),
     contactShadow: Color(0x00000000),
     hoverSheen: Color(0x10FFFFFF),
@@ -322,13 +322,12 @@ TextStyle macMonoStyle(
   );
 }
 
-/// Translucent Pure Liquid Glass content card surface.
+/// STRICT CONTENT LAYER SURFACE (Zero glass-on-glass!).
 ///
-/// Rides directly over the native AppKit behind-window vibrancy layer so cards
-/// stay crystal-clear and luminous with crisp top specular rims and subtle
-/// bottom chromatic bounce, without spawning per-card `BackdropFilter` layers
-/// during 120Hz scrolling. Automatically falls back to solid high-contrast
-/// surfaces when macOS Reduce Transparency or Pure OLED is enabled.
+/// Used for proxy node cards, dashboard telemetry cards, AppFlow lists, and
+/// settings cards so data always stays sharp and ultra-readable on grounded
+/// obsidian / porcelain surfaces while Control & Navigation chrome floats in
+/// Liquid Glass.
 class MacContentSurface extends StatefulWidget {
   const MacContentSurface({
     super.key,
@@ -338,6 +337,8 @@ class MacContentSurface extends StatefulWidget {
     this.onTap,
     this.selected = false,
     this.accentColor,
+    this.gradient,
+    this.borderColor,
   });
 
   final Widget child;
@@ -346,6 +347,8 @@ class MacContentSurface extends StatefulWidget {
   final VoidCallback? onTap;
   final bool selected;
   final Color? accentColor;
+  final Gradient? gradient;
+  final Color? borderColor;
 
   @override
   State<MacContentSurface> createState() => _MacContentSurfaceState();
@@ -357,87 +360,47 @@ class _MacContentSurfaceState extends State<MacContentSurface> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        MacWindowVisualState.reduceTransparency,
-        MacWindowVisualState.isKeyWindow,
-      ]),
-      builder: (context, _) {
-        final reduced = MacWindowVisualState.reduceTransparency.value;
-        final isKey = MacWindowVisualState.isKeyWindow.value;
+    return ValueListenableBuilder<bool>(
+      valueListenable: MacWindowVisualState.reduceTransparency,
+      builder: (context, reduced, _) {
         final tokens = MacGlassTokens.of(context, reduceTransparency: reduced);
-        final pureGlass = !reduced && !(tokens.isDark && context.glassPlain);
         final accent = widget.accentColor ?? tokens.accent;
         final interactive = widget.onTap != null;
         final borderRadius = BorderRadius.circular(widget.radius);
 
-        final baseTop = _hovered && interactive
+        final baseFill = _hovered && interactive
             ? tokens.contentHover
             : tokens.contentFill;
-        final baseBottom = pureGlass
-            ? baseTop.withValues(alpha: baseTop.a * (tokens.isDark ? 0.42 : 0.50))
-            : baseTop;
-        final fillTop = widget.selected
+        final fill = widget.selected
             ? Color.alphaBlend(
-                accent.withValues(alpha: tokens.isDark ? 0.24 : 0.12),
-                baseTop,
+                accent.withValues(alpha: tokens.isDark ? 0.16 : 0.07),
+                baseFill,
               )
-            : baseTop;
-        final fillBottom = widget.selected
-            ? Color.alphaBlend(
-                accent.withValues(alpha: tokens.isDark ? 0.14 : 0.06),
-                baseBottom,
-              )
-            : baseBottom;
-        final border = widget.selected
-            ? accent.withValues(alpha: tokens.isDark ? 0.72 : 0.62)
-            : (_hovered && interactive
-                  ? (tokens.isDark
-                        ? Colors.white.withValues(alpha: 0.42)
-                        : Colors.white.withValues(alpha: 0.88))
-                  : tokens.contentBorder);
+            : baseFill;
+        final border = widget.borderColor ??
+            (widget.selected
+                ? accent.withValues(alpha: tokens.isDark ? 0.65 : 0.55)
+                : (_hovered && interactive
+                      ? (tokens.isDark
+                            ? Colors.white.withValues(alpha: 0.16)
+                            : Colors.black.withValues(alpha: 0.13))
+                      : tokens.contentBorder));
 
-        Widget inner = AnimatedContainer(
+        final Widget inner = AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
           padding: widget.padding,
           decoration: BoxDecoration(
-            color: pureGlass ? null : fillTop,
-            gradient: pureGlass
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [fillTop, fillBottom],
-                  )
-                : null,
+            color: widget.gradient == null ? fill : null,
+            gradient: widget.gradient,
             borderRadius: borderRadius,
             border: Border.all(
               color: border,
-              width: widget.selected ? 1.15 : 0.9,
+              width: widget.selected ? 1.0 : 0.85,
             ),
           ),
           child: widget.child,
         );
-
-        if (pureGlass) {
-          inner = Stack(
-            children: [
-              inner,
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _MacGlassCardRimPainter(
-                      radius: widget.radius,
-                      isDark: tokens.isDark,
-                      isActive: isKey,
-                      selected: widget.selected,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
 
         Widget content = ClipRRect(
           borderRadius: borderRadius,
@@ -452,18 +415,18 @@ class _MacContentSurfaceState extends State<MacContentSurface> {
                 if (!tokens.isDark)
                   BoxShadow(
                     color: Colors.black.withValues(
-                      alpha: widget.selected ? 0.11 : 0.08,
+                      alpha: widget.selected ? 0.07 : 0.04,
                     ),
-                    blurRadius: widget.selected ? 18 : 14,
-                    offset: const Offset(0, 5),
+                    blurRadius: widget.selected ? 12 : 8,
+                    offset: const Offset(0, 2),
                   ),
                 if (tokens.isDark)
                   BoxShadow(
                     color: (widget.selected ? accent : Colors.black).withValues(
-                      alpha: widget.selected ? 0.22 : 0.28,
+                      alpha: widget.selected ? 0.18 : 0.22,
                     ),
-                    blurRadius: widget.selected ? 18 : 16,
-                    offset: const Offset(0, 6),
+                    blurRadius: widget.selected ? 14 : 10,
+                    offset: const Offset(0, 3),
                   ),
               ],
             ),
@@ -501,59 +464,6 @@ class _MacContentSurfaceState extends State<MacContentSurface> {
   }
 }
 
-class _MacGlassCardRimPainter extends CustomPainter {
-  const _MacGlassCardRimPainter({
-    required this.radius,
-    required this.isDark,
-    required this.isActive,
-    required this.selected,
-  });
-
-  final double radius;
-  final bool isDark;
-  final bool isActive;
-  final bool selected;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 4 || size.height <= 4) return;
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.75),
-      Radius.circular((radius - 0.75).clamp(2.0, radius)),
-    );
-    final strength = isActive ? 1.0 : 0.55;
-
-    final rimPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15
-      ..shader = ui.Gradient.linear(
-        Offset.zero,
-        Offset(size.width * 0.6, size.height),
-        isDark
-            ? [
-                Colors.white.withValues(alpha: 0.46 * strength),
-                const Color(0xFF7DD3FC).withValues(alpha: 0.16 * strength),
-                const Color(0xFFA78BFA).withValues(alpha: 0.24 * strength),
-              ]
-            : [
-                Colors.white.withValues(alpha: 0.92 * strength),
-                const Color(0xFFBAE6FD).withValues(alpha: 0.34 * strength),
-                const Color(0xFFA78BFA).withValues(alpha: 0.24 * strength),
-              ],
-        const [0.0, 0.52, 1.0],
-      );
-    canvas.drawRRect(rrect, rimPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MacGlassCardRimPainter oldDelegate) =>
-      oldDelegate.radius != radius ||
-      oldDelegate.isDark != isDark ||
-      oldDelegate.isActive != isActive ||
-      oldDelegate.selected != selected;
-}
-
 /// CONTROL & NAVIGATION LAYER: Apple macOS 26 Tahoe Pure Liquid Glass surface.
 ///
 /// Combines real-time Impeller (Metal) optical backdrop refraction + chromatic
@@ -579,6 +489,7 @@ class MacGlassSurface extends StatefulWidget {
     this.gradient,
     this.enableHoverSheen = true,
     this.shadow = true,
+    this.overlay = false,
   });
 
   final Widget child;
@@ -596,6 +507,7 @@ class MacGlassSurface extends StatefulWidget {
   final Gradient? gradient;
   final bool enableHoverSheen;
   final bool shadow;
+  final bool overlay;
 
   @override
   State<MacGlassSurface> createState() => _MacGlassSurfaceState();
@@ -661,19 +573,27 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
             widget.accentTint ?? Theme.of(context).colorScheme.primary;
         final isInteractive = widget.onTap != null;
 
-        // Smooth unfocused degradation: calmer translucency while preserving Liquid Glass depth.
-        final topBase = !isKey && !reduced
-            ? (tokens.isDark
-                  ? const Color(0x4A181C2A)
-                  : const Color(0x80F6F8FC))
-            : (_hovered && isInteractive ? tokens.cardHoverTop : tokens.cardTop);
-        final bottomBase = !isKey && !reduced
-            ? (tokens.isDark
-                  ? const Color(0x2E141724)
-                  : const Color(0x4CEFF3FA))
-            : (_hovered && isInteractive
-                  ? tokens.cardHoverBottom
-                  : tokens.cardBottom);
+        // Smooth unfocused degradation: deep obsidian / clean porcelain without gray haze.
+        final topBase = widget.overlay
+            ? tokens.overlayFill
+            : (!isKey && !reduced
+                  ? (tokens.isDark
+                        ? const Color(0xD4151822)
+                        : const Color(0xEBFAFBFD))
+                  : (_hovered && isInteractive
+                        ? tokens.cardHoverTop
+                        : tokens.cardTop));
+        final bottomBase = widget.overlay
+            ? tokens.overlayFill.withValues(
+                alpha: (tokens.overlayFill.a * 0.94).clamp(0.0, 1.0),
+              )
+            : (!isKey && !reduced
+                  ? (tokens.isDark
+                        ? const Color(0xC811141D)
+                        : const Color(0xE0F2F4FA))
+                  : (_hovered && isInteractive
+                        ? tokens.cardHoverBottom
+                        : tokens.cardBottom));
 
         final topColor = Color.alphaBlend(
           tintColor.withValues(alpha: widget.accentTintAlpha),
@@ -705,7 +625,7 @@ class _MacGlassSurfaceState extends State<MacGlassSurface> {
                     ),
                 border: Border.all(
                   color: widget.borderColor ?? tokens.hairlineBorder,
-                  width: 0.9,
+                  width: 0.8,
                 ),
               ),
               padding: widget.padding,
@@ -1399,23 +1319,23 @@ class MacGlassSegmentedControl<T> extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(thumbRadius),
                     gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                       colors: tokens.isDark
-                          ? [
-                              Colors.white.withValues(alpha: 0.30),
-                              Colors.white.withValues(alpha: 0.12),
+                          ? const [
+                              Color(0xFF282E40),
+                              Color(0xFF1F2433),
                             ]
-                          : [
-                              Colors.white.withValues(alpha: 0.78),
-                              Colors.white.withValues(alpha: 0.44),
+                          : const [
+                              Color(0xFFFFFFFF),
+                              Color(0xFFFAFBFD),
                             ],
                     ),
                     border: Border.all(
                       color: tokens.isDark
-                          ? Colors.white.withValues(alpha: 0.36)
-                          : Colors.white.withValues(alpha: 0.85),
-                      width: 0.85,
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : const Color(0x140F172A),
+                      width: 0.8,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -1505,11 +1425,11 @@ class _MacGlassPillState extends State<MacGlassPill> {
     final tokens = MacGlassTokens.of(context);
     final reduced = MacWindowVisualState.reduceTransparency.value;
     final baseTop = tokens.isDark
-        ? Colors.white.withValues(alpha: _hovered ? 0.28 : 0.19)
-        : Colors.white.withValues(alpha: _hovered ? 0.64 : 0.46);
+        ? (_hovered ? const Color(0xD1252B3D) : const Color(0xB81D2231))
+        : (_hovered ? const Color(0xFAFFFFFF) : const Color(0xEBFFFFFF));
     final baseBottom = tokens.isDark
-        ? Colors.white.withValues(alpha: _hovered ? 0.14 : 0.07)
-        : Colors.white.withValues(alpha: _hovered ? 0.36 : 0.20);
+        ? (_hovered ? const Color(0xB81B202E) : const Color(0x9E141824))
+        : (_hovered ? const Color(0xE8F6F7FC) : const Color(0xD4F6F7FC));
     final fillTop = widget.accentTint != null
         ? Color.alphaBlend(widget.accentTint!.withValues(alpha: 0.18), baseTop)
         : baseTop;
@@ -1525,16 +1445,16 @@ class _MacGlassPillState extends State<MacGlassPill> {
       padding: widget.padding,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
           colors: [fillTop, fillBottom],
         ),
         borderRadius: BorderRadius.circular(MacGlassRadii.pill),
         border: Border.all(
           color: widget.accentTint != null
-              ? widget.accentTint!.withValues(alpha: 0.44)
+              ? widget.accentTint!.withValues(alpha: 0.40)
               : tokens.hairlineBorder,
-          width: 0.85,
+          width: 0.8,
         ),
         boxShadow: [
           BoxShadow(

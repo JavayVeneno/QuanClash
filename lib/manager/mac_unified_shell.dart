@@ -156,6 +156,7 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
               builder: (context, _) {
                 final railMargin = MacWindowVisualState.railMargin;
                 final railRadius = MacWindowVisualState.concentricRailRadius;
+                final tokens = MacGlassTokens.of(context);
                 final toolbarHeight =
                     railMargin + _macToolbarRowHeight + _macToolbarBottomPadding;
                 return Row(
@@ -174,9 +175,23 @@ class _MacUnifiedShellState extends ConsumerState<MacUnifiedShell> {
                         child: MacGlassSurface(
                           radius: railRadius,
                           blur: true,
-                          blurSigma: 18,
+                          blurSigma: 20,
                           shadow: true,
                           enableHoverSheen: true,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              tokens.sidebarWash,
+                              Color.lerp(
+                                tokens.sidebarWash,
+                                tokens.isDark
+                                    ? const Color(0xFF0A0C12)
+                                    : const Color(0xFFEEF1F8),
+                                tokens.isDark ? 0.20 : 0.25,
+                              )!,
+                            ],
+                          ),
                           child: _MacSidebar(
                             items: widget.items,
                             currentIndex: widget.currentIndex,

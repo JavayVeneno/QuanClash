@@ -360,7 +360,7 @@ void main() {
   );
 
   testWidgets(
-    'MacGlassTokens exposes translucent Pure Liquid Glass tokens and degrades under Reduce Transparency',
+    'MacGlassTokens keeps grounded canvas/cards, translucent chrome, and degrades under Reduce Transparency',
     (tester) async {
       late MacGlassTokens lightTokens;
       late MacGlassTokens darkTokens;
@@ -427,17 +427,30 @@ void main() {
         ),
       );
 
-      // Pure Liquid Glass window wash & content cards stay genuinely translucent.
-      expect(lightTokens.canvasWash.a, lessThan(0.35));
-      expect(darkTokens.canvasWash.a, lessThan(0.35));
-      expect(lightTokens.contentFill.a, lessThan(0.55));
-      expect(darkTokens.contentFill.a, lessThan(0.25));
+      // Grounded canvas & crisp high-contrast content cards prevent milky gray haze.
+      expect(lightTokens.canvasWash.a, greaterThanOrEqualTo(0.85));
+      expect(lightTokens.canvasWash.a, lessThan(1.0));
+      expect(darkTokens.canvasWash.a, greaterThanOrEqualTo(0.85));
+      expect(darkTokens.canvasWash.a, lessThan(1.0));
+      expect(lightTokens.contentFill.a, greaterThanOrEqualTo(0.95));
+      expect(darkTokens.contentFill.a, greaterThanOrEqualTo(0.92));
+      // Dark cards must use deep obsidian pigment, never low-alpha white fog.
+      expect(darkTokens.contentFill.computeLuminance(), lessThan(0.05));
+
+      // Floating navigation rail stays translucent Liquid Glass while overlays stay legible.
+      expect(darkTokens.sidebarWash.a, greaterThanOrEqualTo(0.70));
+      expect(darkTokens.sidebarWash.a, lessThan(0.90));
+      expect(lightTokens.sidebarWash.a, greaterThanOrEqualTo(0.75));
+      expect(lightTokens.sidebarWash.a, lessThan(0.95));
+      expect(darkTokens.overlayFill.a, greaterThanOrEqualTo(0.90));
+      expect(lightTokens.overlayFill.a, greaterThanOrEqualTo(0.90));
 
       // Accessibility Reduce Transparency & Pure OLED remain high-contrast opaque.
       expect(lightReduced.canvasWash.a, equals(1.0));
       expect(darkReduced.canvasWash.a, equals(1.0));
       expect(lightReduced.contentFill.a, equals(1.0));
       expect(darkReduced.contentFill.a, equals(1.0));
+      expect(oledTokens.canvasWash, equals(const Color(0xFF000000)));
       expect(oledTokens.contentFill.a, equals(1.0));
     },
   );
@@ -474,6 +487,13 @@ void main() {
                           child: const Text('LiquidChrome'),
                         ),
                         const SizedBox(height: 8),
+                        MacGlassSurface(
+                          blur: true,
+                          overlay: true,
+                          padding: const EdgeInsets.all(12),
+                          child: const Text('LiquidOverlay'),
+                        ),
+                        const SizedBox(height: 8),
                         MacContentSurface(
                           selected: true,
                           padding: const EdgeInsets.all(12),
@@ -504,6 +524,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('LiquidChrome'), findsOneWidget);
+          expect(find.text('LiquidOverlay'), findsOneWidget);
           expect(find.text('LiquidCard'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }

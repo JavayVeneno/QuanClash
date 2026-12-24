@@ -158,22 +158,27 @@ class _SettingsViewState extends State<SettingsView>
       title: l10n.settings,
       backgroundColor: Colors.transparent,
       body: DecoratedBox(
-        decoration: system.isMacOS
-            ? const BoxDecoration(color: Colors.transparent)
-            : BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: system.isMacOS
+                ? [
+                    SettingsPalette.pageGradientTop(context).withValues(
+                      alpha: context.glassPlain ? 0.0 : (isDark ? 0.55 : 0.75),
+                    ),
+                    Colors.transparent,
+                  ]
+                : [
                     SettingsPalette.pageGradientTop(context),
                     SettingsPalette.pageBackground(context),
                   ],
-                  stops: const [0, 0.45],
-                ),
-              ),
+            stops: const [0, 0.45],
+          ),
+        ),
         child: Stack(
           children: [
-            if (!system.isMacOS)
+            if (!context.glassPlain)
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(

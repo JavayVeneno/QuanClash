@@ -67,12 +67,12 @@ class MacPopoverPanelBody extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: tokens.isDark
                   ? [
-                      const Color(0x61161A2A),
-                      const Color(0x47101422),
+                      const Color(0xD9141722),
+                      const Color(0xE60F121B),
                     ]
                   : [
-                      const Color(0x78FFFFFF),
-                      const Color(0x4AF2F5FC),
+                      const Color(0xE6F8F9FD),
+                      const Color(0xF0F1F4FA),
                     ],
             ),
             border: Border.all(

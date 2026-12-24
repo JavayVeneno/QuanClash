@@ -139,6 +139,7 @@ class QuanXDialog extends StatelessWidget {
                 radius: MacGlassRadii.hero,
                 blur: true,
                 blurSigma: 20,
+                overlay: true,
                 enableHoverSheen: false,
                 child: dialogBody,
               )
@@ -210,6 +211,7 @@ class CommonDialog extends ConsumerWidget {
             radius: MacGlassRadii.hero,
             blur: true,
             blurSigma: 20,
+            overlay: true,
             enableHoverSheen: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,

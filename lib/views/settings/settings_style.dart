@@ -155,36 +155,35 @@ class SettingsIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (system.isMacOS) {
-      final tokens = MacGlassTokens.of(context);
-      final sfSymbol = MacSFSymbols.fromIconData(icon);
-      final ink = context.quanX.textSecondary;
-      return Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: tokens.sunkenWell,
-          borderRadius: BorderRadius.circular(size * 0.28),
-          border: Border.all(color: tokens.hairlineBorder, width: 0.75),
-        ),
-        child: Center(
-          child: sfSymbol != null
-              ? MacIcon(sfSymbol, fallback: icon, size: size * 0.5, color: ink)
-              : Icon(icon, size: size * 0.5, color: ink),
-        ),
-      );
-    }
+    final sfSymbol = system.isMacOS ? MacSFSymbols.fromIconData(icon) : null;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: SettingsPalette.soft(context),
         borderRadius: BorderRadius.circular(size * 0.28),
+        border: system.isMacOS
+            ? Border.all(
+                color: SettingsPalette.primary.withValues(
+                  alpha: SettingsPalette.isDark(context) ? 0.24 : 0.10,
+                ),
+                width: 0.75,
+              )
+            : null,
       ),
-      child: Icon(
-        icon,
-        size: size * 0.5,
-        color: SettingsPalette.primary,
+      child: Center(
+        child: sfSymbol != null
+            ? MacIcon(
+                sfSymbol,
+                fallback: icon,
+                size: size * 0.5,
+                color: SettingsPalette.primary,
+              )
+            : Icon(
+                icon,
+                size: size * 0.5,
+                color: SettingsPalette.primary,
+              ),
       ),
     );
   }
@@ -945,6 +944,7 @@ Future<T?> showSettingsModal<T>(
                       radius: MacGlassRadii.hero,
                       blur: true,
                       blurSigma: 20,
+                      overlay: true,
                       enableHoverSheen: false,
                       child: Material(
                         type: MaterialType.transparency,

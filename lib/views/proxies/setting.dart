@@ -310,7 +310,8 @@ class ProxiesSettingDialog extends StatelessWidget {
             ? MacGlassSurface(
                 radius: MacGlassRadii.hero,
                 blur: true,
-                blurSigma: 28,
+                blurSigma: 24,
+                overlay: true,
                 enableHoverSheen: false,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -323,20 +324,23 @@ class ProxiesSettingDialog extends StatelessWidget {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: MacGlassTokens.of(context).sunkenWell,
+                              color: DashboardPalette.primary.withValues(
+                                alpha: isDark ? 0.16 : 0.12,
+                              ),
                               borderRadius: BorderRadius.circular(9),
                               border: Border.all(
-                                color:
-                                    MacGlassTokens.of(context).hairlineBorder,
+                                color: DashboardPalette.primary.withValues(
+                                  alpha: isDark ? 0.24 : 0.10,
+                                ),
                                 width: 0.75,
                               ),
                             ),
-                            child: Center(
+                            child: const Center(
                               child: MacIcon(
                                 MacSFSymbols.sliders,
                                 fallback: QuanXIcons.slidersHorizontal,
                                 size: 16,
-                                color: quanX.textSecondary,
+                                color: DashboardPalette.primary,
                               ),
                             ),
                           ),

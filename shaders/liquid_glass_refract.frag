@@ -79,11 +79,11 @@ void main() {
 
   // Apple Liquid Glass vibrancy saturation & crisp contrast lift.
   float luma = dot(refracted, vec3(0.2126, 0.7152, 0.0722));
-  float satBoost = mix(1.06, uIsDark > 0.5 ? 1.48 : 1.40, uActive);
+  float satBoost = mix(1.04, uIsDark > 0.5 ? 1.18 : 1.15, uActive);
   vec3 vibrant = clamp(mix(vec3(luma), refracted, satBoost), 0.0, 1.0);
 
   // Subtle internal caustic lift right along the refracting bezel.
-  float caustic = curve * (uIsDark > 0.5 ? 0.055 : 0.065) * activeScale;
+  float caustic = curve * (uIsDark > 0.5 ? 0.022 : 0.032) * activeScale;
   vibrant = clamp(vibrant + vec3(caustic), 0.0, 1.0);
 
   fragColor = vec4(vibrant, sampleG.a);

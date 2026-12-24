@@ -1369,7 +1369,8 @@ class _MacAddAppDialogState extends State<_MacAddAppDialog> {
         child: MacGlassSurface(
           radius: MacGlassRadii.popover,
           blur: true,
-          blurSigma: 26,
+          blurSigma: 24,
+          overlay: true,
           enableHoverSheen: false,
           padding: const EdgeInsets.all(16),
           child: Column(

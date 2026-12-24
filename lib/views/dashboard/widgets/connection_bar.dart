@@ -145,98 +145,174 @@ class ConnectionHeroSurface extends StatelessWidget {
           final ctaColor = isStart
               ? const Color(0xFF34C759)
               : tokens.accent;
+          final heroTint = tokens.accent;
           final showRuntimePill = width >= 460;
+          final heroGradient = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: tokens.isDark
+                ? [
+                    Color.alphaBlend(
+                      heroTint.withValues(
+                        alpha: context.glassPlain ? 0.14 : 0.22,
+                      ),
+                      tokens.contentFill,
+                    ),
+                    Color.alphaBlend(
+                      heroTint.withValues(
+                        alpha: context.glassPlain ? 0.04 : 0.08,
+                      ),
+                      tokens.contentFill,
+                    ),
+                    Color.alphaBlend(
+                      heroTint.withValues(
+                        alpha: context.glassPlain ? 0.06 : 0.12,
+                      ),
+                      tokens.contentFill,
+                    ),
+                  ]
+                : [
+                    Color.alphaBlend(
+                      heroTint.withValues(alpha: 0.16),
+                      tokens.contentFill,
+                    ),
+                    Color.alphaBlend(
+                      heroTint.withValues(alpha: 0.05),
+                      tokens.contentFill,
+                    ),
+                    Color.alphaBlend(
+                      heroTint.withValues(alpha: 0.11),
+                      tokens.contentFill,
+                    ),
+                  ],
+            stops: const [0, 0.55, 1],
+          );
           return MacContentSurface(
             radius: MacGlassRadii.hero,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Row(
+            gradient: heroGradient,
+            borderColor: heroTint.withValues(
+              alpha: tokens.isDark ? 0.26 : 0.20,
+            ),
+            child: Stack(
               children: [
-                // Clear Liquid Glass primary Start/Stop pill with icon + label
-                Tooltip(
-                  message: actionLabel,
-                  child: MacGlassSurface(
-                    radius: 14,
-                    blur: true,
-                    blurSigma: 22,
-                    shadow: false,
-                    accentTint: ctaColor,
-                    accentTintAlpha: tokens.isDark ? 0.28 : 0.16,
-                    borderColor: ctaColor.withValues(alpha: 0.52),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    onTap: onToggle,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MacIcon(
-                          MacSFSymbols.power,
-                          fallback: isStart
-                              ? QuanXIcons.pause
-                              : QuanXIcons.play,
-                          size: 17,
-                          weight: 'semibold',
-                          color: ctaColor,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _HeroGridPainter(
+                        quanX.textTertiary.withValues(
+                          alpha: tokens.isDark ? 0.08 : 0.07,
                         ),
-                        const SizedBox(width: 7),
-                        Text(
-                          actionLabel,
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: ctaColor,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
+                  child: Row(
+                    children: [
+                      // High-contrast Liquid Glass primary Start/Stop CTA pill
+                      Tooltip(
+                        message: actionLabel,
+                        child: MacGlassSurface(
+                          radius: 14,
+                          blur: false,
+                          shadow: false,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              ctaColor,
+                              Color.lerp(
+                                ctaColor,
+                                isStart
+                                    ? const Color(0xFF28B84E)
+                                    : const Color(0xFF8B7BFF),
+                                0.35,
+                              )!,
+                            ],
+                          ),
+                          borderColor: Colors.white.withValues(alpha: 0.24),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          onTap: onToggle,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MacIcon(
+                                MacSFSymbols.power,
+                                fallback: isStart
+                                    ? QuanXIcons.pause
+                                    : QuanXIcons.play,
+                                size: 17,
+                                weight: 'semibold',
+                                color: Colors.white,
                               ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _StatusBlock(
-                    statusText: statusText,
-                    statusColor: statusColor,
-                    tagline: tagline,
-                    serviceRunning: serviceRunning,
-                    connected: connected,
-                  ),
-                ),
-                if (showRuntimePill) ...[
-                  const SizedBox(width: 16),
-                  MacGlassPill(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: connected
-                                ? const Color(0xFF34C759)
-                                : quanX.textTertiary,
+                              const SizedBox(width: 7),
+                              Text(
+                                actionLabel,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 7),
-                        Text(
-                          'mihomo · $runTime',
-                          style: macMonoStyle(
-                            Theme.of(context).textTheme.labelSmall,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: quanX.textPrimary,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _StatusBlock(
+                          statusText: statusText,
+                          statusColor: statusColor,
+                          tagline: tagline,
+                          serviceRunning: serviceRunning,
+                          connected: connected,
+                        ),
+                      ),
+                      if (showRuntimePill) ...[
+                        const SizedBox(width: 16),
+                        MacGlassPill(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: connected
+                                      ? const Color(0xFF34C759)
+                                      : quanX.textTertiary,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                'mihomo · $runTime',
+                                style: macMonoStyle(
+                                  Theme.of(context).textTheme.labelSmall,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: quanX.textPrimary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ],
             ),
           );

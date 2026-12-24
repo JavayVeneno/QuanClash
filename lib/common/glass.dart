@@ -173,34 +173,29 @@ class GlassBackdrop extends StatelessWidget {
             context,
             reduceTransparency: reduced,
           );
-          final pureGlass = !reduced && !context.glassPlain;
+          final layeredBackdrop = !reduced && !context.glassPlain;
           return Stack(
             fit: StackFit.expand,
             children: [
-              // Translucent Pure Liquid Glass wash over native AppKit behind-window vibrancy.
-              if (pureGlass)
+              // Grounded obsidian / porcelain canvas over native AppKit
+              // underWindowBackground vibrancy so content retains deep contrast.
+              if (layeredBackdrop)
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                       colors: tokens.isDark
                           ? [
+                              const Color(0xE80E1118),
                               tokens.canvasWash,
-                              const Color(0x3D14182B),
-                              const Color(0x47101322),
+                              const Color(0xEE090B10),
                             ]
                           : [
-                              const Color(0x4DFFFFFF),
+                              const Color(0xEBF5F6FB),
                               tokens.canvasWash,
-                              const Color(0x33EEF2FF),
+                              const Color(0xF0ECEEF6),
                             ],
-                    ),
-                    border: Border.all(
-                      color: tokens.isDark
-                          ? const Color(0x2EFFFFFF)
-                          : const Color(0x8CFFFFFF),
-                      width: 0.75,
                     ),
                   ),
                 )
