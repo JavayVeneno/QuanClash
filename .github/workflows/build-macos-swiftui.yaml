@@ -38,6 +38,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.5'
+          cache-dependency-path: core/go.sum
 
       - name: Run Swift unit tests
         working-directory: macos-swiftui

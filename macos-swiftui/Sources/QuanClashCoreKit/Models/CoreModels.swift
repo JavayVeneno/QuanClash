@@ -713,28 +713,49 @@ public enum TrafficFormatter {
 }
 
 public enum RegionClassifier {
-    private static let patterns: [(region: String, keywords: [String])] = [
-        ("香港", ["香港", "hk", "hong kong", "hongkong", "🇭🇰"]),
-        ("台湾", ["台湾", "台灣", "tw", "taiwan", "台北", "🇹🇼"]),
-        ("日本", ["日本", "jp", "japan", "tokyo", "osaka", "东京", "大阪", "🇯🇵"]),
-        ("新加坡", ["新加坡", "狮城", "sg", "singapore", "🇸🇬"]),
-        ("美国", ["美国", "美國", "us", "usa", "united states", "silicon", "los angeles", "san jose", "seattle", "🇺🇸"]),
-        ("韩国", ["韩国", "韓國", "kr", "korea", "seoul", "首尔", "🇰🇷"]),
-        ("英国", ["英国", "英國", "uk", "gb", "britain", "london", "伦敦", "🇬🇧"]),
-        ("德国", ["德国", "德國", "de", "germany", "frankfurt", "法兰克福", "🇩🇪"]),
-        ("加拿大", ["加拿大", "ca", "canada", "toronto", "vancouver", "🇨🇦"]),
-        ("澳大利亚", ["澳洲", "澳大利亚", "au", "australia", "sydney", "🇦🇺"]),
-        ("荷兰", ["荷兰", "nl", "netherlands", "amsterdam", "🇳🇱"]),
-        ("法国", ["法国", "fr", "france", "paris", "🇫🇷"]),
+    private static let patterns: [(region: String, substrings: [String], isoCodes: [String])] = [
+        ("香港", ["香港", "hong kong", "hongkong", "🇭🇰"], ["hk"]),
+        ("台湾", ["台湾", "台灣", "taiwan", "台北", "🇹🇼"], ["tw"]),
+        ("日本", ["日本", "japan", "tokyo", "osaka", "东京", "大阪", "🇯🇵"], ["jp"]),
+        ("新加坡", ["新加坡", "狮城", "singapore", "🇸🇬"], ["sg"]),
+        ("澳大利亚", ["澳洲", "澳大利亚", "australia", "sydney", "🇦🇺"], ["au"]),
+        ("美国", ["美国", "美國", "united states", "silicon", "los angeles", "san jose", "seattle", "🇺🇸"], ["us", "usa"]),
+        ("韩国", ["韩国", "韓國", "korea", "seoul", "首尔", "🇰🇷"], ["kr"]),
+        ("英国", ["英国", "英國", "britain", "london", "伦敦", "🇬🇧"], ["uk", "gb"]),
+        ("德国", ["德国", "德國", "germany", "frankfurt", "法兰克福", "🇩🇪"], ["de"]),
+        ("加拿大", ["加拿大", "canada", "toronto", "vancouver", "🇨🇦"], ["ca"]),
+        ("荷兰", ["荷兰", "netherlands", "amsterdam", "🇳🇱"], ["nl"]),
+        ("法国", ["法国", "france", "paris", "🇫🇷"], ["fr"]),
     ]
 
     public static func classify(_ name: String) -> String {
         let lower = name.lowercased()
+        let tokens = asciiLetterTokens(in: lower)
         for entry in patterns {
-            if entry.keywords.contains(where: { lower.contains($0) }) {
+            if entry.substrings.contains(where: { lower.contains($0) }) {
+                return entry.region
+            }
+            if entry.isoCodes.contains(where: { tokens.contains($0) }) {
                 return entry.region
             }
         }
         return "其他"
+    }
+
+    private static func asciiLetterTokens(in text: String) -> Set<String> {
+        var tokens = Set<String>()
+        var current = ""
+        for scalar in text.unicodeScalars {
+            if (scalar.value >= 97 && scalar.value <= 122) {
+                current.unicodeScalars.append(scalar)
+            } else if !current.isEmpty {
+                tokens.insert(current)
+                current.removeAll(keepingCapacity: true)
+            }
+        }
+        if !current.isEmpty {
+            tokens.insert(current)
+        }
+        return tokens
     }
 }

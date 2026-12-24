@@ -67,6 +67,8 @@ final class CoreKitTests: XCTestCase {
         XCTAssertEqual(RegionClassifier.classify("🇭🇰 Hong Kong 01"), "香港")
         XCTAssertEqual(RegionClassifier.classify("Tokyo BGP 03"), "日本")
         XCTAssertEqual(RegionClassifier.classify("SG-Direct"), "新加坡")
+        XCTAssertEqual(RegionClassifier.classify("US-West 01"), "美国")
+        XCTAssertEqual(RegionClassifier.classify("Australia Sydney"), "澳大利亚")
         XCTAssertEqual(RegionClassifier.classify("Custom Node"), "其他")
         XCTAssertEqual(TrafficFormatter.duration(3661), "01:01:01")
     }

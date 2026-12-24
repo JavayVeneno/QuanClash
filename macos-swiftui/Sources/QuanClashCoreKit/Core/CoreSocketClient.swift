@@ -35,7 +35,7 @@ public enum CoreClientError: LocalizedError {
 
 /// Manages the local loopback `NWListener`, spawns `QuanClashCore <port>`,
 /// and multiplexes 4-byte length-prefixed JSON-RPC frames with push events.
-public final class CoreSocketClient {
+public final class CoreSocketClient: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.quanclash.core.ipc")
     private var listener: NWListener?
     private var connection: NWConnection?
