@@ -20,11 +20,13 @@ struct MainShellView: View {
                             )
                             p.sidebarTint
                         }
+                        .ignoresSafeArea(.all, edges: .top)
                     )
                     .overlay(alignment: .trailing) {
                         Rectangle()
                             .fill(p.hairline)
                             .frame(width: 0.6)
+                            .ignoresSafeArea(.all, edges: .top)
                     }
 
                 // Main Content Column
@@ -43,8 +45,10 @@ struct MainShellView: View {
                             endRadius: 520
                         )
                     }
+                    .ignoresSafeArea(.all, edges: .top)
                 )
             }
+            .ignoresSafeArea(.all, edges: .top)
 
             if state.showCommandPalette {
                 CommandPaletteView(state: state)
@@ -83,6 +87,7 @@ struct MainShellView: View {
                 .allowsHitTesting(false)
             }
         }
+        .ignoresSafeArea(.all, edges: .top)
         .background(WindowConfigurator(isDark: p.isDark))
         .preferredColorScheme(state.themeMode.preferredColorScheme)
     }
@@ -91,7 +96,7 @@ struct MainShellView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer().frame(height: 36)
+            Spacer().frame(height: 44)
 
             HStack(spacing: 10) {
                 QuanClashBrandIcon(accent: p.accent, size: 32)
@@ -345,8 +350,8 @@ struct MainShellView: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 20)
-        .frame(height: 50)
-        .background(p.topbarBackground)
+        .frame(height: 52)
+        .background(p.topbarBackground.ignoresSafeArea(.all, edges: .top))
         .overlay(alignment: .bottom) {
             Rectangle().fill(p.hairline).frame(height: 0.6)
         }

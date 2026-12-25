@@ -10,6 +10,7 @@ struct QuanClashApp: App {
             MainShellView(state: appDelegate.state) {
                 appDelegate.toggleMenuPopover()
             }
+            .ignoresSafeArea(.all, edges: .top)
             .frame(minWidth: 1000, minHeight: 660)
             .onOpenURL { url in
                 appDelegate.state.handleIncomingURL(url)

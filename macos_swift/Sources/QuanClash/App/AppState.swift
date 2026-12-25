@@ -519,12 +519,12 @@ final class AppState {
     @discardableResult
     func importLocalYAMLFile(from fileURL: URL, customLabel: String? = nil) -> Bool {
         do {
-            let content = try String(contentsOf: fileURL, encoding: .utf8)
-            let parsed = ClashConfigParser.parse(yaml: content)
-            guard !parsed.nodes.isEmpty || !parsed.groups.isEmpty else {
-                showToast("文件未包含有效的 Clash proxies 或 proxy-groups", isError: true)
+            let rawContent = try String(contentsOf: fileURL, encoding: .utf8)
+            guard let content = ClashConfigParser.normalizeSubscriptionPayload(rawContent) else {
+                showToast("文件未包含有效的 Clash / Mihomo 配置或节点列表", isError: true)
                 return false
             }
+            let parsed = ClashConfigParser.parse(yaml: content)
 
             let id = UUID()
             let name = (customLabel?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)

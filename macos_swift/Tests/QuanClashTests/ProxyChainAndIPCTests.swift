@@ -559,4 +559,74 @@ proxy-groups:
     #expect(didTimeout)
 }
 
+@Test func clashConfigParserHandlesSameIndentListsFourSpaceIndentBOMAndNestedMaps() {
+    let yaml = "\u{FEFF}proxies:\n" + """
+        - name: HK-01
+          type: vmess
+          server: 1.2.3.4
+          port: 443
+          ws-opts:
+            path: /ws
+            headers:
+              type: bogus-nested-type
+              name: bogus-nested-name
+        - name: JP-01
+          type: trojan
+          server: 5.6.7.8
+          port: 443
+    proxy-groups:
+        - name: Proxy
+          type: select
+          proxies:
+          - HK-01
+          - JP-01
+    """
+    let parsed = ClashConfigParser.parse(yaml: yaml)
+    #expect(parsed.nodes.count == 2)
+    #expect(parsed.nodes[0].name == "HK-01")
+    #expect(parsed.nodes[0].protocolName == "vmess")
+    #expect(parsed.groups.count == 1)
+    #expect(parsed.groups[0].name == "Proxy")
+    #expect(parsed.groups[0].memberNames == ["HK-01", "JP-01"])
+}
+
+@Test func subscriptionNormalizerHandlesProviderOnlyBase64YAMLAndURILists() {
+    let providerOnly = """
+    mixed-port: 7890
+    proxy-providers:
+      airport:
+        type: http
+        url: https://example.com/sub
+    proxy-groups:
+      - name: Auto
+        type: url-test
+        use:
+          - airport
+    """
+    #expect(ClashConfigParser.normalizeSubscriptionPayload(providerOnly) != nil)
+
+    // Base64-encoded Clash YAML
+    let b64Yaml = Data(providerOnly.utf8).base64EncodedString()
+    #expect(ClashConfigParser.normalizeSubscriptionPayload(b64Yaml) != nil)
+
+    // Base64-encoded trojan + ss + hysteria2 URI list
+    let uriList = """
+    trojan://secretpass@hk.example.com:443?sni=hk.example.com#HongKong-01
+    hysteria2://hy2pass@jp.example.com:8443?sni=jp.example.com&insecure=1#Tokyo-01
+    ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ=@sg.example.com:8388#Singapore-01
+    """
+    let b64URIs = Data(uriList.utf8).base64EncodedString()
+    let normalized = ClashConfigParser.normalizeSubscriptionPayload(b64URIs)
+    #expect(normalized != nil)
+    let parsed = ClashConfigParser.parse(yaml: normalized ?? "")
+    #expect(parsed.nodes.count == 3)
+    #expect(parsed.nodes.map(\.name).contains("HongKong-01"))
+    #expect(parsed.nodes.map(\.name).contains("Tokyo-01"))
+    #expect(parsed.nodes.map(\.name).contains("Singapore-01"))
+    #expect(parsed.groups.count == 2)
+
+    // HTML page should still be rejected
+    #expect(ClashConfigParser.normalizeSubscriptionPayload("<!DOCTYPE html><html><body>Login</body></html>") == nil)
+}
+
 #endif

@@ -11,6 +11,7 @@ enum SubscriptionFetchError: LocalizedError {
     case invalidURL
     case httpError(Int)
     case emptyResponse
+    case htmlResponse
     case invalidYAML
 
     var errorDescription: String? {
@@ -18,6 +19,7 @@ enum SubscriptionFetchError: LocalizedError {
         case .invalidURL: return "订阅链接格式无效（需要 http:// 或 https://）"
         case .httpError(let code): return "订阅服务器返回 HTTP \(code)"
         case .emptyResponse: return "订阅响应内容为空"
+        case .htmlResponse: return "订阅链接返回了网页（HTML），请检查订阅是否失效、被拦截或需要额外参数"
         case .invalidYAML: return "返回内容不是有效的 Clash / Mihomo YAML 配置"
         }
     }
@@ -72,6 +74,8 @@ enum NetworkDiagnostics {
     }
 
     /// Downloads a real remote Clash subscription over HTTPS and decodes `Subscription-Userinfo`.
+    /// Uses the same primary `mihomo/` + `clash-verge` UA as Flutter QuanClash, with fallback
+    /// UAs and automatic Base64 / URI-list normalization so airport `?mode=auto` endpoints succeed.
     static func fetchSubscription(urlString: String) async throws -> FetchedSubscriptionResult {
         guard let url = URL(string: urlString.trimmingCharacters(in: .whitespacesAndNewlines)),
               let scheme = url.scheme?.lowercased(),
@@ -79,24 +83,54 @@ enum NetworkDiagnostics {
             throw SubscriptionFetchError.invalidURL
         }
 
-        var request = URLRequest(url: url, timeoutInterval: 18)
-        request.setValue("clash.meta/v1.19 QuanClash/2.0", forHTTPHeaderField: "User-Agent")
+        let candidateUAs = [
+            "mihomo/1.10.0 QuanClash/v0.1.0 clash-verge Platform/macos",
+            "clash-verge/v2.2.3",
+            "ClashMetaForAndroid/2.11.5.Meta",
+        ]
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw SubscriptionFetchError.httpError(http.statusCode)
+        var lastHTTP: HTTPURLResponse?
+        var lastRawText: String = ""
+
+        for ua in candidateUAs {
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.setValue(ua, forHTTPHeaderField: "User-Agent")
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let http = response as? HTTPURLResponse
+            lastHTTP = http
+            if let http, !(200...299).contains(http.statusCode) {
+                throw SubscriptionFetchError.httpError(http.statusCode)
+            }
+            let rawText = (String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? "")
+                .replacingOccurrences(of: "\u{FEFF}", with: "")
+            let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                continue
+            }
+            lastRawText = trimmed
+
+            if let normalizedYAML = ClashConfigParser.normalizeSubscriptionPayload(trimmed) {
+                return buildFetchedResult(yaml: normalizedYAML, url: url, http: http)
+            }
         }
-        guard let text = String(data: data, encoding: .utf8),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+
+        if lastRawText.isEmpty {
             throw SubscriptionFetchError.emptyResponse
         }
-
-        let parsed = ClashConfigParser.parse(yaml: text)
-        if parsed.nodes.isEmpty && parsed.groups.isEmpty {
-            throw SubscriptionFetchError.invalidYAML
+        let lowerHead = String(lastRawText.prefix(256)).lowercased()
+        if lowerHead.contains("<!doctype html") || lowerHead.contains("<html") {
+            throw SubscriptionFetchError.htmlResponse
         }
+        throw SubscriptionFetchError.invalidYAML
+    }
 
-        let http = response as? HTTPURLResponse
+    private static func buildFetchedResult(
+        yaml: String,
+        url: URL,
+        http: HTTPURLResponse?
+    ) -> FetchedSubscriptionResult {
         let userInfoHeader = http?.value(forHTTPHeaderField: "Subscription-Userinfo")
             ?? http?.value(forHTTPHeaderField: "subscription-userinfo")
         let userInfo = ClashConfigParser.parseSubscriptionUserInfo(userInfoHeader)
@@ -115,7 +149,7 @@ enum NetworkDiagnostics {
             suggestedName = url.host
         }
 
-        return FetchedSubscriptionResult(yaml: text, suggestedName: suggestedName, userInfo: userInfo)
+        return FetchedSubscriptionResult(yaml: yaml, suggestedName: suggestedName, userInfo: userInfo)
     }
 
     /// Real HTTPS connectivity latency probe (`https://www.gstatic.com/generate_204`).
