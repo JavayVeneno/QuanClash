@@ -294,15 +294,17 @@ enum ProxyChainYAMLGenerator {
                 "  enhanced-mode: fake-ip",
                 "  fake-ip-range: 198.18.0.1/16",
                 "  default-nameserver:",
+                "    - system",
                 "    - 223.5.5.5",
                 "    - 119.29.29.29",
+                "  proxy-server-nameserver:",
+                "    - system",
+                "    - https://223.5.5.5/dns-query",
+                "    - https://1.12.12.12/dns-query",
                 "  nameserver:",
-                "    - 223.5.5.5",
-                "    - 119.29.29.29",
-                "    - https://doh.pub/dns-query",
-                "  fallback:",
-                "    - https://1.1.1.1/dns-query",
-                "    - https://dns.google/dns-query",
+                "    - system",
+                "    - https://223.5.5.5/dns-query",
+                "    - https://1.12.12.12/dns-query",
             ])
         }
 

@@ -717,8 +717,10 @@ proxy-groups:
     #expect(!runtimeLines.contains("port: 7890"))
     #expect(!runtimeLines.contains("socks-port: 7891"))
 
-    // Must inject default DNS block when missing
+    // Must inject default DNS block with proxy-server-nameserver + system/IP-DoH when missing
     #expect(runtimeYAML.contains("\ndns:\n  enable: true"))
+    #expect(runtimeYAML.contains("proxy-server-nameserver:"))
+    #expect(runtimeYAML.contains("https://223.5.5.5/dns-query"))
 
     // Must clone bare-dash exit proxy and inject chain into bare-dash select group
     #expect(runtimeYAML.contains("name: \"新建链 1\""))
