@@ -689,13 +689,14 @@ proxy-groups:
     )
 
     // Must neutralize conflicting legacy ports so ReCreateMixed(7890) never collides with ReCreateHTTP(7890)
-    #expect(runtimeYAML.contains("mixed-port: 7890"))
-    #expect(runtimeYAML.contains("port: 0"))
-    #expect(runtimeYAML.contains("socks-port: 0"))
-    #expect(runtimeYAML.contains("redir-port: 0"))
-    #expect(runtimeYAML.contains("external-controller: \"\""))
-    #expect(!runtimeYAML.contains("port: 7890\n"))
-    #expect(!runtimeYAML.contains("socks-port: 7891"))
+    let runtimeLines = runtimeYAML.components(separatedBy: .newlines)
+    #expect(runtimeLines.contains("mixed-port: 7890"))
+    #expect(runtimeLines.contains("port: 0"))
+    #expect(runtimeLines.contains("socks-port: 0"))
+    #expect(runtimeLines.contains("redir-port: 0"))
+    #expect(runtimeLines.contains("external-controller: \"\""))
+    #expect(!runtimeLines.contains("port: 7890"))
+    #expect(!runtimeLines.contains("socks-port: 7891"))
 
     // Must inject default DNS block when missing
     #expect(runtimeYAML.contains("\ndns:\n  enable: true"))
