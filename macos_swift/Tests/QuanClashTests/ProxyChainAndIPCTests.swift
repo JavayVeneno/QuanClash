@@ -526,6 +526,25 @@ proxy-groups:
         guard readOK else { return }
         if let reqObj = try? JSONSerialization.jsonObject(with: reqBuf) as? [String: Any],
            let id = reqObj["id"] as? String {
+            // First emit a `loaded` push event whose `data` is a primitive String (matches core/hub.go DefaultProviderLoadedHook).
+            // Previously this crashed `JSONSerialization.data(withJSONObject:)` with an uncaught Obj-C NSInvalidArgumentException!
+            let pushObj: [String: Any] = [
+                "id": "",
+                "method": "message",
+                "code": 0,
+                "data": ["type": "loaded", "data": "🌐 默认代理"]
+            ]
+            if let pushData = try? JSONSerialization.data(withJSONObject: pushObj) {
+                var pushLenLE = UInt32(pushData.count).littleEndian
+                var pushFrame = Data(bytes: &pushLenLE, count: 4)
+                pushFrame.append(pushData)
+                pushFrame.withUnsafeBytes { ptr in
+                    if let base = ptr.baseAddress {
+                        _ = Darwin.write(fd, base, pushFrame.count)
+                    }
+                }
+            }
+
             let respObj: [String: Any] = ["id": id, "method": "getVersion", "code": 0, "data": "v1.19.test"]
             if let respData = try? JSONSerialization.data(withJSONObject: respObj) {
                 var respLenLE = UInt32(respData.count).littleEndian

@@ -91,7 +91,11 @@ final class CoreIPCClient: @unchecked Sendable {
         let outPipe = Pipe()
         outPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
-            guard !chunk.isEmpty, let self else { return }
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let self else { return }
             if let text = String(data: chunk, encoding: .utf8) {
                 self.appendStderr(text)
             }
@@ -101,7 +105,11 @@ final class CoreIPCClient: @unchecked Sendable {
         let errPipe = Pipe()
         errPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
-            guard !chunk.isEmpty, let self else { return }
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            guard let self else { return }
             if let text = String(data: chunk, encoding: .utf8) {
                 self.appendStderr(text)
             }
@@ -294,7 +302,8 @@ final class CoreIPCClient: @unchecked Sendable {
             payload["data"] = data
         }
 
-        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []) else {
+        guard JSONSerialization.isValidJSONObject(payload),
+              let jsonData = try? JSONSerialization.data(withJSONObject: payload, options: []) else {
             throw CoreIPCError.encodingFailed
         }
 
@@ -476,8 +485,19 @@ final class CoreIPCClient: @unchecked Sendable {
         if id.isEmpty {
             if let dataObj = obj["data"] as? [String: Any],
                let type = dataObj["type"] as? String {
-                let raw = (try? JSONSerialization.data(withJSONObject: dataObj["data"] ?? [:]))
-                    .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+                let inner = dataObj["data"]
+                let raw: String
+                if let str = inner as? String {
+                    raw = str
+                } else if let inner, JSONSerialization.isValidJSONObject(inner),
+                          let bytes = try? JSONSerialization.data(withJSONObject: inner),
+                          let encoded = String(data: bytes, encoding: .utf8) {
+                    raw = encoded
+                } else if let inner {
+                    raw = "\(inner)"
+                } else {
+                    raw = "{}"
+                }
                 onEvent?(CorePushEvent(type: type, rawJSON: raw))
             }
             return
