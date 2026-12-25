@@ -353,16 +353,19 @@ final class AppState {
                 for exitName in chain.exitNodes {
                     let copyName = chain.exitCopyName(for: exitName)
                     let src = nodeMap[exitName]
+                    let isDirectChainName = (copyName == chain.groupName)
                     nodeMap[copyName] = ProxyNodeItem(
                         name: copyName,
-                        protocolName: src?.protocolName ?? "ChainExit",
+                        protocolName: isDirectChainName
+                            ? "ProxyChain · \(chain.entryNodes.count)→\(chain.exitNodes.count)"
+                            : (src?.protocolName ?? "ChainExit"),
                         server: src?.server,
                         port: src?.port,
                         supportsUdp: src?.supportsUdp ?? true,
                         existingDialer: chain.entryGroupName,
-                        regionId: src?.regionId ?? "other",
-                        regionLabel: src?.regionLabel ?? "其他地区",
-                        regionFlag: src?.regionFlag,
+                        regionId: isDirectChainName ? "chain" : (src?.regionId ?? "other"),
+                        regionLabel: isDirectChainName ? "链式代理" : (src?.regionLabel ?? "其他地区"),
+                        regionFlag: isDirectChainName ? nil : src?.regionFlag,
                         isProvider: false,
                         isChain: true
                     )
@@ -458,7 +461,13 @@ final class AppState {
     }
 
     private func buildMergedYAML(baseYAML: String, chains: [ProxyChainModel]) -> String {
-        ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: baseYAML, chains: chains)
+        ProxyChainYAMLGenerator.prepareRuntimeYAML(
+            baseYAML: baseYAML,
+            chains: chains,
+            mixedPort: mixedPort,
+            outboundMode: outboundMode,
+            enableDefaultDNS: true
+        )
     }
 
     // MARK: - Profile Operations (All Real Actions)
@@ -834,6 +843,15 @@ final class AppState {
     }
 
     private func measureBatchDelays(_ names: [String]) async -> Int {
+        if coreConnected && !coreHasActiveConfig, let active = activeProfile {
+            await applyActiveProfileToCore(selectedMap: active.selectedMap)
+        }
+        if coreConnected && !coreHasActiveConfig {
+            let reason = coreErrorMessage ?? "内核尚未成功加载当前配置"
+            showToast("测速失败：\(reason)", isError: true)
+            return 0
+        }
+
         for name in names {
             nodeDelays[name] = 0
         }
@@ -841,7 +859,7 @@ final class AppState {
         await withTaskGroup(of: (String, Int).self) { group in
             for name in names {
                 let node = allNodesByName[name]
-                let useCore = coreConnected
+                let useCore = coreConnected && coreHasActiveConfig
                 let ipcClient = ipc
                 group.addTask {
                     if useCore {
@@ -850,9 +868,9 @@ final class AppState {
                             encodable: CoreTestDelayParams(
                                 proxyName: name,
                                 testUrl: "https://www.gstatic.com/generate_204",
-                                timeout: 4000
+                                timeout: 5000
                             ),
-                            timeoutSeconds: 6.0
+                            timeoutSeconds: 8.0
                         ),
                            let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
                            let str = outer["data"] as? String,
@@ -862,7 +880,7 @@ final class AppState {
                         }
                         return (name, -1)
                     } else if let host = node?.server, let port = node?.port, !host.isEmpty {
-                        let ms = await NetworkDiagnostics.tcpConnectLatencyMs(host: host, port: port, timeoutMs: 2200)
+                        let ms = await NetworkDiagnostics.tcpConnectLatencyMs(host: host, port: port, timeoutMs: 2500)
                         return (name, ms)
                     } else {
                         return (name, -1)
@@ -1104,8 +1122,8 @@ final class AppState {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.coreConnected = connected
-                self.isServiceRunning = connected
                 if !connected {
+                    self.isServiceRunning = false
                     self.coreHasActiveConfig = false
                     self.currentDownloadBps = 0
                     self.currentUploadBps = 0
@@ -1128,69 +1146,106 @@ final class AppState {
         coreBinaryPath = binaryURL.path
         coreErrorMessage = nil
         Task {
-            do {
-                try await ipc.start(coreBinaryURL: binaryURL)
-                _ = try await ipc.invokeJSONString(
-                    method: .initClash,
-                    encodable: CoreInitParams(homeDir: storage.baseDirectory.path, version: 1)
-                )
-                if let verData = try? await ipc.invoke(method: .getVersion),
-                   let obj = try? JSONSerialization.jsonObject(with: verData) as? [String: Any],
-                   let ver = obj["data"] as? String, !ver.isEmpty {
-                    coreVersion = ver
-                }
-                coreConnected = true
-                uptimeSeconds = 0
-
-                if let active = activeProfile {
-                    if let yaml = storage.readYAML(for: active) {
-                        let validChains = active.chainsEnabled
-                            ? allChains.filter { $0.profileId == active.id && $0.enabled && !$0.entryNodes.isEmpty && !$0.exitNodes.isEmpty }
-                            : []
-                        storage.writeActiveCoreConfig(buildMergedYAML(baseYAML: yaml, chains: validChains))
-                    }
-                    await applyActiveProfileToCore(selectedMap: active.selectedMap)
-                }
-
-                _ = try? await ipc.invoke(method: .startListener)
-                isServiceRunning = true
-                showToast("已连接 QuanClashCore (\(coreVersion))")
-            } catch {
-                coreConnected = false
-                coreHasActiveConfig = false
-                isServiceRunning = false
-                coreErrorMessage = error.localizedDescription
-                showToast(error.localizedDescription, isError: true)
-            }
+            await startAndInitializeCore(binaryURL: binaryURL)
         }
     }
 
+    @discardableResult
+    private func startAndInitializeCore(binaryURL: URL) async -> Bool {
+        do {
+            // Ensure bundled GeoIP / GeoSite / ASN databases exist in homeDir before mihomo starts
+            storage.installBundledGeoFilesIfNeeded()
+            try await ipc.start(coreBinaryURL: binaryURL)
+            _ = try await ipc.invokeJSONString(
+                method: .initClash,
+                encodable: CoreInitParams(homeDir: storage.baseDirectory.path, version: 1)
+            )
+            if let verData = try? await ipc.invoke(method: .getVersion),
+               let obj = try? JSONSerialization.jsonObject(with: verData) as? [String: Any],
+               let ver = obj["data"] as? String, !ver.isEmpty {
+                coreVersion = ver
+            }
+            coreConnected = true
+            uptimeSeconds = 0
+
+            if let active = activeProfile {
+                if let yaml = storage.readYAML(for: active) {
+                    let validChains = active.chainsEnabled
+                        ? allChains.filter { $0.profileId == active.id && $0.enabled && !$0.entryNodes.isEmpty && !$0.exitNodes.isEmpty }
+                        : []
+                    storage.writeActiveCoreConfig(buildMergedYAML(baseYAML: yaml, chains: validChains))
+                }
+                await applyActiveProfileToCore(selectedMap: active.selectedMap)
+            } else {
+                isServiceRunning = false
+                showToast("已连接 QuanClashCore (\(coreVersion))，请先导入配置")
+            }
+            return true
+        } catch {
+            coreConnected = false
+            coreHasActiveConfig = false
+            isServiceRunning = false
+            coreErrorMessage = error.localizedDescription
+            showToast(error.localizedDescription, isError: true)
+            return false
+        }
+    }
+
+    func reloadActiveCoreConfig() {
+        if !coreConnected {
+            bootCoreIfAvailable()
+            return
+        }
+        rebuildActiveProfileGraph()
+    }
+
     /// Synchronously applies the active profile's `config.yaml` via `setupConfig`, checks Go's
-    /// returned error string, then syncs runtime `updateConfig` (ports/mode/TUN), AppFlow rules,
-    /// and live group selections.
+    /// returned error string, syncs runtime `updateConfig` (ports/mode/TUN), ensures proxy
+    /// listeners are actually started (`startListener`), then syncs AppFlow & live selections.
     private func applyActiveProfileToCore(selectedMap: [String: String]) async {
         guard coreConnected else { return }
+        storage.installBundledGeoFilesIfNeeded()
         let params = CoreSetupParams(
             selectedMap: selectedMap,
             testURL: ProxyChainYAMLGenerator.defaultTestURL
         )
         do {
-            let raw = try await ipc.invokeJSONString(method: .setupConfig, encodable: params, timeoutSeconds: 12.0)
+            let raw = try await ipc.invokeJSONString(method: .setupConfig, encodable: params, timeoutSeconds: 20.0)
             if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
                let errMsg = outer["data"] as? String, !errMsg.isEmpty {
+                coreHasActiveConfig = false
+                isServiceRunning = false
                 coreErrorMessage = "配置加载失败：\(errMsg)"
                 showToast("内核配置解析失败：\(errMsg)", isError: true)
                 return
             }
             coreHasActiveConfig = true
             coreErrorMessage = nil
-            await pushCoreUpdateConfigAsync()
+            _ = await pushCoreUpdateConfigAsync()
+            let started = await startCoreListeners()
+            isServiceRunning = started
             syncAppFlowRulesToCore()
             await syncLiveProxySelectionsFromCore()
         } catch {
+            coreHasActiveConfig = false
+            isServiceRunning = false
             coreErrorMessage = error.localizedDescription
             showToast("同步配置到内核失败：\(error.localizedDescription)", isError: true)
         }
+    }
+
+    @discardableResult
+    private func startCoreListeners() async -> Bool {
+        guard coreConnected, coreHasActiveConfig else { return false }
+        if let raw = try? await ipc.invoke(method: .startListener, timeoutSeconds: 8.0),
+           let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+           let ok = outer["data"] as? Bool {
+            if !ok {
+                coreErrorMessage = "代理监听端口 \(mixedPort) 启动失败（可能被其他进程占用或权限不足）"
+            }
+            return ok
+        }
+        return false
     }
 
     private func syncLiveProxySelectionsFromCore() async {
@@ -1282,23 +1337,60 @@ final class AppState {
             showToast("未检测到 QuanClashCore 内核二进制，请在「设置 → 内核与 DNS」挂载内核", isError: true)
             return
         }
-        isServiceRunning.toggle()
+        guard coreHasActiveConfig else {
+            if let active = activeProfile {
+                Task { await applyActiveProfileToCore(selectedMap: active.selectedMap) }
+            } else {
+                showToast("请先在「配置」中导入订阅或本地 YAML 配置文件", isError: true)
+            }
+            return
+        }
+        let targetRunning = !isServiceRunning
         Task {
-            _ = try? await ipc.invoke(method: isServiceRunning ? .startListener : .stopListener)
+            if targetRunning {
+                let ok = await startCoreListeners()
+                isServiceRunning = ok
+                if ok {
+                    uptimeSeconds = 0
+                    showToast("代理服务已启动（端口 \(mixedPort)）")
+                } else {
+                    showToast("代理服务启动失败，请检查端口 \(mixedPort) 或配置状态", isError: true)
+                }
+            } else {
+                _ = try? await ipc.invoke(method: .stopListener)
+                isServiceRunning = false
+                currentDownloadBps = 0
+                currentUploadBps = 0
+                showToast("代理服务已暂停")
+            }
         }
-        if !isServiceRunning {
-            currentDownloadBps = 0
-            currentUploadBps = 0
-        } else {
-            uptimeSeconds = 0
-        }
-        showToast(isServiceRunning ? "代理服务已启动" : "代理服务已暂停")
     }
 
     func setSystemProxy(_ enabled: Bool) {
+        if enabled && (!coreConnected || !coreHasActiveConfig) {
+            systemProxyEnabled = false
+            showToast("请先导入并成功加载配置文件后再开启系统代理", isError: true)
+            return
+        }
         systemProxyEnabled = enabled
-        SystemProxyManager.apply(enabled: enabled, port: mixedPort)
-        showToast("系统代理已\(enabled ? "开启" : "关闭")（端口 \(mixedPort)）")
+        let port = mixedPort
+        if enabled && !isServiceRunning {
+            Task {
+                isServiceRunning = await startCoreListeners()
+            }
+        }
+        SystemProxyManager.apply(enabled: enabled, port: port) { [weak self] ok, services in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if ok {
+                    let svcLabel = services.prefix(2).joined(separator: " / ")
+                    self.showToast("系统代理已\(enabled ? "开启" : "关闭")（\(svcLabel) · 端口 \(port)）")
+                } else {
+                    if enabled { self.systemProxyEnabled = false }
+                    self.showToast("设置 macOS 系统代理失败，请检查网络服务权限", isError: true)
+                }
+            }
+        }
     }
 
     func setTunEnabled(_ enabled: Bool) {
@@ -1307,9 +1399,53 @@ final class AppState {
             showToast("开启虚拟网卡 VIF 需要先连接 QuanClashCore 内核", isError: true)
             return
         }
-        tunEnabled = enabled
-        pushCoreUpdateConfig()
-        showToast("虚拟网卡 VIF 已\(enabled ? "开启" : "关闭")")
+        guard coreHasActiveConfig else {
+            tunEnabled = false
+            showToast("请先导入并成功加载配置后再开启虚拟网卡 VIF", isError: true)
+            return
+        }
+
+        if !enabled {
+            tunEnabled = false
+            Task {
+                _ = await pushCoreUpdateConfigAsync()
+                showToast("虚拟网卡 VIF 已关闭")
+            }
+            return
+        }
+
+        Task {
+            // Check macOS root SUID bit on QuanClashCore; prompt native admin auth if needed.
+            if let path = coreBinaryPath, !CorePrivilegeManager.isCoreAuthorized(binaryPath: path) {
+                showToast("正在请求 macOS 管理员授权以启用虚拟网卡 VIF…")
+                let auth = await CorePrivilegeManager.authorizeCore(binaryPath: path)
+                guard auth.ok else {
+                    tunEnabled = false
+                    showToast("启用 VIF 需要管理员授权：\(auth.error ?? "已取消")", isError: true)
+                    return
+                }
+                // Restart QuanClashCore so SUID-root elevation takes effect cleanly.
+                let restarted = await startAndInitializeCore(binaryURL: URL(fileURLWithPath: path))
+                guard restarted, coreHasActiveConfig else {
+                    tunEnabled = false
+                    showToast("授权后重启内核失败，请重试", isError: true)
+                    return
+                }
+            }
+
+            tunEnabled = true
+            let err = await pushCoreUpdateConfigAsync()
+            if let err {
+                tunEnabled = false
+                // `core/common.go:updateConfig` stops all listeners on TUN failure; immediately restore non-TUN listeners!
+                _ = await pushCoreUpdateConfigAsync()
+                isServiceRunning = await startCoreListeners()
+                showToast("虚拟网卡 VIF 启动失败：\(err)", isError: true)
+            } else {
+                isServiceRunning = await startCoreListeners()
+                showToast("虚拟网卡 VIF 已开启（utun3 · \(tunStack.rawValue)）")
+            }
+        }
     }
 
     func setOutboundMode(_ mode: OutboundMode) {
@@ -1441,13 +1577,16 @@ final class AppState {
 
     private func pushCoreUpdateConfig() {
         Task {
-            await pushCoreUpdateConfigAsync()
+            _ = await pushCoreUpdateConfigAsync()
         }
     }
 
-    private func pushCoreUpdateConfigAsync() async {
+    /// Pushes runtime overrides (`tun`, `mixed-port`, `mode`, `unified-delay`) to `QuanClashCore`
+    /// and returns any Go error string if the core rejected the update.
+    @discardableResult
+    private func pushCoreUpdateConfigAsync() async -> String? {
         // `core/common.go:updateConfig` dereferences `currentConfig.General`, so only call after `setupConfig`.
-        guard coreConnected, coreHasActiveConfig else { return }
+        guard coreConnected, coreHasActiveConfig else { return nil }
         let params = CoreUpdateParams(
             tun: CoreTunSchema(
                 enable: tunEnabled,
@@ -1462,7 +1601,18 @@ final class AppState {
             mode: outboundMode.rawValue,
             unifiedDelay: true
         )
-        _ = try? await ipc.invokeJSONString(method: .updateConfig, encodable: params)
+        do {
+            let raw = try await ipc.invokeJSONString(method: .updateConfig, encodable: params, timeoutSeconds: 10.0)
+            if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+               let errMsg = outer["data"] as? String, !errMsg.isEmpty {
+                coreErrorMessage = errMsg
+                return errMsg
+            }
+            return nil
+        } catch {
+            coreErrorMessage = error.localizedDescription
+            return error.localizedDescription
+        }
     }
 
     private func syncAppFlowRulesToCore() {

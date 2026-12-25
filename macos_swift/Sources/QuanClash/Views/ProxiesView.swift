@@ -48,6 +48,39 @@ struct ProxiesView: View {
             if state.proxyGroups.isEmpty {
                 emptyNoGroupsView
             } else {
+                if let err = state.coreErrorMessage, !err.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(p.red)
+                        Text(err)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(p.red)
+                            .lineLimit(2)
+                        Spacer()
+                        Button {
+                            state.reloadActiveCoreConfig()
+                        } label: {
+                            Text("重新加载配置")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(p.red))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(p.red.opacity(p.isDark ? 0.14 : 0.08))
+                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(p.red.opacity(0.30), lineWidth: 0.7))
+                    )
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                }
+
                 toolbarHeader
                     .padding(.horizontal, 18)
                     .padding(.top, 12)

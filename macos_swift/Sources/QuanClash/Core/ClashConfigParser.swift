@@ -796,4 +796,41 @@ final class ProfileStorage {
         let target = baseDirectory.appendingPathComponent("config.yaml")
         try? yamlContent.write(to: target, atomically: true, encoding: .utf8)
     }
+
+    /// Copies bundled GeoIP / GeoSite / ASN databases from the app bundle (or repo `assets/data/`)
+    /// into `baseDirectory` (`mihomo` homeDir) so `GEOIP`/`GEOSITE` rules work offline on first run
+    /// without Mihomo trying to fetch `geoip.metadb` directly from GitHub before the proxy is up.
+    func installBundledGeoFilesIfNeeded() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+
+        let geoFiles = ["GEOIP.metadb", "GEOIP.dat", "GEOSITE.dat", "ASN.mmdb"]
+        var searchDirs: [URL] = []
+        if let resURL = Bundle.main.resourceURL {
+            searchDirs.append(resURL.appendingPathComponent("geo", isDirectory: true))
+            searchDirs.append(resURL)
+        }
+        let cwd = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
+        searchDirs.append(cwd.appendingPathComponent("assets/data", isDirectory: true))
+        searchDirs.append(cwd.appendingPathComponent("../assets/data", isDirectory: true))
+
+        for fileName in geoFiles {
+            let dest = baseDirectory.appendingPathComponent(fileName)
+            if fm.fileExists(atPath: dest.path) {
+                if let attrs = try? fm.attributesOfItem(atPath: dest.path),
+                   let size = attrs[.size] as? NSNumber,
+                   size.int64Value > 1024 {
+                    continue
+                }
+            }
+            for dir in searchDirs {
+                let src = dir.appendingPathComponent(fileName).standardizedFileURL
+                if fm.fileExists(atPath: src.path) {
+                    try? fm.removeItem(at: dest)
+                    try? fm.copyItem(at: src, to: dest)
+                    break
+                }
+            }
+        }
+    }
 }

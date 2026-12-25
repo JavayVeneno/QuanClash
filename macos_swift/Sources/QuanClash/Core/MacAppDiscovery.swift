@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 /// Discovers real installed macOS applications and extracts crisp native `NSImage` icons
@@ -98,57 +99,123 @@ final class MacAppDiscovery {
     }
 }
 
+/// Checks and elevates `QuanClashCore` SUID-root permissions on macOS so `utun` VIF/TUN works.
+enum CorePrivilegeManager {
+    /// Returns true if `binaryPath` is owned by root (`uid == 0`) with the setuid bit (`S_ISUID`) set.
+    static func isCoreAuthorized(binaryPath: String) -> Bool {
+        var st = stat()
+        guard stat(binaryPath, &st) == 0 else { return false }
+        let isRoot = st.st_uid == 0
+        let hasSetUID = (st.st_mode & S_ISUID) != 0
+        return isRoot && hasSetUID
+    }
+
+    /// Prompts the user with macOS native administrator dialog to grant SUID-root on `QuanClashCore`.
+    static func authorizeCore(binaryPath: String) async -> (ok: Bool, error: String?) {
+        await withCheckedContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let escapedShell = "'" + binaryPath.replacingOccurrences(of: "'", with: "'\\''") + "'"
+                let shellCmd = "chown root:admin \(escapedShell) && chmod +sx \(escapedShell)"
+                let appleScript = "do shell script \"\(shellCmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                proc.arguments = ["-e", appleScript]
+                let errPipe = Pipe()
+                proc.standardOutput = FileHandle.nullDevice
+                proc.standardError = errPipe
+                do {
+                    try proc.run()
+                    proc.waitUntilExit()
+                    if proc.terminationStatus == 0 {
+                        cont.resume(returning: (true, nil))
+                    } else {
+                        let data = errPipe.fileHandleForReading.readDataToEndOfFile()
+                        let msg = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                        cont.resume(returning: (false, msg?.isEmpty == false ? msg : "未授予管理员权限"))
+                    }
+                } catch {
+                    cont.resume(returning: (false, error.localizedDescription))
+                }
+            }
+        }
+    }
+}
+
 /// Manages macOS Wi-Fi / Ethernet HTTP & SOCKS5 system proxy settings via `/usr/sbin/networksetup`.
 enum SystemProxyManager {
+    static let defaultBypassDomains: [String] = [
+        "127.0.0.1",
+        "localhost",
+        "*.local",
+        "192.168.0.0/16",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "::1",
+    ]
+
     static func activeNetworkServices() -> [String] {
         let output = runNetworkSetup(["-listallnetworkservices"]) ?? ""
         let allEnabled = output
             .split(separator: "\n")
             .map { String($0).trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("*") && !$0.hasPrefix("An asterisk") }
+            .filter { !$0.isEmpty && !$0.hasPrefix("*") && !$0.hasPrefix("An asterisk") && !$0.hasPrefix("星号") }
 
-        let preferred = allEnabled.filter {
+        let excluded: (String) -> Bool = { name in
+            name.localizedCaseInsensitiveContains("Bluetooth")
+                || name.contains("蓝牙")
+                || name.localizedCaseInsensitiveContains("Bridge")
+                || name.contains("网桥")
+                || name.localizedCaseInsensitiveContains("FireWire")
+                || name.localizedCaseInsensitiveContains("iPhone USB")
+        }
+
+        let eligible = allEnabled.filter { !excluded($0) }
+        let preferred = eligible.filter {
             $0.localizedCaseInsensitiveContains("Wi-Fi")
                 || $0.localizedCaseInsensitiveContains("Ethernet")
+                || $0.contains("以太网")
                 || $0.localizedCaseInsensitiveContains("LAN")
                 || $0.localizedCaseInsensitiveContains("USB")
                 || $0.localizedCaseInsensitiveContains("Thunderbolt")
+                || $0.contains("雷雳")
                 || $0.localizedCaseInsensitiveContains("VirtIO")
+                || $0.localizedCaseInsensitiveContains("Network")
+                || $0.contains("网络")
         }
-        if !preferred.isEmpty {
-            return preferred
-        }
-        // Fallback for virtualized macOS NICs with non-standard names (exclude Bluetooth/Bridge).
-        return allEnabled.filter {
-            !$0.localizedCaseInsensitiveContains("Bluetooth")
-                && !$0.localizedCaseInsensitiveContains("Bridge")
-                && !$0.localizedCaseInsensitiveContains("FireWire")
-        }
+        return preferred.isEmpty ? eligible : preferred
     }
 
-    static func apply(enabled: Bool, port: Int = 7890) {
+    static func apply(enabled: Bool, port: Int = 7890, completion: (@Sendable (Bool, [String]) -> Void)? = nil) {
         DispatchQueue.global(qos: .userInitiated).async {
-            applySync(enabled: enabled, port: port)
+            let result = applySync(enabled: enabled, port: port)
+            completion?(result.ok, result.services)
         }
     }
 
-    static func applySync(enabled: Bool, port: Int = 7890) {
+    @discardableResult
+    static func applySync(enabled: Bool, port: Int = 7890) -> (ok: Bool, services: [String]) {
         let services = activeNetworkServices()
         let targets = services.isEmpty ? ["Wi-Fi", "Ethernet"] : services
+        var anySucceeded = false
         for service in targets {
             if enabled {
-                _ = runNetworkSetup(["-setwebproxy", service, "127.0.0.1", "\(port)"])
-                _ = runNetworkSetup(["-setsecurewebproxy", service, "127.0.0.1", "\(port)"])
-                _ = runNetworkSetup(["-setsocksfirewallproxy", service, "127.0.0.1", "\(port)"])
-                _ = runNetworkSetup(["-setwebproxystate", service, "on"])
-                _ = runNetworkSetup(["-setsecurewebproxystate", service, "on"])
-                _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "on"])
+                let a = runNetworkSetupStatus(["-setwebproxy", service, "127.0.0.1", "\(port)"])
+                let b = runNetworkSetupStatus(["-setsecurewebproxy", service, "127.0.0.1", "\(port)"])
+                let c = runNetworkSetupStatus(["-setsocksfirewallproxy", service, "127.0.0.1", "\(port)"])
+                _ = runNetworkSetupStatus(["-setproxybypassdomains", service] + defaultBypassDomains)
+                let d = runNetworkSetupStatus(["-setwebproxystate", service, "on"])
+                let e = runNetworkSetupStatus(["-setsecurewebproxystate", service, "on"])
+                let f = runNetworkSetupStatus(["-setsocksfirewallproxystate", service, "on"])
+                if a || b || c || d || e || f { anySucceeded = true }
             } else {
-                _ = runNetworkSetup(["-setwebproxystate", service, "off"])
-                _ = runNetworkSetup(["-setsecurewebproxystate", service, "off"])
-                _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "off"])
+                let a = runNetworkSetupStatus(["-setwebproxystate", service, "off"])
+                let b = runNetworkSetupStatus(["-setsecurewebproxystate", service, "off"])
+                let c = runNetworkSetupStatus(["-setsocksfirewallproxystate", service, "off"])
+                if a || b || c { anySucceeded = true }
             }
         }
+        return (anySucceeded, targets)
     }
 
     @discardableResult
@@ -166,6 +233,21 @@ enum SystemProxyManager {
             return String(data: data, encoding: .utf8)
         } catch {
             return nil
+        }
+    }
+
+    private static func runNetworkSetupStatus(_ args: [String]) -> Bool {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        proc.arguments = args
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0
+        } catch {
+            return false
         }
     }
 }

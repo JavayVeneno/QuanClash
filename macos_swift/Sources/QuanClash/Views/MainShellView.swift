@@ -96,7 +96,8 @@ struct MainShellView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer().frame(height: 44)
+            WindowDragArea()
+                .frame(height: 44)
 
             HStack(spacing: 10) {
                 QuanClashBrandIcon(accent: p.accent, size: 32)
@@ -351,7 +352,13 @@ struct MainShellView: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 52)
-        .background(p.topbarBackground.ignoresSafeArea(.all, edges: .top))
+        .background(
+            ZStack {
+                p.topbarBackground
+                WindowDragArea()
+            }
+            .ignoresSafeArea(.all, edges: .top)
+        )
         .overlay(alignment: .bottom) {
             Rectangle().fill(p.hairline).frame(height: 0.6)
         }

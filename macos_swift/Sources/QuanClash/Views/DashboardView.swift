@@ -19,6 +19,10 @@ struct DashboardView: View {
             // 1. Running Overview Hero (ConnectionBar)
             heroBanner
 
+            if let err = state.coreErrorMessage, !err.isEmpty {
+                coreErrorBanner(err)
+            }
+
             // 2. 4 Equal KPI Cards (Available Nodes / Coverage / Current Node / Node Speed Test)
             kpiRow
 
@@ -37,24 +41,30 @@ struct DashboardView: View {
 
     private var heroBanner: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let running = state.coreConnected && state.isServiceRunning
-        let statusColor: Color = running ? p.green : (state.coreConnected ? p.orange : p.ink3)
+        let running = state.coreConnected && state.coreHasActiveConfig && state.isServiceRunning
+        let configFailed = state.coreConnected && !state.coreHasActiveConfig && state.activeProfile != nil
+        let statusColor: Color = running ? p.green : (configFailed ? p.red : (state.coreConnected ? p.orange : p.ink3))
 
         let statusTitle: String = {
             if running { return "服务运行正常 · 已连接" }
+            if configFailed { return "内核配置加载失败" }
+            if state.coreConnected && state.activeProfile == nil { return "内核就绪 · 等待导入配置" }
             if state.coreConnected { return "代理服务已暂停" }
             return "未连接代理内核"
         }()
 
         let statusSubtitle: String = {
+            if configFailed, let err = state.coreErrorMessage, !err.isEmpty {
+                return err
+            }
             if let chain = state.currentActiveChain {
                 return "当前链式出口「\(chain.groupName)」· \(chain.entryNodes.count) 入口 → \(chain.exitNodes.count) 落地"
             }
             if let prof = state.activeProfile {
                 if running {
-                    return "当前配置「\(prof.displayName)」· 规则分流与加密隧道持续在线"
+                    return "当前配置「\(prof.displayName)」· 端口 \(state.mixedPort) · 规则分流与加密隧道持续在线"
                 }
-                return "已加载配置「\(prof.displayName)」（\(state.availableNodeNames.count) 个节点）· 挂载 QuanClashCore 后可接管流量"
+                return "已加载配置「\(prof.displayName)」（\(state.availableNodeNames.count) 个节点）· 点击右侧启动代理服务"
             }
             return "请先前往「配置」添加订阅链接或导入本地 YAML 配置文件"
         }()
@@ -154,6 +164,37 @@ struct DashboardView: View {
         )
         .overlay(shape.strokeBorder(p.accent.opacity(p.isDark ? 0.30 : 0.16), lineWidth: 0.75))
         .shadow(color: p.isDark ? .black.opacity(0.48) : p.accent.opacity(0.12), radius: 18, y: 8)
+    }
+
+    private func coreErrorBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 13.5))
+                .foregroundStyle(p.red)
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(p.red)
+                .lineLimit(2)
+            Spacer()
+            Button {
+                state.reloadActiveCoreConfig()
+            } label: {
+                Text("重试加载")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5.5)
+                    .background(Capsule().fill(p.red))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(p.red.opacity(p.isDark ? 0.14 : 0.08))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.red.opacity(0.32), lineWidth: 0.75))
+        )
     }
 
     private var orbitalMesh: some View {

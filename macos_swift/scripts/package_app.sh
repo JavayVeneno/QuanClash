@@ -42,6 +42,18 @@ for CORE_CANDIDATE in \
   fi
 done
 
+# Bundle GeoIP / GeoSite / ASN databases so mihomo never blocks on GitHub downloads on first run
+GEO_SRC_DIR="$ROOT_DIR/assets/data"
+if [[ -d "$GEO_SRC_DIR" ]]; then
+  mkdir -p "$RESOURCES_DIR/geo"
+  for GEO_FILE in GEOIP.metadb GEOIP.dat GEOSITE.dat ASN.mmdb; do
+    if [[ -f "$GEO_SRC_DIR/$GEO_FILE" ]]; then
+      echo "==> Embedding Geo database: $GEO_FILE"
+      cp "$GEO_SRC_DIR/$GEO_FILE" "$RESOURCES_DIR/geo/$GEO_FILE"
+    fi
+  done
+fi
+
 # Generate AppIcon.icns from app_icon_1024.png (uses iconutil if allowed, else pure Python PNG-chunk ICNS)
 ICON_1024="$ROOT_DIR/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png"
 if [[ -f "$ICON_1024" ]] && command -v sips >/dev/null 2>&1; then

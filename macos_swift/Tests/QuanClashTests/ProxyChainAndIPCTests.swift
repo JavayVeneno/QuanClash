@@ -629,4 +629,87 @@ proxy-groups:
     #expect(ClashConfigParser.normalizeSubscriptionPayload("<!DOCTYPE html><html><body>Login</body></html>") == nil)
 }
 
+@Test func prepareRuntimeYAMLHandlesBareDashListsAndNeutralizesPortConflicts() {
+    let bareDashYAML = """
+    port: 7890
+    socks-port: 7891
+    redir-port: 7892
+    allow-lan: false
+    mode: rule
+    external-controller: '127.0.0.1:9090'
+    proxies:
+      -
+        name: 香港A1
+        type: vmess
+        server: hk.example.com
+        port: 10887
+        uuid: 11111111-2222-3333-4444-555555555555
+        alterId: 0
+        cipher: auto
+        udp: true
+      -
+        name: 日本A1
+        type: vmess
+        server: jp.example.com
+        port: 10887
+        uuid: 22222222-2222-3333-4444-555555555555
+        alterId: 0
+        cipher: auto
+        udp: true
+    proxy-groups:
+      -
+        name: '🌐 默认代理'
+        type: select
+        proxies:
+          - 香港A1
+          - '官网地址: 1.2.3.4'
+          - 日本A1
+    rules:
+      - GEOIP,CN,DIRECT
+      - MATCH,🌐 默认代理
+    """
+
+    let chain = ProxyChainModel(
+        profileId: UUID(),
+        name: "新建链 1",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["香港A1"],
+        exitNodes: ["日本A1"],
+        failurePolicy: .block
+    )
+
+    let runtimeYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+        baseYAML: bareDashYAML,
+        chains: [chain],
+        mixedPort: 7890,
+        outboundMode: .rule,
+        enableDefaultDNS: true
+    )
+
+    // Must neutralize conflicting legacy ports so ReCreateMixed(7890) never collides with ReCreateHTTP(7890)
+    #expect(runtimeYAML.contains("mixed-port: 7890"))
+    #expect(runtimeYAML.contains("port: 0"))
+    #expect(runtimeYAML.contains("socks-port: 0"))
+    #expect(runtimeYAML.contains("redir-port: 0"))
+    #expect(runtimeYAML.contains("external-controller: \"\""))
+    #expect(!runtimeYAML.contains("port: 7890\n"))
+    #expect(!runtimeYAML.contains("socks-port: 7891"))
+
+    // Must inject default DNS block when missing
+    #expect(runtimeYAML.contains("\ndns:\n  enable: true"))
+
+    // Must clone bare-dash exit proxy and inject chain into bare-dash select group
+    #expect(runtimeYAML.contains("name: \"新建链 1\""))
+    #expect(runtimeYAML.contains("dialer-proxy: \"香港A1\""))
+    #expect(runtimeYAML.contains("- \"新建链 1\""))
+
+    let reparsed = ClashConfigParser.parse(yaml: runtimeYAML)
+    #expect(reparsed.nodes.contains(where: { $0.name == "新建链 1" && $0.existingDialer == "香港A1" }))
+    let defaultGroup = reparsed.groups.first(where: { $0.name == "🌐 默认代理" })
+    #expect(defaultGroup?.memberNames.contains("新建链 1") == true)
+    #expect(defaultGroup?.memberNames.contains("官网地址: 1.2.3.4") == true)
+}
+
 #endif

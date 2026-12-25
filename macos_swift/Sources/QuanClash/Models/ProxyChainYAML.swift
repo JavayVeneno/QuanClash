@@ -194,6 +194,109 @@ enum ProxyChainYAMLGenerator {
         return lines.joined(separator: "\n")
     }
 
+    /// Merges active ProxyChains and sanitizes top-level runtime settings (`mixed-port`,
+    /// zeroing conflicting legacy `port`/`socks-port`/`redir-port`/`tproxy-port`, `mode`,
+    /// `find-process-mode`, and injecting a working default `dns:` section when absent)
+    /// so `QuanClashCore` parses and starts listeners reliably on macOS.
+    static func prepareRuntimeYAML(
+        baseYAML: String,
+        chains: [ProxyChainModel],
+        mixedPort: Int = 7890,
+        outboundMode: OutboundMode = .rule,
+        enableDefaultDNS: Bool = true
+    ) -> String {
+        let merged = mergeIntoBaseYAML(baseYAML: baseYAML, chains: chains)
+        let cleaned = merged.replacingOccurrences(of: "\u{FEFF}", with: "")
+        let rawLines = cleaned.components(separatedBy: .newlines)
+
+        let overrideKeys: Set<String> = [
+            "port",
+            "socks-port",
+            "redir-port",
+            "tproxy-port",
+            "mixed-port",
+            "allow-lan",
+            "mode",
+            "unified-delay",
+            "find-process-mode",
+            "external-controller",
+            "external-ui",
+            "external-ui-url",
+        ]
+
+        var filteredLines: [String] = []
+        var hasTopLevelDNS = false
+        var skipIndentedBlock = false
+
+        for line in rawLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let indent = leadingSpaces(line)
+
+            if skipIndentedBlock {
+                if trimmed.isEmpty || trimmed.hasPrefix("#") || indent > 0 {
+                    continue
+                }
+                skipIndentedBlock = false
+            }
+
+            if indent == 0 && !trimmed.isEmpty && !trimmed.hasPrefix("#") && !trimmed.hasPrefix("-") {
+                if let colon = trimmed.firstIndex(of: ":") {
+                    let key = unquote(String(trimmed[..<colon]).trimmingCharacters(in: .whitespaces)).lowercased()
+                    if key == "dns" {
+                        hasTopLevelDNS = true
+                    }
+                    if overrideKeys.contains(key) {
+                        let rest = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+                        if rest.isEmpty {
+                            skipIndentedBlock = true
+                        }
+                        continue
+                    }
+                }
+            }
+            filteredLines.append(line)
+        }
+
+        let header: [String] = [
+            "mixed-port: \(mixedPort)",
+            "port: 0",
+            "socks-port: 0",
+            "redir-port: 0",
+            "tproxy-port: 0",
+            "allow-lan: false",
+            "mode: \(outboundMode.rawValue)",
+            "unified-delay: true",
+            "find-process-mode: always",
+            "external-controller: \"\"",
+            "external-ui: \"\"",
+        ]
+
+        var outputLines = header + filteredLines
+
+        if enableDefaultDNS && !hasTopLevelDNS {
+            outputLines.append(contentsOf: [
+                "",
+                "dns:",
+                "  enable: true",
+                "  ipv6: false",
+                "  enhanced-mode: fake-ip",
+                "  fake-ip-range: 198.18.0.1/16",
+                "  default-nameserver:",
+                "    - 223.5.5.5",
+                "    - 119.29.29.29",
+                "  nameserver:",
+                "    - 223.5.5.5",
+                "    - 119.29.29.29",
+                "    - https://doh.pub/dns-query",
+                "  fallback:",
+                "    - https://1.1.1.1/dns-query",
+                "    - https://dns.google/dns-query",
+            ])
+        }
+
+        return outputLines.joined(separator: "\n")
+    }
+
     /// Merges active ProxyChains directly into `baseYAML` without creating duplicate top-level
     /// `proxies:` / `proxy-groups:` keys, cloning each exit node's real proxy config with
     /// `dialer-proxy` injected so Mihomo parses and dials the multi-hop tunnel cleanly.
@@ -359,9 +462,12 @@ enum ProxyChainYAMLGenerator {
                 continue
             }
 
-            if trimmed.hasPrefix("- ") {
+            let isDashItem = trimmed == "-" || trimmed.hasPrefix("- ")
+            if isDashItem {
                 let itemIndent = leadingSpaces(raw)
-                let rest = String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+                let rest = trimmed == "-"
+                    ? ""
+                    : String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 if rest.hasPrefix("{") && rest.hasSuffix("}") {
                     if let name = extractNameFromInlineMapping(rest) {
                         result[name] = RawProxyBlock(isInline: true, lines: [raw])
@@ -370,7 +476,7 @@ enum ProxyChainYAMLGenerator {
                     continue
                 }
 
-                // Multi-line block proxy item
+                // Multi-line block proxy item (supports both `- name: ...` and bare `-\n    name: ...`)
                 var blockLines = [raw]
                 var cursor = idx + 1
                 while cursor < range.upperBound {
@@ -380,7 +486,7 @@ enum ProxyChainYAMLGenerator {
                         cursor += 1
                         continue
                     }
-                    if leadingSpaces(nextRaw) <= itemIndent && nextTrimmed.hasPrefix("-") {
+                    if leadingSpaces(nextRaw) <= itemIndent && (nextTrimmed == "-" || nextTrimmed.hasPrefix("- ")) {
                         break
                     }
                     blockLines.append(nextRaw)
@@ -440,20 +546,32 @@ enum ProxyChainYAMLGenerator {
             return ["  - { \(rebuilt.joined(separator: ", ")) }"]
         }
 
-        // Block-style proxy item
+        // Block-style proxy item (handles both `- name: ...` and bare `-\n    name: ...`)
         var out: [String] = []
         var replacedName = false
         var replacedDialer = false
         let baseIndent = block.lines.first.map(leadingSpaces) ?? 2
-        let fieldIndent = String(repeating: " ", count: baseIndent + 2)
+        let detectedFieldIndent: Int = {
+            if block.lines.count > 1 {
+                let secondIndent = leadingSpaces(block.lines[1])
+                if secondIndent > baseIndent { return secondIndent }
+            }
+            return baseIndent + 2
+        }()
+        let fieldIndent = String(repeating: " ", count: detectedFieldIndent)
 
         for (i, line) in block.lines.enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if i == 0 && trimmed == "-" {
+                out.append(line)
+                continue
+            }
             let stripped = (i == 0 && trimmed.hasPrefix("- "))
                 ? String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 : trimmed
+            let lineIndent = (i == 0 && trimmed.hasPrefix("- ")) ? detectedFieldIndent : leadingSpaces(line)
 
-            if let colon = stripped.firstIndex(of: ":") {
+            if lineIndent <= detectedFieldIndent, let colon = stripped.firstIndex(of: ":") {
                 let key = unquote(String(stripped[..<colon]).trimmingCharacters(in: .whitespaces))
                 if key == "name" {
                     let prefix = (i == 0 && trimmed.hasPrefix("- ")) ? "\(String(repeating: " ", count: baseIndent))- " : fieldIndent
@@ -491,18 +609,21 @@ enum ProxyChainYAMLGenerator {
         // Scan group blocks inside `proxy-groups:` from bottom to top so insertions preserve indices
         var groupRanges: [Range<Int>] = []
         var idx = sectionRange.lowerBound
+        var groupItemIndent: Int? = nil
         while idx < sectionRange.upperBound {
             let line = result[idx]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("- ") && leadingSpaces(line) <= 2 {
+            let isDash = trimmed == "-" || trimmed.hasPrefix("- ")
+            if isDash && (groupItemIndent == nil || leadingSpaces(line) <= groupItemIndent!) {
                 let start = idx
                 let indent = leadingSpaces(line)
+                if groupItemIndent == nil { groupItemIndent = indent }
                 var end = idx + 1
                 while end < sectionRange.upperBound {
                     let next = result[end]
                     let nextTrimmed = next.trimmingCharacters(in: .whitespaces)
                     if !nextTrimmed.isEmpty && !nextTrimmed.hasPrefix("#")
-                        && leadingSpaces(next) <= indent && nextTrimmed.hasPrefix("- ") {
+                        && leadingSpaces(next) <= indent && (nextTrimmed == "-" || nextTrimmed.hasPrefix("- ")) {
                         break
                     }
                     end += 1
@@ -516,7 +637,9 @@ enum ProxyChainYAMLGenerator {
 
         for range in groupRanges.reversed() {
             let firstTrimmed = result[range.lowerBound].trimmingCharacters(in: .whitespaces)
-            let rest = String(firstTrimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+            let rest = firstTrimmed == "-"
+                ? ""
+                : String(firstTrimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
 
             // Handle single-line inline group `{ name: "...", type: select, proxies: [...] }`
             if range.count == 1 && rest.hasPrefix("{") && rest.hasSuffix("}") {
@@ -562,10 +685,16 @@ enum ProxyChainYAMLGenerator {
             for i in range {
                 let raw = result[i]
                 let t = raw.trimmingCharacters(in: .whitespaces)
+                if i == range.lowerBound && t == "-" { continue }
+                let isItemDash = (i > range.lowerBound) && t.hasPrefix("- ")
+                if let pIdx = proxiesLineIdx, !isInlineProxiesList, i > pIdx, isItemDash {
+                    existingMembers.append(unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)))
+                    continue
+                }
                 let stripped = (i == range.lowerBound && t.hasPrefix("- "))
                     ? String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                     : t
-                if let colon = stripped.firstIndex(of: ":") {
+                if !isItemDash, let colon = stripped.firstIndex(of: ":") {
                     let k = unquote(String(stripped[..<colon]).trimmingCharacters(in: .whitespaces))
                     let v = String(stripped[stripped.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
                     if k == "name" { groupName = unquote(v) }
@@ -578,8 +707,6 @@ enum ProxyChainYAMLGenerator {
                             existingMembers = splitTopLevelInline(listInner).map { unquote($0.trimmingCharacters(in: .whitespaces)) }
                         }
                     }
-                } else if let pIdx = proxiesLineIdx, !isInlineProxiesList, i > pIdx, t.hasPrefix("- ") {
-                    existingMembers.append(unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)))
                 }
             }
 
@@ -594,9 +721,9 @@ enum ProxyChainYAMLGenerator {
                 result[pLineIdx] = "\(indent)proxies: [\(merged)]"
             } else {
                 let itemIndent: String
-                if pLineIdx + 1 < range.upperBound {
-                    let nextSpaces = leadingSpaces(result[pLineIdx + 1])
-                    itemIndent = String(repeating: " ", count: max(nextSpaces, leadingSpaces(result[pLineIdx]) + 2))
+                if pLineIdx + 1 < range.upperBound,
+                   result[pLineIdx + 1].trimmingCharacters(in: .whitespaces).hasPrefix("-") {
+                    itemIndent = String(repeating: " ", count: leadingSpaces(result[pLineIdx + 1]))
                 } else {
                     itemIndent = String(repeating: " ", count: leadingSpaces(result[pLineIdx]) + 2)
                 }
@@ -625,6 +752,7 @@ enum ProxyChainYAMLGenerator {
     private static func extractNameFromBlockLines(_ lines: [String]) -> String? {
         for (i, line) in lines.enumerated() {
             let t = line.trimmingCharacters(in: .whitespaces)
+            if i == 0 && t == "-" { continue }
             let stripped = (i == 0 && t.hasPrefix("- "))
                 ? String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 : t
