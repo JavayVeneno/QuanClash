@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Core Wire Protocol Models (matches core/action.go & core/constant.go)
+// MARK: - Core Wire Protocol Models (matches core/action.go, core/constant.go & core/appflow_rules.go)
 
 enum CoreActionMethod: String, Codable {
     case initClash
@@ -53,13 +53,15 @@ struct CoreSetupParams: Codable {
     }
 }
 
+/// Note: `core/common.go:updateConfig` unconditionally dereferences every pointer field inside
+/// `tunSchema` when `params.Tun != nil`, so all fields here MUST be non-optional and non-nil.
 struct CoreTunSchema: Codable {
     let enable: Bool
-    let device: String?
-    let stack: String?
-    let dnsHijack: [String]?
-    let autoRoute: Bool?
-    let routeAddress: [String]?
+    let device: String
+    let stack: String
+    let dnsHijack: [String]
+    let autoRoute: Bool
+    let routeAddress: [String]
 
     enum CodingKeys: String, CodingKey {
         case enable
@@ -114,6 +116,39 @@ struct CoreTrafficReading: Codable {
     let down: Int64
 }
 
+// MARK: - Connections Snapshot (matches mihomo statistic.Snapshot & TrackerInfo)
+
+struct CoreConnectionsSnapshot: Codable {
+    let uploadTotal: Int64?
+    let downloadTotal: Int64?
+    let connections: [CoreConnectionRecord]?
+}
+
+struct CoreConnectionRecord: Codable {
+    let id: String
+    let metadata: CoreConnectionMetadata?
+    let upload: Int64?
+    let download: Int64?
+    let chains: [String]?
+    let rule: String?
+    let rulePayload: String?
+}
+
+struct CoreConnectionMetadata: Codable {
+    let network: String?
+    let type: String?
+    let sourceIP: String?
+    let destinationIP: String?
+    let destinationPort: String?
+    let host: String?
+    let process: String?
+    let processPath: String?
+    let remoteDestination: String?
+    let sniffHost: String?
+}
+
+// MARK: - AppFlow Rules (matches core/appflow_rules.go)
+
 struct CoreAppFlowRuleSpec: Codable {
     let sessionId: String
     let appName: String
@@ -127,6 +162,30 @@ struct CoreAppFlowRuleSpec: Codable {
 struct CoreSetAppFlowRulesRequest: Codable {
     let rules: [CoreAppFlowRuleSpec]
 }
+
+struct CoreAppFlowRuleStatus: Codable {
+    let sessionId: String
+    let appName: String?
+    let bundlePath: String?
+    let executablePath: String
+    let targetProxy: String
+    let includeChildren: Bool
+    let enabled: Bool
+    let active: Bool
+    let invalidReason: String?
+    let matchedTcpCount: Int64
+    let matchedUdpCount: Int64
+    let lastMatchedUnixMs: Int64
+    let lastMatchedProcess: String?
+}
+
+struct CoreAppFlowRulesSnapshot: Codable {
+    let coreActive: Bool
+    let configEpoch: UInt64
+    let rules: [CoreAppFlowRuleStatus]?
+}
+
+// MARK: - Delay & Push Events
 
 struct CoreDelayEvent: Codable {
     let url: String?

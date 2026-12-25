@@ -39,7 +39,7 @@ final class MacAppDiscovery {
 
                 let info = bundle.infoDictionary ?? [:]
                 let bundleId = (info["CFBundleIdentifier"] as? String) ?? ""
-                if bundleId == Bundle.main.bundleIdentifier || bundleId == "com.quanclash.app" {
+                if bundleId == Bundle.main.bundleIdentifier || bundleId == "com.quanclash.app" || bundleId == "com.quanclash.macos.swift" {
                     continue
                 }
 
@@ -61,7 +61,7 @@ final class MacAppDiscovery {
                     targetEgress: "DIRECT",
                     isEnabled: false,
                     activeConnections: 0,
-                    trafficLabel: "0 MB"
+                    trafficLabel: "0 连接"
                 ))
             }
         }
@@ -102,30 +102,51 @@ final class MacAppDiscovery {
 enum SystemProxyManager {
     static func activeNetworkServices() -> [String] {
         let output = runNetworkSetup(["-listallnetworkservices"]) ?? ""
-        return output
+        let allEnabled = output
             .split(separator: "\n")
             .map { String($0).trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("*") && !$0.hasPrefix("An asterisk") }
-            .filter { $0.localizedCaseInsensitiveContains("Wi-Fi") || $0.localizedCaseInsensitiveContains("Ethernet") || $0.localizedCaseInsensitiveContains("USB") || $0.localizedCaseInsensitiveContains("Thunderbolt") }
+
+        let preferred = allEnabled.filter {
+            $0.localizedCaseInsensitiveContains("Wi-Fi")
+                || $0.localizedCaseInsensitiveContains("Ethernet")
+                || $0.localizedCaseInsensitiveContains("LAN")
+                || $0.localizedCaseInsensitiveContains("USB")
+                || $0.localizedCaseInsensitiveContains("Thunderbolt")
+                || $0.localizedCaseInsensitiveContains("VirtIO")
+        }
+        if !preferred.isEmpty {
+            return preferred
+        }
+        // Fallback for virtualized macOS NICs with non-standard names (exclude Bluetooth/Bridge).
+        return allEnabled.filter {
+            !$0.localizedCaseInsensitiveContains("Bluetooth")
+                && !$0.localizedCaseInsensitiveContains("Bridge")
+                && !$0.localizedCaseInsensitiveContains("FireWire")
+        }
     }
 
     static func apply(enabled: Bool, port: Int = 7890) {
         DispatchQueue.global(qos: .userInitiated).async {
-            let services = activeNetworkServices()
-            let targets = services.isEmpty ? ["Wi-Fi"] : services
-            for service in targets {
-                if enabled {
-                    _ = runNetworkSetup(["-setwebproxy", service, "127.0.0.1", "\(port)"])
-                    _ = runNetworkSetup(["-setsecurewebproxy", service, "127.0.0.1", "\(port)"])
-                    _ = runNetworkSetup(["-setsocksfirewallproxy", service, "127.0.0.1", "\(port)"])
-                    _ = runNetworkSetup(["-setwebproxystate", service, "on"])
-                    _ = runNetworkSetup(["-setsecurewebproxystate", service, "on"])
-                    _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "on"])
-                } else {
-                    _ = runNetworkSetup(["-setwebproxystate", service, "off"])
-                    _ = runNetworkSetup(["-setsecurewebproxystate", service, "off"])
-                    _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "off"])
-                }
+            applySync(enabled: enabled, port: port)
+        }
+    }
+
+    static func applySync(enabled: Bool, port: Int = 7890) {
+        let services = activeNetworkServices()
+        let targets = services.isEmpty ? ["Wi-Fi", "Ethernet"] : services
+        for service in targets {
+            if enabled {
+                _ = runNetworkSetup(["-setwebproxy", service, "127.0.0.1", "\(port)"])
+                _ = runNetworkSetup(["-setsecurewebproxy", service, "127.0.0.1", "\(port)"])
+                _ = runNetworkSetup(["-setsocksfirewallproxy", service, "127.0.0.1", "\(port)"])
+                _ = runNetworkSetup(["-setwebproxystate", service, "on"])
+                _ = runNetworkSetup(["-setsecurewebproxystate", service, "on"])
+                _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "on"])
+            } else {
+                _ = runNetworkSetup(["-setwebproxystate", service, "off"])
+                _ = runNetworkSetup(["-setsecurewebproxystate", service, "off"])
+                _ = runNetworkSetup(["-setsocksfirewallproxystate", service, "off"])
             }
         }
     }
@@ -137,7 +158,7 @@ enum SystemProxyManager {
         proc.arguments = args
         let pipe = Pipe()
         proc.standardOutput = pipe
-        proc.standardError = Pipe()
+        proc.standardError = FileHandle.nullDevice
         do {
             try proc.run()
             proc.waitUntilExit()

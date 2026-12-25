@@ -6,12 +6,16 @@ import Foundation
 /// defined in `core/server.go` and `core/dial_socket.go`.
 final class CoreIPCClient: @unchecked Sendable {
     private let socketPath: String
-    private let ioQueue = DispatchQueue(label: "com.quanclash.core.ipc.io", qos: .userInitiated)
+    private let readQueue = DispatchQueue(label: "com.quanclash.core.ipc.read", qos: .userInitiated)
+    private let timeoutQueue = DispatchQueue(label: "com.quanclash.core.ipc.timeout", qos: .utility)
     private let stateLock = NSLock()
+    private let writeLock = NSLock()
 
     private var serverFD: Int32 = -1
     private var clientFD: Int32 = -1
     private var process: Process?
+    private var stderrPipe: Pipe?
+    private var recentStderr: String = ""
     private var requestSeq: UInt64 = 0
     private var pending: [String: CheckedContinuation<Data, Error>] = [:]
     private var isRunning = false
@@ -63,34 +67,120 @@ final class CoreIPCClient: @unchecked Sendable {
 
     /// Starts the local Unix socket server, launches `QuanClashCore <socketPath>`,
     /// and awaits the child core dialing back in.
-    func start(coreBinaryURL: URL) async throws {
+    func start(coreBinaryURL: URL, connectTimeoutSeconds: Double = 8.0) async throws {
         stop()
 
         let fd = try createListeningUnixSocket(at: socketPath)
         stateLock.withLock {
             self.serverFD = fd
             self.isRunning = true
+            self.recentStderr = ""
         }
 
         let proc = Process()
         proc.executableURL = coreBinaryURL
         proc.arguments = [socketPath]
-        proc.standardOutput = Pipe()
-        proc.standardError = Pipe()
+        proc.standardOutput = FileHandle.nullDevice
 
-        proc.terminationHandler = { [weak self] _ in
-            self?.handleDisconnect(reason: "QuanClashCore 进程已退出")
+        // Continuously drain stderr into a bounded rolling buffer so the 64 KB pipe never blocks core.
+        let errPipe = Pipe()
+        errPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            guard !chunk.isEmpty, let self else { return }
+            if let text = String(data: chunk, encoding: .utf8) {
+                self.appendStderr(text)
+            }
+        }
+        proc.standardError = errPipe
+
+        proc.terminationHandler = { [weak self] terminated in
+            guard let self else { return }
+            let detail = self.latestStderrSummary()
+            let suffix = detail.isEmpty ? "（exit \(terminated.terminationStatus)）" : "：\(detail)"
+            // If core exited before accept() returned, close serverFD to unblock accept immediately.
+            let unacceptedFD: Int32 = self.stateLock.withLock {
+                if self.clientFD < 0 && self.serverFD >= 0 {
+                    let s = self.serverFD
+                    self.serverFD = -1
+                    return s
+                }
+                return -1
+            }
+            if unacceptedFD >= 0 {
+                Darwin.shutdown(unacceptedFD, SHUT_RDWR)
+                Darwin.close(unacceptedFD)
+            }
+            self.handleDisconnect(reason: "QuanClashCore 进程已退出\(suffix)")
         }
 
-        try proc.run()
+        do {
+            try proc.run()
+        } catch {
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            stop()
+            throw error
+        }
+
         stateLock.withLock {
             self.process = proc
+            self.stderrPipe = errPipe
         }
 
+        try await acceptConnection(serverFD: fd, timeoutSeconds: connectTimeoutSeconds)
+    }
+
+    /// Starts the Unix socket listener without launching a subprocess (used for unit tests
+    /// and externally managed core binaries).
+    func startListeningOnly(timeoutSeconds: Double = 5.0) async throws {
+        stop()
+
+        let fd = try createListeningUnixSocket(at: socketPath)
+        stateLock.withLock {
+            self.serverFD = fd
+            self.isRunning = true
+            self.recentStderr = ""
+        }
+        try await acceptConnection(serverFD: fd, timeoutSeconds: timeoutSeconds)
+    }
+
+    private final class OnceGate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+
+        func tryClaim() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            if done { return false }
+            done = true
+            return true
+        }
+    }
+
+    private func acceptConnection(serverFD fd: Int32, timeoutSeconds: Double) async throws {
+        let gate = OnceGate()
+
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            ioQueue.async { [weak self] in
+            let finish: @Sendable (Result<Void, Error>) -> Void = { result in
+                guard gate.tryClaim() else { return }
+                cont.resume(with: result)
+            }
+
+            timeoutQueue.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
+                guard let self else { return }
+                let stillWaiting: Bool = self.stateLock.withLock { self.clientFD < 0 && self.serverFD == fd }
+                if stillWaiting {
+                    Darwin.shutdown(fd, SHUT_RDWR)
+                    Darwin.close(fd)
+                    self.stateLock.withLock {
+                        if self.serverFD == fd { self.serverFD = -1 }
+                    }
+                    finish(.failure(CoreIPCError.timeout("connect")))
+                }
+            }
+
+            readQueue.async { [weak self] in
                 guard let self else {
-                    cont.resume(throwing: CoreIPCError.notConnected)
+                    finish(.failure(CoreIPCError.notConnected))
                     return
                 }
                 var addr = sockaddr_un()
@@ -101,14 +191,33 @@ final class CoreIPCClient: @unchecked Sendable {
                     }
                 }
                 if accepted < 0 {
-                    cont.resume(throwing: CoreIPCError.notConnected)
+                    let detail = self.latestStderrSummary()
+                    let err: Error = detail.isEmpty
+                        ? CoreIPCError.notConnected
+                        : CoreIPCError.coreReturnedError(detail)
+                    finish(.failure(err))
                     return
                 }
+
+                var noSigPipe: Int32 = 1
+                _ = setsockopt(accepted, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
+
                 self.stateLock.lock()
+                if !self.isRunning {
+                    self.stateLock.unlock()
+                    Darwin.close(accepted)
+                    finish(.failure(CoreIPCError.notConnected))
+                    return
+                }
                 self.clientFD = accepted
+                if self.serverFD == fd {
+                    self.serverFD = -1
+                }
                 self.stateLock.unlock()
+                Darwin.close(fd)
+
                 self.onConnectionStateChanged?(true, nil)
-                cont.resume(returning: ())
+                finish(.success(()))
                 self.readLoop(fd: accepted)
             }
         }
@@ -120,15 +229,24 @@ final class CoreIPCClient: @unchecked Sendable {
         let cfd = clientFD
         let sfd = serverFD
         let proc = process
+        let pipe = stderrPipe
         clientFD = -1
         serverFD = -1
         process = nil
+        stderrPipe = nil
         let waiting = pending
         pending.removeAll()
         stateLock.unlock()
 
-        if cfd >= 0 { Darwin.close(cfd) }
-        if sfd >= 0 { Darwin.close(sfd) }
+        pipe?.fileHandleForReading.readabilityHandler = nil
+        if cfd >= 0 {
+            Darwin.shutdown(cfd, SHUT_RDWR)
+            Darwin.close(cfd)
+        }
+        if sfd >= 0 {
+            Darwin.shutdown(sfd, SHUT_RDWR)
+            Darwin.close(sfd)
+        }
         if let proc, proc.isRunning {
             proc.terminate()
         }
@@ -171,7 +289,8 @@ final class CoreIPCClient: @unchecked Sendable {
             self.pending[reqID] = cont
             stateLock.unlock()
 
-            ioQueue.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
+            // Schedule timeout on timeoutQueue (never blocked by readLoop).
+            timeoutQueue.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
                 guard let self else { return }
                 self.stateLock.lock()
                 let timedOut = self.pending.removeValue(forKey: reqID)
@@ -194,6 +313,28 @@ final class CoreIPCClient: @unchecked Sendable {
             throw CoreIPCError.encodingFailed
         }
         return try await invoke(method: method, data: str, timeoutSeconds: timeoutSeconds)
+    }
+
+    // MARK: - Stderr Ring Buffer
+
+    private func appendStderr(_ text: String) {
+        stateLock.lock()
+        recentStderr.append(text)
+        if recentStderr.count > 4096 {
+            recentStderr = String(recentStderr.suffix(2048))
+        }
+        stateLock.unlock()
+    }
+
+    private func latestStderrSummary() -> String {
+        stateLock.lock()
+        let raw = recentStderr
+        stateLock.unlock()
+        return raw
+            .split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .last ?? ""
     }
 
     // MARK: - POSIX Framing Helpers
@@ -244,12 +385,19 @@ final class CoreIPCClient: @unchecked Sendable {
         var frame = Data(bytes: &lengthLE, count: 4)
         frame.append(data)
 
+        writeLock.lock()
+        defer { writeLock.unlock() }
+
         return frame.withUnsafeBytes { rawPtr -> Bool in
             guard let base = rawPtr.baseAddress else { return false }
             var totalWritten = 0
             while totalWritten < frame.count {
                 let n = Darwin.write(fd, base.advanced(by: totalWritten), frame.count - totalWritten)
-                if n <= 0 { return false }
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                if n == 0 { return false }
                 totalWritten += n
             }
             return true
@@ -263,7 +411,11 @@ final class CoreIPCClient: @unchecked Sendable {
             var offset = 0
             while offset < count {
                 let n = Darwin.read(fd, base.advanced(by: offset), count - offset)
-                if n <= 0 { return false }
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    return false
+                }
+                if n == 0 { return false }
                 offset += n
             }
             return true

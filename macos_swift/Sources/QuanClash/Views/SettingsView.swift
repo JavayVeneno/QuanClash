@@ -207,7 +207,7 @@ struct SettingsView: View {
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(p.ink1)
                         Button {
-                            state.showToast("正在后台检查更新 GeoIP / GeoSite…")
+                            state.updateGeoDatabase()
                         } label: {
                             Text("立即检查更新 →")
                                 .font(.system(size: 12, weight: .semibold))
@@ -225,19 +225,18 @@ struct SettingsView: View {
                 HStack(spacing: 16) {
                     crystalBadge(color: p.sky, symbol: "icloud.and.arrow.up")
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("WebDAV 端到端云同步已连接")
+                        Text(state.lastSyncLabel == "未配置 WebDAV" ? "WebDAV 云同步尚未配置" : "WebDAV 端到端云同步已就绪")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(p.ink1)
-                        Text("上次同步：\(state.lastSyncLabel) · 跨 macOS / Windows / Android 实时加密同步")
+                        Text("状态：\(state.lastSyncLabel) · 跨 macOS / Windows / Android 加密同步")
                             .font(.system(size: 12))
                             .foregroundStyle(p.ink3)
                     }
                     Spacer()
                     Button {
-                        state.lastSyncLabel = "刚刚"
-                        state.showToast("已完成 WebDAV 双向加密同步")
+                        state.showToast("请先在后续版本配置 WebDAV 服务器地址与凭据", isError: true)
                     } label: {
-                        Text("立即同步")
+                        Text("配置 WebDAV")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
@@ -509,7 +508,7 @@ struct SettingsView: View {
                     title: "自动接管系统 DNS",
                     subtitle: "开启 VIF 时强制所有域名解析走加密隧道，防止本地 DNS 污染",
                     isOn: $state.autoManageDNS
-                )
+                ) { state.setAutoManageDNS($0) }
             }
 
         case .core:
@@ -528,8 +527,7 @@ struct SettingsView: View {
                         ForEach(DNSSecurityMode.allCases) { mode in
                             let sel = state.dnsSecurityMode == mode
                             Button {
-                                state.dnsSecurityMode = mode
-                                state.showToast("DNS 策略 → \(mode.title)")
+                                state.setDNSSecurityMode(mode)
                             } label: {
                                 Text(mode.title)
                                     .font(.system(size: 12, weight: .semibold))
@@ -578,7 +576,7 @@ struct SettingsView: View {
 
         case .sync:
             VStack(spacing: 0) {
-                toggleRow(title: "同步订阅配置（Profiles）", subtitle: "含 3 份订阅链接与自动更新策略", isOn: $state.syncProfiles)
+                toggleRow(title: "同步订阅配置（Profiles）", subtitle: "含 \(state.profiles.count) 份本地/远程配置与自动更新策略", isOn: $state.syncProfiles)
                 rowDivider
                 toggleRow(title: "同步链式代理拓扑（Proxy Chains）", subtitle: "跨端无缝共享全部双跳链式策略", isOn: $state.syncChains)
                 rowDivider
@@ -590,7 +588,7 @@ struct SettingsView: View {
                 HStack {
                     Text("架构版本").font(.system(size: 12.5)).foregroundStyle(p.ink2)
                     Spacer()
-                    Text("Apple Silicon + Intel Universal · Swift 6").font(.system(size: 12.5, design: .monospaced)).foregroundStyle(p.ink1)
+                    Text(currentArchLabel).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(p.ink1)
                 }
                 .padding(.horizontal, 20).padding(.vertical, 14)
 
@@ -666,7 +664,20 @@ struct SettingsView: View {
         Rectangle().fill(p.hairline).frame(height: 0.6)
     }
 
-    private func toggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+    private var currentArchLabel: String {
+        #if arch(arm64)
+        return "Apple Silicon (arm64) · Native SwiftUI"
+        #else
+        return "Intel (x86_64) · Native SwiftUI"
+        #endif
+    }
+
+    private func toggleRow(
+        title: String,
+        subtitle: String,
+        isOn: Binding<Bool>,
+        onChange: ((Bool) -> Void)? = nil
+    ) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -677,7 +688,7 @@ struct SettingsView: View {
                     .foregroundStyle(p.ink3)
             }
             Spacer()
-            MachinedSwitch(isOn: isOn)
+            MachinedSwitch(isOn: isOn, onChange: onChange)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 15)

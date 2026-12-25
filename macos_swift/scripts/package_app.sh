@@ -16,9 +16,9 @@ SWIFT_EXTRA_ARGS=()
 if [[ "${SWIFTPM_DISABLE_SANDBOX:-0}" == "1" ]]; then
   SWIFT_EXTRA_ARGS+=(--disable-sandbox)
 fi
-swift build -c "$BUILD_CONFIG" "${SWIFT_EXTRA_ARGS[@]}"
+swift build -c "$BUILD_CONFIG" ${SWIFT_EXTRA_ARGS[@]+"${SWIFT_EXTRA_ARGS[@]}"}
 
-BIN_PATH="$(swift build -c "$BUILD_CONFIG" "${SWIFT_EXTRA_ARGS[@]}" --show-bin-path)/QuanClash"
+BIN_PATH="$(swift build -c "$BUILD_CONFIG" ${SWIFT_EXTRA_ARGS[@]+"${SWIFT_EXTRA_ARGS[@]}"} --show-bin-path)/QuanClash"
 if [[ ! -x "$BIN_PATH" ]]; then
   echo "Error: compiled binary not found at $BIN_PATH" >&2
   exit 1

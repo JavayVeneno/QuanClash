@@ -30,6 +30,7 @@ final class AppState {
     let storage: ProfileStorage
     let ipc = CoreIPCClient()
     var coreConnected: Bool = false
+    var coreHasActiveConfig: Bool = false
     var coreBinaryPath: String? = nil
     var coreVersion: String = "—"
     var coreErrorMessage: String? = nil
@@ -106,6 +107,8 @@ final class AppState {
     // MARK: - Private Internals
     private var telemetryTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
+    private var savedAppFlowRules: [String: SavedAppFlowRule] = [:]
+    private var telemetryTick: Int = 0
     private let defaults = UserDefaults.standard
 
     // MARK: - Computed Properties
@@ -260,6 +263,7 @@ final class AppState {
         let snap = storage.loadSnapshot()
         profiles = snap.profiles
         allChains = snap.chains
+        savedAppFlowRules = Dictionary(uniqueKeysWithValues: snap.appFlowRules.map { ($0.bundlePath, $0) })
         if let savedActive = snap.activeProfileId, profiles.contains(where: { $0.id == savedActive }) {
             activeProfileId = savedActive
         } else {
@@ -269,10 +273,12 @@ final class AppState {
     }
 
     func saveStoreToDisk() {
+        let persistedRules = Array(savedAppFlowRules.values).sorted { $0.bundlePath < $1.bundlePath }
         storage.saveSnapshot(PersistedStoreSnapshot(
             profiles: profiles,
             activeProfileId: activeProfileId,
-            chains: allChains
+            chains: allChains,
+            appFlowRules: persistedRules
         ))
     }
 
@@ -438,26 +444,21 @@ final class AppState {
             selectedChainId = profileChainList.first?.id
         }
 
-        // Write merged config.yaml for Core
+        // Write merged config.yaml for Core (real cloned dialer-proxy entries, no duplicate top-level keys)
         let mergedYAML = buildMergedYAML(baseYAML: yaml, chains: validChains)
         storage.writeActiveCoreConfig(mergedYAML)
         saveStoreToDisk()
 
         if coreConnected {
+            let selectedSnapshot = profile.selectedMap
             Task {
-                let params = CoreSetupParams(
-                    selectedMap: profile.selectedMap,
-                    testURL: "https://www.gstatic.com/generate_204"
-                )
-                _ = try? await ipc.invokeJSONString(method: .setupConfig, encodable: params)
+                await applyActiveProfileToCore(selectedMap: selectedSnapshot)
             }
         }
     }
 
     private func buildMergedYAML(baseYAML: String, chains: [ProxyChainModel]) -> String {
-        guard !chains.isEmpty else { return baseYAML }
-        let block = chains.map { ProxyChainYAMLGenerator.render(chain: $0) }.joined(separator: "\n")
-        return baseYAML + "\n\n# --- QuanClash Generated ProxyChains ---\n" + block + "\n"
+        ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: baseYAML, chains: chains)
     }
 
     // MARK: - Profile Operations (All Real Actions)
@@ -1105,8 +1106,10 @@ final class AppState {
                 self.coreConnected = connected
                 self.isServiceRunning = connected
                 if !connected {
+                    self.coreHasActiveConfig = false
                     self.currentDownloadBps = 0
                     self.currentUploadBps = 0
+                    self.connections = []
                     if let reason {
                         self.coreErrorMessage = reason
                     }
@@ -1116,6 +1119,7 @@ final class AppState {
 
         guard let binaryURL = CoreIPCClient.discoverCoreBinary(customPath: customPath ?? coreBinaryPath) else {
             coreConnected = false
+            coreHasActiveConfig = false
             isServiceRunning = false
             coreErrorMessage = "未检测到 QuanClashCore 内核二进制"
             return
@@ -1136,18 +1140,128 @@ final class AppState {
                     coreVersion = ver
                 }
                 coreConnected = true
-                isServiceRunning = true
                 uptimeSeconds = 0
-                rebuildActiveProfileGraph()
+
+                if let active = activeProfile {
+                    if let yaml = storage.readYAML(for: active) {
+                        let validChains = active.chainsEnabled
+                            ? allChains.filter { $0.profileId == active.id && $0.enabled && !$0.entryNodes.isEmpty && !$0.exitNodes.isEmpty }
+                            : []
+                        storage.writeActiveCoreConfig(buildMergedYAML(baseYAML: yaml, chains: validChains))
+                    }
+                    await applyActiveProfileToCore(selectedMap: active.selectedMap)
+                }
+
                 _ = try? await ipc.invoke(method: .startListener)
+                isServiceRunning = true
                 showToast("已连接 QuanClashCore (\(coreVersion))")
             } catch {
                 coreConnected = false
+                coreHasActiveConfig = false
                 isServiceRunning = false
                 coreErrorMessage = error.localizedDescription
                 showToast(error.localizedDescription, isError: true)
             }
         }
+    }
+
+    /// Synchronously applies the active profile's `config.yaml` via `setupConfig`, checks Go's
+    /// returned error string, then syncs runtime `updateConfig` (ports/mode/TUN), AppFlow rules,
+    /// and live group selections.
+    private func applyActiveProfileToCore(selectedMap: [String: String]) async {
+        guard coreConnected else { return }
+        let params = CoreSetupParams(
+            selectedMap: selectedMap,
+            testURL: ProxyChainYAMLGenerator.defaultTestURL
+        )
+        do {
+            let raw = try await ipc.invokeJSONString(method: .setupConfig, encodable: params, timeoutSeconds: 12.0)
+            if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+               let errMsg = outer["data"] as? String, !errMsg.isEmpty {
+                coreErrorMessage = "配置加载失败：\(errMsg)"
+                showToast("内核配置解析失败：\(errMsg)", isError: true)
+                return
+            }
+            coreHasActiveConfig = true
+            coreErrorMessage = nil
+            await pushCoreUpdateConfigAsync()
+            syncAppFlowRulesToCore()
+            await syncLiveProxySelectionsFromCore()
+        } catch {
+            coreErrorMessage = error.localizedDescription
+            showToast("同步配置到内核失败：\(error.localizedDescription)", isError: true)
+        }
+    }
+
+    private func syncLiveProxySelectionsFromCore() async {
+        guard coreConnected else { return }
+        guard let raw = try? await ipc.invoke(method: .getProxies, timeoutSeconds: 6.0),
+              let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let dataObj = outer["data"] as? [String: Any],
+              let proxiesMap = dataObj["proxies"] as? [String: Any] else {
+            return
+        }
+        for idx in proxyGroups.indices {
+            let gName = proxyGroups[idx].name
+            if let info = proxiesMap[gName] as? [String: Any],
+               let now = info["now"] as? String, !now.isEmpty {
+                proxyGroups[idx].now = now
+            }
+        }
+    }
+
+    func prepareForTermination() {
+        telemetryTask?.cancel()
+        if systemProxyEnabled {
+            SystemProxyManager.applySync(enabled: false, port: mixedPort)
+            systemProxyEnabled = false
+        }
+        ipc.stop()
+    }
+
+    func handleIncomingURL(_ url: URL) {
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "clash" || scheme == "clashmeta" || scheme == "quanclash" else {
+            return
+        }
+        guard let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        let items = comps.queryItems ?? []
+        guard let subURL = items.first(where: { $0.name.lowercased() == "url" })?.value,
+              !subURL.isEmpty else {
+            showToast("URL 链接缺少订阅参数 url", isError: true)
+            return
+        }
+        let subName = items.first(where: { $0.name.lowercased() == "name" })?.value ?? ""
+        currentPage = .profiles
+        Task {
+            await addSubscriptionProfile(label: subName, url: subURL, autoUpdate: true, autoUpdateHours: 24)
+        }
+    }
+
+    func updateGeoDatabase() {
+        guard coreConnected else {
+            showToast("请先连接 QuanClashCore 内核后再更新 GEO 数据库", isError: true)
+            return
+        }
+        showToast("已请求内核后台更新 GeoIP / GeoSite / MMDB…")
+        Task {
+            _ = try? await ipc.invoke(method: .updateGeoData, data: "GEOIP")
+            _ = try? await ipc.invoke(method: .updateGeoData, data: "GEOSITE")
+            _ = try? await ipc.invoke(method: .updateGeoData, data: "MMDB")
+        }
+    }
+
+    func setAutoManageDNS(_ enabled: Bool) {
+        autoManageDNS = enabled
+        persistPreferences()
+        pushCoreUpdateConfig()
+        showToast("自动接管系统 DNS 已\(enabled ? "开启" : "关闭")")
+    }
+
+    func setDNSSecurityMode(_ mode: DNSSecurityMode) {
+        dnsSecurityMode = mode
+        persistPreferences()
+        showToast("DNS 策略 → \(mode.title)")
     }
 
     func chooseCoreBinaryPanel() {
@@ -1200,12 +1314,14 @@ final class AppState {
 
     func setOutboundMode(_ mode: OutboundMode) {
         outboundMode = mode
+        persistPreferences()
         pushCoreUpdateConfig()
         showToast("出站模式 → \(mode.title)")
     }
 
     func setTunStack(_ stack: TunStackMode) {
         tunStack = stack
+        persistPreferences()
         pushCoreUpdateConfig()
         showToast("VIF 协议栈 → \(stack.rawValue)")
     }
@@ -1298,6 +1414,7 @@ final class AppState {
         guard appFlowEntries.indices.contains(appIndex) else { return }
         appFlowEntries[appIndex].targetEgress = target
         appFlowEntries[appIndex].isEnabled = true
+        persistAppFlowEntry(appFlowEntries[appIndex])
         syncAppFlowRulesToCore()
         showToast("\(appFlowEntries[appIndex].name) → \(target)")
     }
@@ -1305,15 +1422,32 @@ final class AppState {
     func toggleAppFlow(appIndex: Int) {
         guard appFlowEntries.indices.contains(appIndex) else { return }
         appFlowEntries[appIndex].isEnabled.toggle()
+        persistAppFlowEntry(appFlowEntries[appIndex])
         syncAppFlowRulesToCore()
         let entry = appFlowEntries[appIndex]
         showToast("\(entry.name) 分流已\(entry.isEnabled ? "启用" : "暂停")")
     }
 
+    private func persistAppFlowEntry(_ entry: AppFlowEntry) {
+        savedAppFlowRules[entry.bundlePath] = SavedAppFlowRule(
+            bundlePath: entry.bundlePath,
+            targetEgress: entry.targetEgress,
+            isEnabled: entry.isEnabled
+        )
+        saveStoreToDisk()
+    }
+
     // MARK: - Private Core Sync & Loops
 
     private func pushCoreUpdateConfig() {
-        guard coreConnected else { return }
+        Task {
+            await pushCoreUpdateConfigAsync()
+        }
+    }
+
+    private func pushCoreUpdateConfigAsync() async {
+        // `core/common.go:updateConfig` dereferences `currentConfig.General`, so only call after `setupConfig`.
+        guard coreConnected, coreHasActiveConfig else { return }
         let params = CoreUpdateParams(
             tun: CoreTunSchema(
                 enable: tunEnabled,
@@ -1321,21 +1455,20 @@ final class AppState {
                 stack: tunStack.rawValue,
                 dnsHijack: autoManageDNS ? ["any:53"] : [],
                 autoRoute: true,
-                routeAddress: nil
+                routeAddress: []
             ),
             allowLan: false,
             mixedPort: mixedPort,
             mode: outboundMode.rawValue,
             unifiedDelay: true
         )
-        Task {
-            _ = try? await ipc.invokeJSONString(method: .updateConfig, encodable: params)
-        }
+        _ = try? await ipc.invokeJSONString(method: .updateConfig, encodable: params)
     }
 
     private func syncAppFlowRulesToCore() {
-        guard coreConnected else { return }
-        let specs = appFlowEntries.map { entry in
+        guard coreConnected, coreHasActiveConfig else { return }
+        let enabledEntries = appFlowEntries.filter { $0.isEnabled }
+        let specs = enabledEntries.map { entry in
             CoreAppFlowRuleSpec(
                 sessionId: entry.id,
                 appName: entry.name,
@@ -1357,9 +1490,18 @@ final class AppState {
 
     private func loadRealMacAppsAsync() {
         Task.detached(priority: .utility) {
-            let discovered = MacAppDiscovery.shared.discoverInstalledApps(limit: 24)
+            let discovered = MacAppDiscovery.shared.discoverInstalledApps(limit: 28)
             await MainActor.run { [weak self] in
-                self?.appFlowEntries = discovered
+                guard let self else { return }
+                self.appFlowEntries = discovered.map { entry in
+                    var merged = entry
+                    if let saved = self.savedAppFlowRules[entry.bundlePath] {
+                        merged.targetEgress = saved.targetEgress
+                        merged.isEnabled = saved.isEnabled
+                    }
+                    return merged
+                }
+                self.syncAppFlowRulesToCore()
             }
         }
     }
@@ -1375,6 +1517,7 @@ final class AppState {
                 guard let self else { return }
                 if self.coreConnected && self.isServiceRunning {
                     self.uptimeSeconds += 2
+                    self.telemetryTick += 1
                     await self.pollRealCoreMetrics(formatter: formatter)
                 } else {
                     self.memoryMB = NetworkDiagnostics.currentProcessMemoryMB()
@@ -1414,6 +1557,93 @@ final class AppState {
            let bytes = Double(memStr) {
             memoryMB = ((bytes / (1024.0 * 1024.0)) * 10).rounded() / 10
         }
+
+        if currentPage == .connections {
+            await pollRealConnections()
+        } else if currentPage == .appflow && telemetryTick % 2 == 0 {
+            await pollRealAppFlowStats()
+        }
+    }
+
+    private func pollRealConnections() async {
+        guard let raw = try? await ipc.invoke(method: .getConnections, timeoutSeconds: 4.0),
+              let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let str = outer["data"] as? String,
+              let strData = str.data(using: .utf8),
+              let snap = try? JSONDecoder().decode(CoreConnectionsSnapshot.self, from: strData) else {
+            return
+        }
+
+        let palette = ["#6C5CE7", "#007AFF", "#0EA5E9", "#10B981", "#F97316", "#EC4899"]
+        let chainNames = Set(chainsForActiveProfile.map(\.groupName))
+        let chainExitNames = Set(chainsForActiveProfile.flatMap { ch in ch.exitNodes.map { ch.exitCopyName(for: $0) } })
+
+        let mapped: [ActiveConnectionItem] = (snap.connections ?? []).map { rec in
+            let meta = rec.metadata
+            let host: String = {
+                if let h = meta?.host, !h.isEmpty { return h }
+                if let s = meta?.sniffHost, !s.isEmpty { return s }
+                if let ip = meta?.destinationIP, !ip.isEmpty { return ip }
+                return "unknown"
+            }()
+            let procName: String = {
+                if let p = meta?.process, !p.isEmpty { return p }
+                if let path = meta?.processPath, !path.isEmpty {
+                    return URL(fileURLWithPath: path).lastPathComponent
+                }
+                return meta?.type ?? "System"
+            }()
+            let ruleStr: String = {
+                let r = rec.rule ?? "MATCH"
+                if let payload = rec.rulePayload, !payload.isEmpty {
+                    return "\(r)(\(payload))"
+                }
+                return r
+            }()
+            let chains = rec.chains ?? []
+            let egress = chains.first ?? "DIRECT"
+            let isChain = chains.contains { chainNames.contains($0) || chainExitNames.contains($0) || $0 == chainAggregateGroupName }
+            let dstIP = meta?.destinationIP ?? ""
+            let dstPort = meta?.destinationPort ?? ""
+            let remoteAddr = dstIP.isEmpty ? (meta?.remoteDestination ?? host) : (dstPort.isEmpty ? dstIP : "\(dstIP):\(dstPort)")
+            let netProto = [meta?.network?.uppercased(), meta?.type].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+
+            return ActiveConnectionItem(
+                id: rec.id,
+                host: host,
+                processName: procName,
+                monogram: String(procName.prefix(2)),
+                accentHex: palette[abs(procName.hashValue) % palette.count],
+                matchedRule: ruleStr,
+                egress: egress,
+                isChain: isChain,
+                downloadLabel: ByteFormatter.string(bytes: rec.download ?? 0),
+                uploadLabel: ByteFormatter.string(bytes: rec.upload ?? 0),
+                latencyMs: nil,
+                remoteAddress: remoteAddr,
+                protocolLabel: netProto.isEmpty ? "TCP" : netProto
+            )
+        }
+        connections = mapped
+    }
+
+    private func pollRealAppFlowStats() async {
+        guard let raw = try? await ipc.invoke(method: .getAppFlowRules, timeoutSeconds: 4.0),
+              let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let dataObj = outer["data"] as? [String: Any],
+              let dataBytes = try? JSONSerialization.data(withJSONObject: dataObj),
+              let snap = try? JSONDecoder().decode(CoreAppFlowRulesSnapshot.self, from: dataBytes),
+              let rules = snap.rules else {
+            return
+        }
+        let statsById = Dictionary(uniqueKeysWithValues: rules.map { ($0.sessionId, $0) })
+        for idx in appFlowEntries.indices {
+            if let st = statsById[appFlowEntries[idx].id] {
+                let total = Int(st.matchedTcpCount + st.matchedUdpCount)
+                appFlowEntries[idx].activeConnections = total
+                appFlowEntries[idx].trafficLabel = "\(total) 连接"
+            }
+        }
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {
@@ -1432,6 +1662,11 @@ final class AppState {
         defaults.set(themeMode.rawValue, forKey: "qc.themeMode")
         defaults.set(accentPreset.rawValue, forKey: "qc.accentPreset")
         defaults.set(enableVisionProDepth, forKey: "qc.vpDepth")
+        defaults.set(mixedPort, forKey: "qc.mixedPort")
+        defaults.set(outboundMode.rawValue, forKey: "qc.outboundMode")
+        defaults.set(tunStack.rawValue, forKey: "qc.tunStack")
+        defaults.set(autoManageDNS, forKey: "qc.autoManageDNS")
+        defaults.set(dnsSecurityMode.rawValue, forKey: "qc.dnsSecurityMode")
         if let coreBinaryPath {
             defaults.set(coreBinaryPath, forKey: "qc.coreBinaryPath")
         }
@@ -1446,6 +1681,22 @@ final class AppState {
         }
         if defaults.object(forKey: "qc.vpDepth") != nil {
             enableVisionProDepth = defaults.bool(forKey: "qc.vpDepth")
+        }
+        let savedPort = defaults.integer(forKey: "qc.mixedPort")
+        if savedPort > 0 && savedPort <= 65535 {
+            mixedPort = savedPort
+        }
+        if let raw = defaults.string(forKey: "qc.outboundMode"), let mode = OutboundMode(rawValue: raw) {
+            outboundMode = mode
+        }
+        if let raw = defaults.string(forKey: "qc.tunStack"), let st = TunStackMode(rawValue: raw) {
+            tunStack = st
+        }
+        if defaults.object(forKey: "qc.autoManageDNS") != nil {
+            autoManageDNS = defaults.bool(forKey: "qc.autoManageDNS")
+        }
+        if let raw = defaults.string(forKey: "qc.dnsSecurityMode"), let dns = DNSSecurityMode(rawValue: raw) {
+            dnsSecurityMode = dns
         }
         coreBinaryPath = defaults.string(forKey: "qc.coreBinaryPath")
     }

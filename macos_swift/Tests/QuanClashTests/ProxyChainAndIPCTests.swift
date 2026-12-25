@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import SwiftUI
 @testable import QuanClash
@@ -338,6 +339,224 @@ proxy-groups:
     state.themeMode = .dark
     state.currentPage = .dashboard
     try renderPNG("07_dashboard_dark.png")
+}
+
+@Test func proxyChainYAMLMergeProducesValidSingleSectionMihomoYAML() {
+    let blockStyleYAML = """
+    mixed-port: 7890
+    mode: rule
+
+    proxies:
+      - name: "🇭🇰 香港 A1"
+        type: hysteria2
+        server: hk1.example.net
+        port: 443
+        password: secret-password
+        udp: true
+      - { name: "🇯🇵 东京 01", type: trojan, server: jp1.example.net, port: 443, password: jp-pw, udp: true }
+      - name: "🇺🇸 洛杉矶家宽"
+        type: vless
+        server: us1.example.net
+        port: 443
+        uuid: 11111111-2222-3333-4444-555555555555
+        udp: true
+
+    proxy-groups:
+      - name: "国外流量"
+        type: select
+        proxies:
+          - "🇭🇰 香港 A1"
+          - "DIRECT"
+      - name: "自动选择"
+        type: url-test
+        url: "https://www.gstatic.com/generate_204"
+        proxies:
+          - "🇭🇰 香港 A1"
+
+    rules:
+      - MATCH,国外流量
+    """
+
+    let profileId = UUID()
+    let multiChain = ProxyChainModel(
+        profileId: profileId,
+        name: "AI 住宅链",
+        enabled: true,
+        entryStrategy: .urlTest,
+        exitStrategy: .fallback,
+        entryNodes: ["🇭🇰 香港 A1", "🇯🇵 东京 01"],
+        exitNodes: ["🇺🇸 洛杉矶家宽"],
+        failurePolicy: .block
+    )
+
+    let merged = ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: blockStyleYAML, chains: [multiChain])
+
+    // Must not duplicate top-level `proxies:` or `proxy-groups:` keys
+    let topLevelProxiesCount = merged.components(separatedBy: .newlines).filter { $0 == "proxies:" }.count
+    let topLevelGroupsCount = merged.components(separatedBy: .newlines).filter { $0 == "proxy-groups:" }.count
+    #expect(topLevelProxiesCount == 1)
+    #expect(topLevelGroupsCount == 1)
+
+    // Cloned exit node keeps real protocol/server/uuid and sets dialer-proxy without fake `source:` key
+    #expect(!merged.contains("source:"))
+    #expect(merged.contains("name: \"AI 住宅链\""))
+    #expect(merged.contains("uuid: 11111111-2222-3333-4444-555555555555"))
+    #expect(merged.contains("dialer-proxy: \"AI 住宅链 · 入口\""))
+
+    // Entry group is hidden and chain is injected into `国外流量` select group + `链式代理` aggregate group
+    #expect(merged.contains("name: \"AI 住宅链 · 入口\""))
+    #expect(merged.contains("hidden: true"))
+    #expect(merged.contains("name: \"\(chainAggregateGroupName)\""))
+
+    // Reparse merged YAML and verify Mihomo-equivalent structure
+    let reparsed = ClashConfigParser.parse(yaml: merged)
+    let clonedExit = reparsed.nodes.first(where: { $0.name == "AI 住宅链" })
+    #expect(clonedExit != nil)
+    #expect(clonedExit?.server == "us1.example.net")
+    #expect(clonedExit?.existingDialer == "AI 住宅链 · 入口")
+
+    let foreign = reparsed.groups.first(where: { $0.name == "国外流量" })
+    #expect(foreign?.memberNames.contains("AI 住宅链") == true)
+    #expect(foreign?.memberNames.contains(chainAggregateGroupName) == true)
+}
+
+@Test func coreModelsEncodeNonNilTunSchemaAndDecodeConnectionsSnapshot() throws {
+    let update = CoreUpdateParams(
+        tun: CoreTunSchema(
+            enable: true,
+            device: "utun3",
+            stack: "mixed",
+            dnsHijack: ["any:53"],
+            autoRoute: true,
+            routeAddress: []
+        ),
+        allowLan: false,
+        mixedPort: 7890,
+        mode: "rule",
+        unifiedDelay: true
+    )
+    let encoded = try JSONEncoder().encode(update)
+    let jsonObj = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+    let tunObj = jsonObj?["tun"] as? [String: Any]
+    #expect(tunObj?["device"] as? String == "utun3")
+    #expect(tunObj?["route-address"] as? [String] == [])
+
+    let connJSON = """
+    {
+      "uploadTotal": 1024,
+      "downloadTotal": 8192,
+      "connections": [
+        {
+          "id": "conn-1",
+          "upload": 256,
+          "download": 4096,
+          "chains": ["AI 住宅链", "国外流量"],
+          "rule": "DOMAIN-SUFFIX",
+          "rulePayload": "openai.com",
+          "metadata": {
+            "network": "tcp",
+            "type": "HTTP",
+            "destinationIP": "104.18.32.47",
+            "destinationPort": "443",
+            "host": "api.openai.com",
+            "process": "Cursor"
+          }
+        }
+      ]
+    }
+    """
+    let snap = try JSONDecoder().decode(CoreConnectionsSnapshot.self, from: Data(connJSON.utf8))
+    #expect(snap.connections?.count == 1)
+    #expect(snap.connections?.first?.metadata?.host == "api.openai.com")
+    #expect(snap.connections?.first?.chains?.first == "AI 住宅链")
+
+    // Verify backwards compatibility when store.json lacks appFlowRules
+    let legacyStoreJSON = #"{"profiles":[],"chains":[]}"#
+    let decodedStore = try JSONDecoder().decode(PersistedStoreSnapshot.self, from: Data(legacyStoreJSON.utf8))
+    #expect(decodedStore.appFlowRules.isEmpty)
+}
+
+@Test func coreIPCClientHandlesRoundTripAndTimeoutWithoutDeadlock() async throws {
+    let sockPath = "/tmp/qc_ipc_\(UUID().uuidString.prefix(8)).sock"
+    let client = CoreIPCClient(socketPath: sockPath)
+    defer { client.stop() }
+
+    // Connect a mock peer on a background thread that answers `getVersion` and ignores `forceGc` (to test timeout).
+    let listenTask = Task {
+        try await client.startListeningOnly(timeoutSeconds: 3.0)
+    }
+
+    try await Task.sleep(nanoseconds: 120_000_000)
+
+    let peerQueue = DispatchQueue(label: "test.ipc.peer")
+    peerQueue.async {
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return }
+        defer { Darwin.close(fd) }
+
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        let bytes = Array(sockPath.utf8)
+        withUnsafeMutableBytes(of: &addr.sun_path) { buf in
+            buf.initializeMemory(as: UInt8.self, repeating: 0)
+            for (i, b) in bytes.enumerated() { buf[i] = b }
+        }
+        let rc = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockPtr in
+                Darwin.connect(fd, sockPtr, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard rc == 0 else { return }
+
+        // Read first frame (`getVersion`) and echo a valid ActionResult frame back
+        var lenBytes = [UInt8](repeating: 0, count: 4)
+        guard Darwin.read(fd, &lenBytes, 4) == 4 else { return }
+        let reqLen = lenBytes.withUnsafeBytes { Int($0.load(as: UInt32.self).littleEndian) }
+        var reqBuf = Data(count: reqLen)
+        let readOK = reqBuf.withUnsafeMutableBytes { rawPtr -> Bool in
+            guard let base = rawPtr.baseAddress else { return false }
+            var got = 0
+            while got < reqLen {
+                let n = Darwin.read(fd, base.advanced(by: got), reqLen - got)
+                if n <= 0 { return false }
+                got += n
+            }
+            return true
+        }
+        guard readOK else { return }
+        if let reqObj = try? JSONSerialization.jsonObject(with: reqBuf) as? [String: Any],
+           let id = reqObj["id"] as? String {
+            let respObj: [String: Any] = ["id": id, "method": "getVersion", "code": 0, "data": "v1.19.test"]
+            if let respData = try? JSONSerialization.data(withJSONObject: respObj) {
+                var respLenLE = UInt32(respData.count).littleEndian
+                var frame = Data(bytes: &respLenLE, count: 4)
+                frame.append(respData)
+                frame.withUnsafeBytes { ptr in
+                    if let base = ptr.baseAddress {
+                        _ = Darwin.write(fd, base, frame.count)
+                    }
+                }
+            }
+        }
+        // Keep connection open briefly without replying to second request so client timeout fires
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    try await listenTask.value
+    #expect(client.isConnected)
+
+    let verRaw = try await client.invoke(method: .getVersion, timeoutSeconds: 2.0)
+    let verObj = try JSONSerialization.jsonObject(with: verRaw) as? [String: Any]
+    #expect(verObj?["data"] as? String == "v1.19.test")
+
+    // Verify timeout actually fires (was previously deadlocked because readLoop blocked ioQueue)
+    var didTimeout = false
+    do {
+        _ = try await client.invoke(method: .forceGc, timeoutSeconds: 0.35)
+    } catch CoreIPCError.timeout(let method) {
+        didTimeout = (method == "forceGc")
+    }
+    #expect(didTimeout)
 }
 
 #endif

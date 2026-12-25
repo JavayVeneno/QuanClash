@@ -332,10 +332,44 @@ enum ClashConfigParser {
 
 // MARK: - Local Profile & Chain Persistence Store
 
+struct SavedAppFlowRule: Codable, Hashable {
+    var bundlePath: String
+    var targetEgress: String
+    var isEnabled: Bool
+}
+
 struct PersistedStoreSnapshot: Codable {
     var profiles: [ProfileSubscription] = []
     var activeProfileId: UUID? = nil
     var chains: [ProxyChainModel] = []
+    var appFlowRules: [SavedAppFlowRule] = []
+
+    enum CodingKeys: String, CodingKey {
+        case profiles
+        case activeProfileId
+        case chains
+        case appFlowRules
+    }
+
+    init(
+        profiles: [ProfileSubscription] = [],
+        activeProfileId: UUID? = nil,
+        chains: [ProxyChainModel] = [],
+        appFlowRules: [SavedAppFlowRule] = []
+    ) {
+        self.profiles = profiles
+        self.activeProfileId = activeProfileId
+        self.chains = chains
+        self.appFlowRules = appFlowRules
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.profiles = try c.decodeIfPresent([ProfileSubscription].self, forKey: .profiles) ?? []
+        self.activeProfileId = try c.decodeIfPresent(UUID.self, forKey: .activeProfileId)
+        self.chains = try c.decodeIfPresent([ProxyChainModel].self, forKey: .chains) ?? []
+        self.appFlowRules = try c.decodeIfPresent([SavedAppFlowRule].self, forKey: .appFlowRules) ?? []
+    }
 }
 
 final class ProfileStorage {

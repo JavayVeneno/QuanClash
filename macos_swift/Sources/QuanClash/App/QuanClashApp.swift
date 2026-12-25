@@ -11,6 +11,9 @@ struct QuanClashApp: App {
                 appDelegate.toggleMenuPopover()
             }
             .frame(minWidth: 1000, minHeight: 660)
+            .onOpenURL { url in
+                appDelegate.state.handleIncomingURL(url)
+            }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
@@ -74,7 +77,13 @@ final class QuanClashAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         statusTimer?.invalidate()
-        state.ipc.stop()
+        state.prepareForTermination()
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            state.handleIncomingURL(url)
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
