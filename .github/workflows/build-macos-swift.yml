@@ -56,7 +56,14 @@ jobs:
       - name: Create DMG
         run: |
           mkdir -p dist
-          hdiutil create -volname "QuanClash" -srcfolder macos_swift/build/QuanClash.app -ov -format UDZO "dist/QuanClash-macOS-Swift-${{ matrix.arch }}.dmg"
+          for i in 1 2 3 4 5; do
+            if hdiutil create -volname "QuanClash" -srcfolder macos_swift/build/QuanClash.app -ov -format UDZO "dist/QuanClash-macOS-Swift-${{ matrix.arch }}.dmg"; then
+              exit 0
+            fi
+            echo "hdiutil attempt $i failed (Resource busy), retrying in 4s..."
+            sleep 4
+          done
+          exit 1
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
