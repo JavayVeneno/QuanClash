@@ -226,6 +226,7 @@ enum ProxyChainYAMLGenerator {
 
         var filteredLines: [String] = []
         var hasTopLevelDNS = false
+        var hasTopLevelProfile = false
         var skipIndentedBlock = false
 
         for line in rawLines {
@@ -244,6 +245,8 @@ enum ProxyChainYAMLGenerator {
                     let key = unquote(String(trimmed[..<colon]).trimmingCharacters(in: .whitespaces)).lowercased()
                     if key == "dns" {
                         hasTopLevelDNS = true
+                    } else if key == "profile" {
+                        hasTopLevelProfile = true
                     }
                     if overrideKeys.contains(key) {
                         let rest = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
@@ -272,6 +275,15 @@ enum ProxyChainYAMLGenerator {
         ]
 
         var outputLines = header + filteredLines
+
+        if !hasTopLevelProfile {
+            outputLines.append(contentsOf: [
+                "",
+                "profile:",
+                "  store-selected: false",
+                "  store-fake-ip: false",
+            ])
+        }
 
         if enableDefaultDNS && !hasTopLevelDNS {
             outputLines.append(contentsOf: [

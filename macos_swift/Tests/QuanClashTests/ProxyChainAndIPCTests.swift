@@ -713,4 +713,36 @@ proxy-groups:
     #expect(defaultGroup?.memberNames.contains("官网地址: 1.2.3.4") == true)
 }
 
+@Test func profileStorageRepairsCorruptGeoDBFromBundle() throws {
+    let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("qc-geo-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+    let storeDir = tmpDir.appendingPathComponent("home", isDirectory: true)
+    let bundleGeoDir = tmpDir.appendingPathComponent("bundle_geo", isDirectory: true)
+    try FileManager.default.createDirectory(at: storeDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: bundleGeoDir, withIntermediateDirectories: true)
+
+    // Simulate a corrupt partial lowercase `geoip.metadb` (> 1 KB garbage) left by an earlier failed download
+    let corruptLower = storeDir.appendingPathComponent("geoip.metadb")
+    try Data(repeating: 0x41, count: 8192).write(to: corruptLower)
+
+    // Create valid synthetic bundled Geo files (>= 1 MB + MaxMind metadata marker for MMDB)
+    var validMMDB = Data(repeating: 0x00, count: 1_050_000)
+    validMMDB.append(contentsOf: [0xAB, 0xCD, 0xEF])
+    validMMDB.append(Data("MaxMind.com".utf8))
+    let validDat = Data(repeating: 0x55, count: 1_050_000)
+
+    try validMMDB.write(to: bundleGeoDir.appendingPathComponent("GEOIP.metadb"))
+    try validDat.write(to: bundleGeoDir.appendingPathComponent("GEOIP.dat"))
+    try validDat.write(to: bundleGeoDir.appendingPathComponent("GEOSITE.dat"))
+    try validMMDB.write(to: bundleGeoDir.appendingPathComponent("ASN.mmdb"))
+
+    let storage = ProfileStorage(customBaseDirectory: storeDir)
+    let missing = storage.installBundledGeoFilesIfNeeded(extraSearchDirs: [bundleGeoDir])
+    #expect(missing.isEmpty)
+
+    let installedMMDB = storeDir.appendingPathComponent("GEOIP.metadb")
+    #expect(ProfileStorage.isValidGeoFile(at: installedMMDB, isMMDB: true, minBytes: 1_000_000))
+}
+
 #endif

@@ -1117,7 +1117,7 @@ final class AppState {
 
     // MARK: - Core Lifecycle & System Controls
 
-    func bootCoreIfAvailable(customPath: String? = nil) {
+    func bootCoreIfAvailable(customPath: String? = nil, preferCustomPath: Bool = false) {
         ipc.onConnectionStateChanged = { [weak self] connected, reason in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -1135,7 +1135,10 @@ final class AppState {
             }
         }
 
-        guard let binaryURL = CoreIPCClient.discoverCoreBinary(customPath: customPath ?? coreBinaryPath) else {
+        guard let binaryURL = CoreIPCClient.discoverCoreBinary(
+            customPath: customPath ?? coreBinaryPath,
+            preferCustomPath: preferCustomPath
+        ) else {
             coreConnected = false
             coreHasActiveConfig = false
             isServiceRunning = false
@@ -1192,7 +1195,9 @@ final class AppState {
     }
 
     func reloadActiveCoreConfig() {
-        if !coreConnected {
+        // If core disconnected or previous setupConfig timed out (possibly holding Go's runLock),
+        // restart QuanClashCore cleanly and re-verify bundled Geo databases before reapplying config.
+        if !coreConnected || !coreHasActiveConfig {
             bootCoreIfAvailable()
             return
         }
@@ -1229,8 +1234,10 @@ final class AppState {
         } catch {
             coreHasActiveConfig = false
             isServiceRunning = false
-            coreErrorMessage = error.localizedDescription
-            showToast("同步配置到内核失败：\(error.localizedDescription)", isError: true)
+            let logHint = ipc.latestLogLine()
+            let detail = logHint.isEmpty ? error.localizedDescription : "\(error.localizedDescription)（\(logHint)）"
+            coreErrorMessage = detail
+            showToast("同步配置到内核失败：\(detail)", isError: true)
         }
     }
 
@@ -1328,7 +1335,7 @@ final class AppState {
         if panel.runModal() == .OK, let url = panel.url {
             coreBinaryPath = url.path
             persistPreferences()
-            bootCoreIfAvailable(customPath: url.path)
+            bootCoreIfAvailable(customPath: url.path, preferCustomPath: true)
         }
     }
 

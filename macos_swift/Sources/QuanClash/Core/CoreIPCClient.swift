@@ -14,6 +14,7 @@ final class CoreIPCClient: @unchecked Sendable {
     private var serverFD: Int32 = -1
     private var clientFD: Int32 = -1
     private var process: Process?
+    private var stdoutPipe: Pipe?
     private var stderrPipe: Pipe?
     private var recentStderr: String = ""
     private var requestSeq: UInt64 = 0
@@ -33,11 +34,12 @@ final class CoreIPCClient: @unchecked Sendable {
     }
 
     /// Searches common bundle & developer paths for `QuanClashCore`.
-    static func discoverCoreBinary(customPath: String? = nil) -> URL? {
+    /// By default, the running `.app` bundle's embedded binary takes priority over stale saved paths.
+    static func discoverCoreBinary(customPath: String? = nil, preferCustomPath: Bool = false) -> URL? {
         let fm = FileManager.default
         var candidates: [URL] = []
 
-        if let customPath, !customPath.isEmpty {
+        if preferCustomPath, let customPath, !customPath.isEmpty {
             candidates.append(URL(fileURLWithPath: customPath))
         }
         if let bundleExec = Bundle.main.executableURL?.deletingLastPathComponent() {
@@ -45,6 +47,9 @@ final class CoreIPCClient: @unchecked Sendable {
         }
         if let resources = Bundle.main.resourceURL {
             candidates.append(resources.appendingPathComponent("QuanClashCore"))
+        }
+        if !preferCustomPath, let customPath, !customPath.isEmpty {
+            candidates.append(URL(fileURLWithPath: customPath))
         }
         let cwd = URL(fileURLWithPath: fm.currentDirectoryPath)
         candidates.append(cwd.appendingPathComponent("libclash/macos/QuanClashCore"))
@@ -80,9 +85,19 @@ final class CoreIPCClient: @unchecked Sendable {
         let proc = Process()
         proc.executableURL = coreBinaryURL
         proc.arguments = [socketPath]
-        proc.standardOutput = FileHandle.nullDevice
 
-        // Continuously drain stderr into a bounded rolling buffer so the 64 KB pipe never blocks core.
+        // Continuously drain BOTH stdout (mihomo logrus logs) and stderr into a bounded rolling buffer
+        // so pipes never block core and we always have the latest core log line on error/timeout.
+        let outPipe = Pipe()
+        outPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            guard !chunk.isEmpty, let self else { return }
+            if let text = String(data: chunk, encoding: .utf8) {
+                self.appendStderr(text)
+            }
+        }
+        proc.standardOutput = outPipe
+
         let errPipe = Pipe()
         errPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
@@ -116,6 +131,7 @@ final class CoreIPCClient: @unchecked Sendable {
         do {
             try proc.run()
         } catch {
+            outPipe.fileHandleForReading.readabilityHandler = nil
             errPipe.fileHandleForReading.readabilityHandler = nil
             stop()
             throw error
@@ -123,6 +139,7 @@ final class CoreIPCClient: @unchecked Sendable {
 
         stateLock.withLock {
             self.process = proc
+            self.stdoutPipe = outPipe
             self.stderrPipe = errPipe
         }
 
@@ -229,16 +246,19 @@ final class CoreIPCClient: @unchecked Sendable {
         let cfd = clientFD
         let sfd = serverFD
         let proc = process
-        let pipe = stderrPipe
+        let outP = stdoutPipe
+        let errP = stderrPipe
         clientFD = -1
         serverFD = -1
         process = nil
+        stdoutPipe = nil
         stderrPipe = nil
         let waiting = pending
         pending.removeAll()
         stateLock.unlock()
 
-        pipe?.fileHandleForReading.readabilityHandler = nil
+        outP?.fileHandleForReading.readabilityHandler = nil
+        errP?.fileHandleForReading.readabilityHandler = nil
         if cfd >= 0 {
             Darwin.shutdown(cfd, SHUT_RDWR)
             Darwin.close(cfd)
@@ -324,6 +344,10 @@ final class CoreIPCClient: @unchecked Sendable {
             recentStderr = String(recentStderr.suffix(2048))
         }
         stateLock.unlock()
+    }
+
+    func latestLogLine() -> String {
+        latestStderrSummary()
     }
 
     private func latestStderrSummary() -> String {

@@ -798,14 +798,49 @@ final class ProfileStorage {
     }
 
     /// Copies bundled GeoIP / GeoSite / ASN databases from the app bundle (or repo `assets/data/`)
-    /// into `baseDirectory` (`mihomo` homeDir) so `GEOIP`/`GEOSITE` rules work offline on first run
-    /// without Mihomo trying to fetch `geoip.metadb` directly from GitHub before the proxy is up.
-    func installBundledGeoFilesIfNeeded() {
+    /// into `baseDirectory` (`mihomo` homeDir), and repairs any truncated/corrupt files left by
+    /// failed downloads (such as lowercase `geoip.metadb` on case-insensitive macOS APFS) so
+    /// Mihomo never stalls on a 90s GitHub download during `setupConfig`.
+    @discardableResult
+    func installBundledGeoFilesIfNeeded(extraSearchDirs: [URL] = []) -> [String] {
         let fm = FileManager.default
         try? fm.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
 
-        let geoFiles = ["GEOIP.metadb", "GEOIP.dat", "GEOSITE.dat", "ASN.mmdb"]
-        var searchDirs: [URL] = []
+        struct GeoSpec {
+            let bundleName: String
+            let aliases: [String]
+            let isMMDB: Bool
+            let minBytes: Int64
+        }
+
+        let specs: [GeoSpec] = [
+            GeoSpec(
+                bundleName: "GEOIP.metadb",
+                aliases: ["GEOIP.metadb", "geoip.metadb", "Country.mmdb", "geoip.db"],
+                isMMDB: true,
+                minBytes: 1_000_000
+            ),
+            GeoSpec(
+                bundleName: "GEOIP.dat",
+                aliases: ["GEOIP.dat", "GeoIP.dat", "geoip.dat"],
+                isMMDB: false,
+                minBytes: 1_000_000
+            ),
+            GeoSpec(
+                bundleName: "GEOSITE.dat",
+                aliases: ["GEOSITE.dat", "GeoSite.dat", "geosite.dat"],
+                isMMDB: false,
+                minBytes: 1_000_000
+            ),
+            GeoSpec(
+                bundleName: "ASN.mmdb",
+                aliases: ["ASN.mmdb", "asn.mmdb"],
+                isMMDB: true,
+                minBytes: 1_000_000
+            ),
+        ]
+
+        var searchDirs: [URL] = extraSearchDirs
         if let resURL = Bundle.main.resourceURL {
             searchDirs.append(resURL.appendingPathComponent("geo", isDirectory: true))
             searchDirs.append(resURL)
@@ -814,23 +849,68 @@ final class ProfileStorage {
         searchDirs.append(cwd.appendingPathComponent("assets/data", isDirectory: true))
         searchDirs.append(cwd.appendingPathComponent("../assets/data", isDirectory: true))
 
-        for fileName in geoFiles {
-            let dest = baseDirectory.appendingPathComponent(fileName)
-            if fm.fileExists(atPath: dest.path) {
-                if let attrs = try? fm.attributesOfItem(atPath: dest.path),
-                   let size = attrs[.size] as? NSNumber,
-                   size.int64Value > 1024 {
-                    continue
+        var missing: [String] = []
+        for spec in specs {
+            let dest = baseDirectory.appendingPathComponent(spec.bundleName)
+            let src = searchDirs
+                .map { $0.appendingPathComponent(spec.bundleName).standardizedFileURL }
+                .first { fm.fileExists(atPath: $0.path) }
+
+            let existingValid = Self.isValidGeoFile(at: dest, isMMDB: spec.isMMDB, minBytes: spec.minBytes)
+            if existingValid {
+                // Also remove conflicting corrupt aliases if any (e.g. a broken Country.mmdb taking precedence in Path.MMDB()).
+                for alias in spec.aliases where alias.lowercased() != spec.bundleName.lowercased() {
+                    let aliasURL = baseDirectory.appendingPathComponent(alias)
+                    if fm.fileExists(atPath: aliasURL.path),
+                       !Self.isValidGeoFile(at: aliasURL, isMMDB: spec.isMMDB, minBytes: spec.minBytes) {
+                        try? fm.removeItem(at: aliasURL)
+                    }
+                }
+                continue
+            }
+
+            guard let src else {
+                missing.append(spec.bundleName)
+                continue
+            }
+
+            // Remove all case/alias variants before installing a clean bundled copy.
+            for alias in spec.aliases {
+                let aliasURL = baseDirectory.appendingPathComponent(alias)
+                if fm.fileExists(atPath: aliasURL.path) {
+                    try? fm.removeItem(at: aliasURL)
                 }
             }
-            for dir in searchDirs {
-                let src = dir.appendingPathComponent(fileName).standardizedFileURL
-                if fm.fileExists(atPath: src.path) {
-                    try? fm.removeItem(at: dest)
-                    try? fm.copyItem(at: src, to: dest)
-                    break
-                }
+            do {
+                try fm.copyItem(at: src, to: dest)
+            } catch {
+                missing.append(spec.bundleName)
             }
+        }
+        return missing
+    }
+
+    static func isValidGeoFile(at url: URL, isMMDB: Bool, minBytes: Int64) -> Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path),
+              let attrs = try? fm.attributesOfItem(atPath: url.path),
+              let size = attrs[.size] as? NSNumber,
+              size.int64Value >= minBytes else {
+            return false
+        }
+        guard isMMDB else { return true }
+        // MaxMind DB files end with a metadata section prefixed by 0xAB 0xCD 0xEF "MaxMind.com" within the last 128 KB.
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        let fileSize = UInt64(size.int64Value)
+        let tailLen: UInt64 = min(fileSize, 131_072)
+        do {
+            try handle.seek(toOffset: fileSize - tailLen)
+            let tail = handle.readData(ofLength: Int(tailLen))
+            let marker = Data([0xAB, 0xCD, 0xEF]) + Data("MaxMind.com".utf8)
+            return tail.range(of: marker) != nil
+        } catch {
+            return false
         }
     }
 }
