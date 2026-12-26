@@ -1,5 +1,19 @@
 import SwiftUI
 
+private struct ProxiesScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct ProxiesSectionPositionsKey: PreferenceKey {
+    static var defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 struct ProxiesView: View {
     @Bindable var state: AppState
     @State private var collapsedSectionIDs: Set<String> = ["provider-info"]
@@ -7,6 +21,10 @@ struct ProxiesView: View {
     @State private var activeJumpSectionId: String? = nil
     @State private var jumpHUDText: String? = nil
     @State private var jumpHUDTask: Task<Void, Never>? = nil
+    @State private var isRegionRailVisible: Bool = false
+    @State private var isHoveringRegionRail: Bool = false
+    @State private var railHideTask: Task<Void, Never>? = nil
+    @State private var lastScrollOffsetY: CGFloat? = nil
 
     private var p: ThemePalette { state.palette }
 
@@ -112,30 +130,49 @@ struct ProxiesView: View {
 
                     ScrollViewReader { proxy in
                         ZStack(alignment: .topTrailing) {
-                            HStack(alignment: .top, spacing: 8) {
-                                ScrollView(.vertical, showsIndicators: true) {
-                                    if sections.isEmpty {
-                                        emptySearchResultView
-                                    } else {
-                                        LazyVStack(alignment: .leading, spacing: 10) {
-                                            ForEach(sections) { section in
-                                                sectionBlock(section, group: group)
-                                                    .id("section-\(section.id)")
-                                            }
-                                            Spacer(minLength: 28)
-                                        }
-                                        .padding(.leading, 18)
-                                        .padding(.trailing, showRegionIndexRail ? 6 : 18)
-                                        .padding(.top, 4)
-                                    }
-                                }
+                            ScrollView(.vertical, showsIndicators: true) {
+                                if sections.isEmpty {
+                                    emptySearchResultView
+                                } else {
+                                    LazyVStack(alignment: .leading, spacing: 10) {
+                                        Color.clear
+                                            .frame(height: 0)
+                                            .background(
+                                                GeometryReader { geo in
+                                                    Color.clear.preference(
+                                                        key: ProxiesScrollOffsetKey.self,
+                                                        value: geo.frame(in: .named("proxiesScrollSpace")).minY
+                                                    )
+                                                }
+                                            )
 
-                                if showRegionIndexRail {
-                                    regionQuickNavRail(using: proxy)
-                                        .padding(.trailing, 12)
-                                        .padding(.top, 4)
-                                        .padding(.bottom, 14)
+                                        ForEach(sections) { section in
+                                            sectionBlock(section, group: group)
+                                                .id("section-\(section.id)")
+                                        }
+                                        Spacer(minLength: 28)
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .padding(.top, 4)
                                 }
+                            }
+                            .coordinateSpace(name: "proxiesScrollSpace")
+                            .onPreferenceChange(ProxiesScrollOffsetKey.self) { newY in
+                                handleScrollOffsetChange(newY)
+                            }
+                            .onPreferenceChange(ProxiesSectionPositionsKey.self) { positions in
+                                updateActiveSectionFromPositions(positions)
+                            }
+
+                            if showRegionIndexRail {
+                                regionQuickNavRail(using: proxy)
+                                    .padding(.trailing, 14)
+                                    .padding(.top, 8)
+                                    .padding(.bottom, 16)
+                                    .opacity(isRegionRailVisible ? 1 : 0)
+                                    .offset(x: isRegionRailVisible ? 0 : 18)
+                                    .allowsHitTesting(isRegionRailVisible)
+                                    .animation(.spring(response: 0.24, dampingFraction: 0.86), value: isRegionRailVisible)
                             }
 
                             if let hud = jumpHUDText {
@@ -151,13 +188,19 @@ struct ProxiesView: View {
                                             .shadow(color: p.accent.opacity(0.22), radius: 12, y: 4)
                                     )
                                     .padding(.top, 10)
-                                    .padding(.trailing, showRegionIndexRail ? 96 : 24)
+                                    .padding(.trailing, isRegionRailVisible ? 92 : 24)
                                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
                                     .allowsHitTesting(false)
                             }
                         }
                         .onChange(of: state.locateNodeRequestId) { _, _ in
                             scrollToSelected(in: group, using: proxy)
+                        }
+                        .onChange(of: state.selectedGroupName) { _, _ in
+                            resetRegionRailState()
+                        }
+                        .onChange(of: state.proxiesGroupMode) { _, _ in
+                            resetRegionRailState()
                         }
                     }
                 }
@@ -507,9 +550,69 @@ struct ProxiesView: View {
         }
     }
 
+    private func handleScrollOffsetChange(_ newY: CGFloat) {
+        guard showRegionIndexRail else { return }
+        guard let prevY = lastScrollOffsetY else {
+            lastScrollOffsetY = newY
+            return
+        }
+        if abs(newY - prevY) > 1.5 {
+            lastScrollOffsetY = newY
+            revealRegionRailAndScheduleHide()
+        }
+    }
+
+    private func updateActiveSectionFromPositions(_ positions: [String: CGFloat]) {
+        guard jumpHUDText == nil, !positions.isEmpty else { return }
+        let orderedIds = sections.compactMap { $0.title != nil ? $0.id : nil }
+        let passed = orderedIds.compactMap { id -> (String, CGFloat)? in
+            guard let y = positions[id], y <= 40 else { return nil }
+            return (id, y)
+        }
+        if let best = passed.max(by: { $0.1 < $1.1 }) {
+            activeJumpSectionId = best.0
+        } else if let firstVisible = orderedIds.compactMap({ id -> (String, CGFloat)? in
+            guard let y = positions[id] else { return nil }
+            return (id, y)
+        }).min(by: { $0.1 < $1.1 }) {
+            activeJumpSectionId = firstVisible.0
+        }
+    }
+
+    private func revealRegionRailAndScheduleHide() {
+        if !isRegionRailVisible {
+            isRegionRailVisible = true
+        }
+        scheduleRegionRailHide(afterSeconds: 2.0)
+    }
+
+    private func scheduleRegionRailHide(afterSeconds: Double) {
+        railHideTask?.cancel()
+        guard !isHoveringRegionRail else { return }
+        let ns = UInt64(afterSeconds * 1_000_000_000)
+        railHideTask = Task {
+            try? await Task.sleep(nanoseconds: ns)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                if !isHoveringRegionRail {
+                    isRegionRailVisible = false
+                }
+            }
+        }
+    }
+
+    private func resetRegionRailState() {
+        railHideTask?.cancel()
+        lastScrollOffsetY = nil
+        isHoveringRegionRail = false
+        isRegionRailVisible = false
+        activeJumpSectionId = sections.first(where: { $0.title != nil })?.id
+    }
+
     private func jumpToSection(_ section: ProxySectionModel, using proxy: ScrollViewProxy) {
         collapsedSectionIDs.remove(section.id)
         activeJumpSectionId = section.id
+        revealRegionRailAndScheduleHide()
         withAnimation(.easeInOut(duration: 0.22)) {
             proxy.scrollTo("section-\(section.id)", anchor: .top)
         }
@@ -558,7 +661,20 @@ struct ProxiesView: View {
         }
         .frame(width: 68)
         .frame(maxHeight: .infinity, alignment: .top)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(p.pillBackground.opacity(0.95))
+        )
         .surfaceCard(palette: p, cornerRadius: 14)
+        .shadow(color: Color.black.opacity(p.isDark ? 0.36 : 0.12), radius: 14, y: 6)
+        .onHover { hovering in
+            isHoveringRegionRail = hovering
+            if hovering {
+                railHideTask?.cancel()
+            } else {
+                scheduleRegionRailHide(afterSeconds: 2.0)
+            }
+        }
     }
 
     // MARK: - Section & Nodes Rendering (Clean Typography, Zero Flags)
@@ -614,11 +730,14 @@ struct ProxiesView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .onAppear {
-                    if jumpHUDText == nil {
-                        activeJumpSectionId = section.id
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: ProxiesSectionPositionsKey.self,
+                            value: [section.id: geo.frame(in: .named("proxiesScrollSpace")).minY]
+                        )
                     }
-                }
+                )
             }
 
             if expanded {
