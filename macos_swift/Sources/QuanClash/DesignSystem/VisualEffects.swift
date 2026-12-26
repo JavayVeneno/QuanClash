@@ -24,7 +24,50 @@ struct VisualEffectBackdrop: NSViewRepresentable {
     }
 }
 
-// MARK: - Architectural Surface Card (Windows QuanClash 20pt Harmony + macOS Craft)
+// MARK: - Unified App-Wide Vision Pro Ambient Spatial Room Backdrop
+
+struct SpatialAmbientCanvas: View {
+    let palette: ThemePalette
+
+    var body: some View {
+        let primaryOpacity: Double = {
+            if palette.spatialDepth {
+                return palette.isDark ? 0.24 : 0.16
+            }
+            return palette.isDark ? 0.10 : 0.06
+        }()
+        let secondaryOpacity: Double = {
+            if palette.spatialDepth {
+                return palette.isDark ? 0.15 : 0.10
+            }
+            return palette.isDark ? 0.05 : 0.03
+        }()
+
+        ZStack {
+            LinearGradient(
+                colors: palette.ambientBaseColors,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [palette.accent.opacity(primaryOpacity), .clear],
+                center: UnitPoint(x: 0.16, y: 0.08),
+                startRadius: 20,
+                endRadius: 540
+            )
+            RadialGradient(
+                colors: [palette.accent.opacity(secondaryOpacity), .clear],
+                center: UnitPoint(x: 0.88, y: 0.86),
+                startRadius: 20,
+                endRadius: 480
+            )
+        }
+        .animation(.easeInOut(duration: 0.32), value: palette.isDark)
+        .animation(.easeInOut(duration: 0.32), value: palette.spatialDepth)
+    }
+}
+
+// MARK: - Architectural & VisionOS Spatial Crystal Surface Card (Global Theme-Driven)
 
 struct SurfaceCardModifier: ViewModifier {
     let palette: ThemePalette
@@ -32,48 +75,136 @@ struct SurfaceCardModifier: ViewModifier {
     var highlightColor: Color? = nil
     var interactiveHover: Bool = false
     @State private var isHovered = false
+    @State private var hoverPoint: CGPoint? = nil
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let rimTint = highlightColor ?? palette.accent
+
         content
             .background(
-                ZStack {
-                    shape.fill(palette.cardGradient)
-                    if let highlightColor {
-                        shape.fill(highlightColor.opacity(palette.isDark ? 0.12 : 0.05))
+                GeometryReader { geo in
+                    ZStack {
+                        if palette.spatialDepth {
+                            shape.fill(
+                                LinearGradient(
+                                    colors: palette.isDark
+                                        ? (palette.mode == .oled
+                                            ? [Color(hex: "#171A24").opacity(0.84), Color(hex: "#0D0F16").opacity(0.92)]
+                                            : [Color(hex: "#25293D").opacity(0.76), Color(hex: "#141623").opacity(0.86)])
+                                        : [Color.white.opacity(0.86), Color(hex: "#F8F9FF").opacity(0.72)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [Color.clear, rimTint.opacity(palette.isDark ? 0.11 : 0.055)],
+                                    startPoint: .center,
+                                    endPoint: .bottom
+                                )
+                            )
+                            if interactiveHover, let pt = hoverPoint {
+                                RadialGradient(
+                                    colors: [
+                                        Color.white.opacity(palette.isDark ? 0.10 : 0.58),
+                                        Color.clear
+                                    ],
+                                    center: UnitPoint(
+                                        x: max(0, min(1, pt.x / max(geo.size.width, 1))),
+                                        y: max(0, min(1, pt.y / max(geo.size.height, 1)))
+                                    ),
+                                    startRadius: 6,
+                                    endRadius: max(geo.size.width * 0.52, 140)
+                                )
+                                .clipShape(shape)
+                                .allowsHitTesting(false)
+                            }
+                        } else {
+                            shape.fill(palette.cardGradient)
+                        }
+
+                        if let highlightColor {
+                            shape.fill(highlightColor.opacity(palette.isDark ? 0.12 : 0.055))
+                        }
                     }
                 }
             )
             .overlay(
-                shape.strokeBorder(
-                    highlightColor?.opacity(palette.isDark ? 0.65 : 0.55)
-                        ?? (isHovered && interactiveHover ? palette.accent.opacity(palette.isDark ? 0.36 : 0.25) : palette.cardBorder),
-                    lineWidth: highlightColor != nil ? 1.15 : 0.65
-                )
+                Group {
+                    if palette.spatialDepth {
+                        shape.strokeBorder(
+                            LinearGradient(
+                                stops: palette.isDark
+                                    ? [
+                                        .init(color: .white.opacity(0.40), location: 0.0),
+                                        .init(color: rimTint.opacity(0.24), location: 0.28),
+                                        .init(color: .white.opacity(0.05), location: 0.54),
+                                        .init(color: rimTint.opacity(0.28), location: 0.82),
+                                        .init(color: .white.opacity(0.22), location: 1.0)
+                                    ]
+                                    : [
+                                        .init(color: .white.opacity(0.95), location: 0.0),
+                                        .init(color: rimTint.opacity(0.24), location: 0.28),
+                                        .init(color: .white.opacity(0.14), location: 0.54),
+                                        .init(color: rimTint.opacity(0.28), location: 0.82),
+                                        .init(color: .white.opacity(0.72), location: 1.0)
+                                    ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: highlightColor != nil ? 1.25 : 1.05
+                        )
+                    } else {
+                        shape.strokeBorder(
+                            highlightColor?.opacity(palette.isDark ? 0.65 : 0.55)
+                                ?? (isHovered && interactiveHover ? palette.accent.opacity(palette.isDark ? 0.36 : 0.25) : palette.cardBorder),
+                            lineWidth: highlightColor != nil ? 1.15 : 0.65
+                        )
+                    }
+                }
             )
             .overlay(
-                shape
-                    .inset(by: 0.7)
-                    .stroke(
-                        LinearGradient(
-                            colors: [palette.cardTopCatchlight, Color.clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        ),
-                        lineWidth: 0.6
-                    )
+                Group {
+                    if let highlightColor, palette.spatialDepth {
+                        shape.strokeBorder(highlightColor.opacity(palette.isDark ? 0.72 : 0.60), lineWidth: 1.35)
+                    } else if !palette.spatialDepth {
+                        shape
+                            .inset(by: 0.7)
+                            .stroke(
+                                LinearGradient(
+                                    colors: [palette.cardTopCatchlight, Color.clear],
+                                    startPoint: .top,
+                                    endPoint: .center
+                                ),
+                                lineWidth: 0.6
+                            )
+                    }
+                }
             )
             .shadow(
-                color: highlightColor?.opacity(palette.isDark ? 0.24 : 0.16)
-                    ?? (isHovered && interactiveHover ? palette.accent.opacity(palette.isDark ? 0.14 : 0.12) : palette.cardShadow),
-                radius: isHovered && interactiveHover ? 16 : 12,
+                color: highlightColor?.opacity(palette.isDark ? 0.28 : 0.18)
+                    ?? (palette.spatialDepth
+                        ? (isHovered && interactiveHover
+                            ? palette.accent.opacity(palette.isDark ? 0.22 : 0.16)
+                            : (palette.isDark ? Color.black.opacity(0.52) : palette.accent.opacity(0.09)))
+                        : (isHovered && interactiveHover ? palette.accent.opacity(palette.isDark ? 0.14 : 0.12) : palette.cardShadow)),
+                radius: isHovered && interactiveHover ? (palette.spatialDepth ? 20 : 16) : (palette.spatialDepth ? 15 : 12),
                 x: 0,
-                y: isHovered && interactiveHover ? 8 : 5
+                y: isHovered && interactiveHover ? (palette.spatialDepth ? 10 : 8) : (palette.spatialDepth ? 7 : 5)
             )
-            .offset(y: isHovered && interactiveHover ? -1.5 : 0)
+            .offset(y: isHovered && interactiveHover ? (palette.spatialDepth ? -2.2 : -1.2) : 0)
             .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isHovered)
-            .onHover { hovering in
-                if interactiveHover { isHovered = hovering }
+            .onContinuousHover { phase in
+                guard interactiveHover else { return }
+                switch phase {
+                case .active(let loc):
+                    hoverPoint = loc
+                    if !isHovered { isHovered = true }
+                case .ended:
+                    hoverPoint = nil
+                    isHovered = false
+                }
             }
     }
 }
@@ -109,89 +240,103 @@ struct SpatialCrystalCard<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let rimTint = selectedAccent ?? palette.accent
+        let useDepth = palette.spatialDepth
+
         content()
             .background(
                 GeometryReader { geo in
                     ZStack {
-                        // Frosted glass body
-                        shape.fill(
-                            LinearGradient(
-                                colors: palette.isDark
-                                    ? [Color(hex: "#262A3E").opacity(0.76), Color(hex: "#141623").opacity(0.86)]
-                                    : [Color.white.opacity(0.88), Color(hex: "#F6F7FF").opacity(0.74)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                        if useDepth {
+                            shape.fill(
+                                LinearGradient(
+                                    colors: palette.isDark
+                                        ? (palette.mode == .oled
+                                            ? [Color(hex: "#181B26").opacity(0.84), Color(hex: "#0D0F16").opacity(0.92)]
+                                            : [Color(hex: "#262A3E").opacity(0.76), Color(hex: "#141623").opacity(0.86)])
+                                        : [Color.white.opacity(0.88), Color(hex: "#F7F8FF").opacity(0.74)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
                             )
-                        )
-                        // Subtle bottom refraction inner tint
-                        shape.fill(
-                            LinearGradient(
-                                colors: [Color.clear, palette.accent.opacity(palette.isDark ? 0.12 : 0.06)],
-                                startPoint: .center,
-                                endPoint: .bottom
+                            shape.fill(
+                                LinearGradient(
+                                    colors: [Color.clear, rimTint.opacity(palette.isDark ? 0.13 : 0.065)],
+                                    startPoint: .center,
+                                    endPoint: .bottom
+                                )
                             )
-                        )
-                        // Live cursor-tracking specular sheen
-                        if enableCursorSheen, let pt = hoverPoint {
-                            RadialGradient(
-                                colors: [
-                                    Color.white.opacity(palette.isDark ? 0.11 : 0.65),
-                                    Color.clear
-                                ],
-                                center: UnitPoint(
-                                    x: max(0, min(1, pt.x / max(geo.size.width, 1))),
-                                    y: max(0, min(1, pt.y / max(geo.size.height, 1)))
-                                ),
-                                startRadius: 6,
-                                endRadius: max(geo.size.width * 0.55, 160)
-                            )
-                            .clipShape(shape)
-                            .allowsHitTesting(false)
+                            if enableCursorSheen, let pt = hoverPoint {
+                                RadialGradient(
+                                    colors: [
+                                        Color.white.opacity(palette.isDark ? 0.11 : 0.65),
+                                        Color.clear
+                                    ],
+                                    center: UnitPoint(
+                                        x: max(0, min(1, pt.x / max(geo.size.width, 1))),
+                                        y: max(0, min(1, pt.y / max(geo.size.height, 1)))
+                                    ),
+                                    startRadius: 6,
+                                    endRadius: max(geo.size.width * 0.55, 160)
+                                )
+                                .clipShape(shape)
+                                .allowsHitTesting(false)
+                            }
+                        } else {
+                            shape.fill(palette.cardGradient)
                         }
                     }
                 }
             )
-            // Continuous 1.25pt diagonal chamfered visionOS optical edge rim
+            // Continuous diagonal chamfered visionOS optical edge rim (driven by global Accent Color)
             .overlay(
-                shape.strokeBorder(
-                    LinearGradient(
-                        stops: palette.isDark
-                            ? [
-                                .init(color: .white.opacity(0.46), location: 0.0),
-                                .init(color: Color(hex: "#7DD3FC").opacity(0.24), location: 0.25),
-                                .init(color: .white.opacity(0.05), location: 0.50),
-                                .init(color: Color(hex: "#A78BFA").opacity(0.28), location: 0.78),
-                                .init(color: .white.opacity(0.28), location: 1.0)
-                            ]
-                            : [
-                                .init(color: .white.opacity(0.96), location: 0.0),
-                                .init(color: Color(hex: "#BAE6FD").opacity(0.40), location: 0.26),
-                                .init(color: .white.opacity(0.10), location: 0.52),
-                                .init(color: Color(hex: "#A78BFA").opacity(0.32), location: 0.78),
-                                .init(color: .white.opacity(0.72), location: 1.0)
-                            ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1.25
-                )
+                Group {
+                    if useDepth {
+                        shape.strokeBorder(
+                            LinearGradient(
+                                stops: palette.isDark
+                                    ? [
+                                        .init(color: .white.opacity(0.46), location: 0.0),
+                                        .init(color: rimTint.opacity(0.28), location: 0.26),
+                                        .init(color: .white.opacity(0.05), location: 0.50),
+                                        .init(color: rimTint.opacity(0.32), location: 0.78),
+                                        .init(color: .white.opacity(0.26), location: 1.0)
+                                    ]
+                                    : [
+                                        .init(color: .white.opacity(0.96), location: 0.0),
+                                        .init(color: rimTint.opacity(0.28), location: 0.26),
+                                        .init(color: .white.opacity(0.12), location: 0.52),
+                                        .init(color: rimTint.opacity(0.32), location: 0.78),
+                                        .init(color: .white.opacity(0.74), location: 1.0)
+                                    ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1.25
+                        )
+                    } else {
+                        shape.strokeBorder(palette.cardBorder, lineWidth: 0.7)
+                    }
+                }
             )
             .overlay(
                 Group {
                     if let selectedAccent {
-                        shape.strokeBorder(selectedAccent.opacity(0.75), lineWidth: 1.6)
+                        shape.strokeBorder(selectedAccent.opacity(0.78), lineWidth: 1.6)
                     }
                 }
             )
             .shadow(
                 color: selectedAccent?.opacity(palette.isDark ? 0.36 : 0.22)
-                    ?? (palette.isDark ? Color.black.opacity(0.58) : Color(hex: "#382E92").opacity(0.13)),
-                radius: isHovered && hoverFloat ? 26 : 20,
+                    ?? (useDepth
+                        ? (palette.isDark ? Color.black.opacity(0.56) : palette.accent.opacity(0.12))
+                        : palette.cardShadow),
+                radius: isHovered && hoverFloat && useDepth ? 26 : (useDepth ? 18 : 12),
                 x: 0,
-                y: isHovered && hoverFloat ? 14 : 10
+                y: isHovered && hoverFloat && useDepth ? 14 : (useDepth ? 9 : 5)
             )
-            .scaleEffect(isHovered && hoverFloat ? 1.018 : 1.0)
-            .offset(y: isHovered && hoverFloat ? -3.5 : 0)
+            .scaleEffect(isHovered && hoverFloat && useDepth ? 1.015 : 1.0)
+            .offset(y: isHovered && hoverFloat && useDepth ? -3.0 : 0)
             .animation(.spring(response: 0.30, dampingFraction: 0.80), value: isHovered)
             .onContinuousHover { phase in
                 switch phase {
@@ -218,18 +363,26 @@ struct QuanClashBrandIcon: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [accent, Color(hex: "#3B82F6")],
+                        colors: [accent, accent.opacity(0.74)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.36), lineWidth: 0.8)
+                .fill(
+                    LinearGradient(
+                        colors: [.white.opacity(0.24), .clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.38), lineWidth: 0.8)
             Image(systemName: "cloud.fill")
                 .font(.system(size: size * 0.48, weight: .semibold))
                 .foregroundStyle(
                     LinearGradient(
-                        colors: [.white, Color(hex: "#E0E7FF").opacity(0.92)],
+                        colors: [.white, Color.white.opacity(0.88)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -237,7 +390,7 @@ struct QuanClashBrandIcon: View {
                 .shadow(color: Color.black.opacity(0.16), radius: 3, y: 1.5)
         }
         .frame(width: size, height: size)
-        .shadow(color: accent.opacity(0.35), radius: size * 0.24, y: size * 0.12)
+        .shadow(color: accent.opacity(0.38), radius: size * 0.24, y: size * 0.12)
     }
 }
 

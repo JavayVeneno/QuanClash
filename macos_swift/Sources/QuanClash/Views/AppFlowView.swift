@@ -42,7 +42,7 @@ struct AppFlowView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "shield.lefthalf.filled")
                             .font(.system(size: 13.5))
-                            .foregroundStyle(p.blue)
+                            .foregroundStyle(p.accent)
                         Text("应用级分流（AppFlow）需要开启虚拟网卡 VIF 才能按 macOS 进程精准接管流量。")
                             .font(.system(size: 12))
                             .foregroundStyle(p.ink2)
@@ -55,7 +55,7 @@ struct AppFlowView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 5.5)
-                                .background(Capsule().fill(p.blue))
+                                .background(Capsule().fill(p.accent))
                         }
                         .buttonStyle(.plain)
                     }
@@ -63,8 +63,8 @@ struct AppFlowView: View {
                     .padding(.vertical, 9)
                     .background(
                         RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(p.blue.opacity(p.isDark ? 0.14 : 0.08))
-                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.blue.opacity(0.28), lineWidth: 0.7))
+                            .fill(p.accent.opacity(p.isDark ? 0.14 : 0.08))
+                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.accent.opacity(0.28), lineWidth: 0.7))
                     )
                 }
 

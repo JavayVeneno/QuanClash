@@ -23,7 +23,7 @@ final class AppState {
     var launchAtLogin: Bool = false { didSet { updateLaunchAtLogin(launchAtLogin) } }
 
     var palette: ThemePalette {
-        ThemePalette(mode: themeMode, accent: accentPreset.color)
+        ThemePalette(mode: themeMode, accent: accentPreset.color, spatialDepth: enableVisionProDepth)
     }
 
     // MARK: - Persistence & Core Engine

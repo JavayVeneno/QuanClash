@@ -3,6 +3,7 @@ import SwiftUI
 struct ThemePalette {
     let mode: AppThemeMode
     let accent: Color
+    var spatialDepth: Bool = true
 
     var isDark: Bool { mode.isDark }
 
@@ -15,19 +16,30 @@ struct ThemePalette {
         }
     }
 
+    var ambientBaseColors: [Color] {
+        switch mode {
+        case .light:
+            return [Color(hex: "#F2F4FB"), Color(hex: "#F9FAFE"), Color(hex: "#EFF2FA")]
+        case .dark:
+            return [Color(hex: "#0E1019"), Color(hex: "#141827"), Color(hex: "#0B0D14")]
+        case .oled:
+            return [Color.black, Color(hex: "#06080E"), Color.black]
+        }
+    }
+
     var sidebarTint: Color {
         switch mode {
-        case .light: return Color.white.opacity(0.84)
-        case .dark: return Color(hex: "#14161F").opacity(0.84)
-        case .oled: return Color(hex: "#07080B").opacity(0.95)
+        case .light: return Color.white.opacity(0.80)
+        case .dark: return Color(hex: "#14161F").opacity(0.82)
+        case .oled: return Color(hex: "#07080B").opacity(0.94)
         }
     }
 
     var topbarBackground: Color {
         switch mode {
-        case .light: return Color(hex: "#F8F9FD").opacity(0.82)
-        case .dark: return Color(hex: "#11131B").opacity(0.82)
-        case .oled: return Color(hex: "#06070A").opacity(0.92)
+        case .light: return Color(hex: "#F8F9FD").opacity(0.76)
+        case .dark: return Color(hex: "#11131B").opacity(0.78)
+        case .oled: return Color(hex: "#06070A").opacity(0.90)
         }
     }
 

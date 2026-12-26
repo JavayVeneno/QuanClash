@@ -30,8 +30,15 @@ struct ProfilesView: View {
         Color(hex: "#007AFF"),
         Color(hex: "#34C759"),
         Color(hex: "#FF9500"),
-        Color(hex: "#9333EA")
+        Color(hex: "#EC4899")
     ]
+
+    private func cardAccent(for profile: ProfileSubscription, index: Int) -> Color {
+        if state.activeProfileId == profile.id || index == 0 {
+            return p.accent
+        }
+        return Self.cardAccents[index % Self.cardAccents.count]
+    }
 
     private var safeIndex: Int {
         guard !state.profiles.isEmpty else { return 0 }
@@ -274,7 +281,7 @@ struct ProfilesView: View {
     }
 
     private func stackedBackCard(profile: ProfileSubscription, index: Int, depth: Int) -> some View {
-        let accent = Self.cardAccents[index % Self.cardAccents.count]
+        let accent = cardAccent(for: profile, index: index)
         let offsetY: CGFloat = depth == 1 ? 38 : (depth == 2 ? 18 : max(2, 18 - CGFloat(depth - 2) * 14))
         let offsetX: CGFloat = depth == 1 ? 16 : (depth == 2 ? -20 : (depth == 3 ? 24 : -26))
         let scale: CGFloat = max(0.84, 0.96 - CGFloat(depth - 1) * 0.04)
@@ -319,7 +326,7 @@ struct ProfilesView: View {
     // MARK: - Foreground Full-Detail Profile Card
 
     private func foregroundProfileCard(profile: ProfileSubscription, colorIndex: Int) -> some View {
-        let accent = Self.cardAccents[colorIndex % Self.cardAccents.count]
+        let accent = cardAccent(for: profile, index: colorIndex)
         let isActive = state.activeProfileId == profile.id
         let isEditingThis = editingProfileId == profile.id
         let isUpdating = state.updatingProfileIds.contains(profile.id)

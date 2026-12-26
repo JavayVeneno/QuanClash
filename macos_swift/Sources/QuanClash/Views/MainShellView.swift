@@ -12,13 +12,19 @@ struct MainShellView: View {
                 sidebar
                     .frame(width: 228)
                     .background(
-                        ZStack {
+                        ZStack(alignment: .topLeading) {
                             VisualEffectBackdrop(
                                 material: .sidebar,
                                 blendingMode: .behindWindow,
                                 isDark: p.isDark
                             )
                             p.sidebarTint
+                            RadialGradient(
+                                colors: [p.accent.opacity(p.isDark ? 0.14 : 0.08), .clear],
+                                center: UnitPoint(x: 0.12, y: 0.06),
+                                startRadius: 10,
+                                endRadius: 280
+                            )
                         }
                         .ignoresSafeArea(.all, edges: .top)
                     )
@@ -36,16 +42,8 @@ struct MainShellView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(
-                    ZStack(alignment: .topLeading) {
-                        p.canvasBase
-                        RadialGradient(
-                            colors: [p.accent.opacity(p.isDark ? 0.08 : 0.05), .clear],
-                            center: UnitPoint(x: 0.22, y: 0.0),
-                            startRadius: 20,
-                            endRadius: 520
-                        )
-                    }
-                    .ignoresSafeArea(.all, edges: .top)
+                    SpatialAmbientCanvas(palette: p)
+                        .ignoresSafeArea(.all, edges: .top)
                 )
             }
             .ignoresSafeArea(.all, edges: .top)
@@ -383,31 +381,27 @@ struct MainShellView: View {
         case .dashboard:
             ScrollView(.vertical, showsIndicators: true) {
                 DashboardView(state: state)
-                    .padding(16)
-                    .frame(maxWidth: 1160)
+                    .padding(20)
                     .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .connections:
             ScrollView(.vertical, showsIndicators: true) {
                 ConnectionsView(state: state)
-                    .padding(16)
-                    .frame(maxWidth: 1160)
+                    .padding(20)
                     .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .appflow:
             ScrollView(.vertical, showsIndicators: true) {
                 AppFlowView(state: state)
-                    .padding(16)
-                    .frame(maxWidth: 1160)
+                    .padding(20)
                     .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .settings:
-            ScrollView(.vertical, showsIndicators: true) {
-                SettingsView(state: state)
-                    .padding(16)
-                    .frame(maxWidth: 1160)
-                    .frame(maxWidth: .infinity)
-            }
+            SettingsView(state: state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

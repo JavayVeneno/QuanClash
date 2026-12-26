@@ -142,18 +142,18 @@ struct DashboardView: View {
         .background(
             ZStack {
                 if p.isDark {
-                    shape.fill(LinearGradient(colors: [Color(hex: "#1C1F2C"), Color(hex: "#151722")], startPoint: .top, endPoint: .bottom))
-                    RadialGradient(colors: [p.accent.opacity(0.28), .clear], center: UnitPoint(x: 0.08, y: 0.15), startRadius: 10, endRadius: 340)
+                    shape.fill(LinearGradient(colors: [Color(hex: "#1C1F2C").opacity(p.spatialDepth ? 0.82 : 1.0), Color(hex: "#151722").opacity(p.spatialDepth ? 0.88 : 1.0)], startPoint: .top, endPoint: .bottom))
+                    RadialGradient(colors: [p.accent.opacity(0.30), .clear], center: UnitPoint(x: 0.08, y: 0.15), startRadius: 10, endRadius: 340)
                         .clipShape(shape)
-                    RadialGradient(colors: [p.blue.opacity(0.15), .clear], center: UnitPoint(x: 0.90, y: 0.85), startRadius: 10, endRadius: 280)
+                    RadialGradient(colors: [p.accent.opacity(0.16), .clear], center: UnitPoint(x: 0.90, y: 0.85), startRadius: 10, endRadius: 280)
                         .clipShape(shape)
                 } else {
                     shape.fill(
                         LinearGradient(
                             stops: [
-                                .init(color: p.accent.opacity(0.16), location: 0.0),
-                                .init(color: Color(hex: "#F7F7FE"), location: 0.58),
-                                .init(color: p.blue.opacity(0.08), location: 1.0)
+                                .init(color: p.accent.opacity(0.18), location: 0.0),
+                                .init(color: Color.white.opacity(p.spatialDepth ? 0.82 : 0.96), location: 0.56),
+                                .init(color: p.accent.opacity(0.10), location: 1.0)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -217,7 +217,7 @@ struct DashboardView: View {
                 ctx.drawLayer { layer in
                     layer.translateBy(x: cx, y: cy)
                     layer.rotate(by: .degrees(18))
-                    layer.stroke(Path(ellipseIn: CGRect(x: -40, y: -27, width: 80, height: 54)), with: .color(p.blue.opacity(0.17)), lineWidth: 1)
+                    layer.stroke(Path(ellipseIn: CGRect(x: -40, y: -27, width: 80, height: 54)), with: .color(p.accent.opacity(0.16)), lineWidth: 1)
                 }
                 ctx.stroke(Path(ellipseIn: CGRect(x: cx - 15, y: cy - 15, width: 30, height: 30)), with: .color(p.accent.opacity(0.25)), lineWidth: 1)
 
@@ -225,7 +225,7 @@ struct DashboardView: View {
                 let sat2 = CGPoint(x: cx + cos(angle + 2.2) * 38, y: cy + sin(angle + 2.2) * 24)
                 let sat3 = CGPoint(x: cx + cos(angle + 4.3) * 28, y: cy + sin(angle + 4.3) * 16)
                 ctx.fill(Path(ellipseIn: CGRect(x: sat1.x - 2.6, y: sat1.y - 2.6, width: 5.2, height: 5.2)), with: .color(p.accent))
-                ctx.fill(Path(ellipseIn: CGRect(x: sat2.x - 2.2, y: sat2.y - 2.2, width: 4.4, height: 4.4)), with: .color(p.blue))
+                ctx.fill(Path(ellipseIn: CGRect(x: sat2.x - 2.2, y: sat2.y - 2.2, width: 4.4, height: 4.4)), with: .color(p.accent.opacity(0.75)))
                 ctx.fill(Path(ellipseIn: CGRect(x: sat3.x - 2.2, y: sat3.y - 2.2, width: 4.4, height: 4.4)), with: .color(p.green))
                 ctx.fill(Path(ellipseIn: CGRect(x: cx - 3, y: cy - 3, width: 6, height: 6)), with: .color(p.accent))
             }

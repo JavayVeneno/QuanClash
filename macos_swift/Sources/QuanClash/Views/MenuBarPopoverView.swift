@@ -124,6 +124,12 @@ struct MenuBarPopoverView: View {
             ZStack {
                 VisualEffectBackdrop(material: .popover, blendingMode: .behindWindow, isDark: p.isDark)
                 p.isDark ? Color(hex: "#141621").opacity(0.75) : Color.white.opacity(0.76)
+                RadialGradient(
+                    colors: [p.accent.opacity(p.isDark ? 0.16 : 0.10), .clear],
+                    center: UnitPoint(x: 0.12, y: 0.08),
+                    startRadius: 8,
+                    endRadius: 220
+                )
             }
         )
         .preferredColorScheme(state.themeMode.preferredColorScheme)

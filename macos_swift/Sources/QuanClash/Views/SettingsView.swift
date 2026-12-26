@@ -12,48 +12,10 @@ struct SettingsView: View {
 
     private var p: ThemePalette { state.palette }
 
-    private var stageGlowColor: Color {
-        switch state.settingsSubPage {
-        case .appearance: return p.accent
-        case .network: return p.blue
-        case .core: return p.green
-        case .sync: return p.sky
-        case .about: return p.orange
-        }
-    }
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-
         GeometryReader { geo in
-            ZStack {
-                // Vision Pro Ambient Spatial Room Backdrop
-                shape.fill(
-                    LinearGradient(
-                        colors: p.isDark
-                            ? [Color(hex: "#0E1019"), Color(hex: "#141827"), Color(hex: "#0B0D14")]
-                            : [Color(hex: "#EEF0FB"), Color(hex: "#F8F8FE"), Color(hex: "#EAF0FB")],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                RadialGradient(
-                    colors: [stageGlowColor.opacity(p.isDark ? 0.25 : 0.16), .clear],
-                    center: UnitPoint(x: 0.16, y: 0.14),
-                    startRadius: 20,
-                    endRadius: 420
-                )
-                .clipShape(shape)
-
-                RadialGradient(
-                    colors: [Color(hex: "#38BDF8").opacity(p.isDark ? 0.18 : 0.11), .clear],
-                    center: UnitPoint(x: 0.86, y: 0.86),
-                    startRadius: 20,
-                    endRadius: 380
-                )
-                .clipShape(shape)
-
-                VStack(spacing: 22) {
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 18) {
                     // Header
                     HStack(alignment: .bottom) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -65,58 +27,56 @@ struct SettingsView: View {
                                 .foregroundStyle(p.ink2)
                         }
                         Spacer()
-                        Text(state.enableVisionProDepth ? "Spatial 3D · ON" : "Flat · OFF")
+                        Text(state.enableVisionProDepth ? "Spatial 3D · 全局已开启" : "Flat · 标准玻璃")
                             .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(p.ink3)
+                            .foregroundStyle(p.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                Capsule()
+                                    .fill(p.accent.opacity(p.isDark ? 0.18 : 0.10))
+                                    .overlay(Capsule().strokeBorder(p.accent.opacity(0.28), lineWidth: 0.7))
+                            )
                     }
 
                     // +Z Floating 3D Spatial Hero Modules
                     heroModules
+                        .rotation3DEffect(
+                            .degrees(state.enableVisionProDepth ? parallaxX : 0),
+                            axis: (x: 0, y: 1, z: 0),
+                            perspective: 0.52
+                        )
+                        .rotation3DEffect(
+                            .degrees(state.enableVisionProDepth ? parallaxY : 0),
+                            axis: (x: 1, y: 0, z: 0),
+                            perspective: 0.52
+                        )
+                        .animation(.interactiveSpring(response: 0.34, dampingFraction: 0.86), value: parallaxX)
+                        .animation(.interactiveSpring(response: 0.34, dampingFraction: 0.86), value: parallaxY)
 
                     // Chamfered VisionOS Optical Crystal Preference Panel
-                    SpatialCrystalCard(palette: p, cornerRadius: 24) {
+                    SpatialCrystalCard(palette: p, cornerRadius: 22) {
                         preferenceRows
                     }
-
-                    Spacer(minLength: 10)
-
-                    // Subtle VisionOS Floating Window Grabber Bar
-                    Capsule()
-                        .fill(p.isDark ? Color.white.opacity(0.22) : Color(hex: "#0F172A").opacity(0.16))
-                        .frame(width: 96, height: 5)
                 }
-                .padding(28)
-                .frame(maxWidth: 880)
-                // Gentle ±3.2° Vision Pro micro-parallax: rich spatial depth while keeping text razor sharp
-                .rotation3DEffect(
-                    .degrees(state.enableVisionProDepth ? parallaxX : 0),
-                    axis: (x: 0, y: 1, z: 0),
-                    perspective: 0.45
-                )
-                .rotation3DEffect(
-                    .degrees(state.enableVisionProDepth ? parallaxY : 0),
-                    axis: (x: 1, y: 0, z: 0),
-                    perspective: 0.45
-                )
-                .animation(.interactiveSpring(response: 0.34, dampingFraction: 0.86), value: parallaxX)
-                .animation(.interactiveSpring(response: 0.34, dampingFraction: 0.86), value: parallaxY)
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
-            .overlay(shape.strokeBorder(p.cardBorder, lineWidth: 0.7))
             .onContinuousHover { phase in
                 guard state.enableVisionProDepth else { return }
                 switch phase {
                 case .active(let loc):
                     let nx = (loc.x / max(geo.size.width, 1)) - 0.5
                     let ny = (loc.y / max(geo.size.height, 1)) - 0.5
-                    parallaxX = Double(nx * 6.4)
-                    parallaxY = Double(-ny * 4.2)
+                    parallaxX = Double(nx * 4.2)
+                    parallaxY = Double(-ny * 2.8)
                 case .ended:
                     parallaxX = 0
                     parallaxY = 0
                 }
             }
         }
-        .frame(minHeight: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showWebDAVSheet) {
             webDAVConfigSheet
         }
@@ -138,7 +98,7 @@ struct SettingsView: View {
             HStack(spacing: 16) {
                 SpatialCrystalCard(palette: p, cornerRadius: 22, hoverFloat: true) {
                     HStack(spacing: 14) {
-                        crystalBadge(color: p.blue, symbol: "shield.lefthalf.filled")
+                        crystalBadge(color: p.accent, symbol: "shield.lefthalf.filled")
                         VStack(alignment: .leading, spacing: 3) {
                             Text("VIF 透明网卡 · utun")
                                 .font(.system(size: 14, weight: .semibold))
@@ -218,7 +178,7 @@ struct SettingsView: View {
                         } label: {
                             Text("立即检查更新 →")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(p.blue)
+                                .foregroundStyle(p.accent)
                         }
                         .buttonStyle(.plain)
                     }
@@ -230,7 +190,7 @@ struct SettingsView: View {
         case .sync:
             SpatialCrystalCard(palette: p, cornerRadius: 22, hoverFloat: true) {
                 HStack(spacing: 16) {
-                    crystalBadge(color: p.sky, symbol: "icloud.and.arrow.up")
+                    crystalBadge(color: p.accent, symbol: "icloud.and.arrow.up")
                     VStack(alignment: .leading, spacing: 3) {
                         Text(state.lastSyncLabel == "未配置 WebDAV" ? "WebDAV 云同步尚未配置" : "WebDAV 端到端云同步已就绪")
                             .font(.system(size: 15, weight: .semibold))
@@ -246,15 +206,15 @@ struct SettingsView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 if state.isSyncingWebDAV {
-                                    ProgressView().controlSize(.mini).tint(p.sky)
+                                    ProgressView().controlSize(.mini).tint(p.accent)
                                 }
                                 Text("立即上传")
                                     .font(.system(size: 12.5, weight: .semibold))
                             }
-                            .foregroundStyle(p.sky)
+                            .foregroundStyle(p.accent)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 8.5)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.sky.opacity(p.isDark ? 0.18 : 0.12)))
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.accent.opacity(p.isDark ? 0.18 : 0.12)))
                         }
                         .buttonStyle(.plain)
                         .disabled(state.isSyncingWebDAV)
@@ -270,7 +230,7 @@ struct SettingsView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8.5)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.sky))
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.accent))
                     }
                     .buttonStyle(.plain)
                 }
@@ -420,7 +380,7 @@ struct SettingsView: View {
         ZStack {
             // Layer 1: Backdrop gradient slab
             RoundedRectangle(cornerRadius: 23, style: .continuous)
-                .fill(LinearGradient(colors: [p.accent, Color(hex: "#3B82F6")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(LinearGradient(colors: [p.accent, p.accent.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 80, height: 80)
                 .shadow(color: p.accent.opacity(0.50), radius: medallionHovered ? 24 : 16, y: medallionHovered ? 14 : 10)
                 .offset(x: medallionHovered ? -4 : 0, y: medallionHovered ? 4 : 0)
@@ -472,7 +432,7 @@ struct SettingsView: View {
                         Text("光学折射强调色球")
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(p.ink1)
-                        Text("全局同步 Hero 柔光、导航选中态、图表曲线与拓扑光束")
+                        Text("全局同步至仪表盘、代理、链式代理、配置、连接、应用流与设置全部页面")
                             .font(.system(size: 12))
                             .foregroundStyle(p.ink3)
                     }
@@ -490,7 +450,7 @@ struct SettingsView: View {
 
                 toggleRow(
                     title: "Vision Pro 空间 3D 光影视差",
-                    subtitle: "动态演算倒角镜面扫光与卡片立体浮起（保持正文锐利不眩晕）",
+                    subtitle: "全局开启所有页面的光学倒角玻璃、环境光晕、指针扫光与立体浮起效果",
                     isOn: $state.enableVisionProDepth
                 )
 
@@ -523,7 +483,7 @@ struct SettingsView: View {
                             } label: {
                                 Text(st.rawValue)
                                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(sel ? p.blue : p.ink2)
+                                    .foregroundStyle(sel ? p.accent : p.ink2)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
                                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(sel ? p.thumbBackground : .clear))
@@ -566,7 +526,7 @@ struct SettingsView: View {
                             } label: {
                                 Text(mode.title)
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(sel ? p.green : p.ink2)
+                                    .foregroundStyle(sel ? p.accent : p.ink2)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
                                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(sel ? p.thumbBackground : .clear))
