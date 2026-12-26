@@ -67,7 +67,7 @@ struct MenuBarPopoverView: View {
                         .scaleEffect(0.88)
                 }
                 HStack {
-                    Text("虚拟网卡 VIF (utun3)")
+                    Text("虚拟网卡 VIF (utun)")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(p.ink1)
                     Spacer()

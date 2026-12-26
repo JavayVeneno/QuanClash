@@ -5,6 +5,10 @@ struct SettingsView: View {
     @State private var parallaxX: Double = 0
     @State private var parallaxY: Double = 0
     @State private var medallionHovered: Bool = false
+    @State private var showWebDAVSheet: Bool = false
+    @State private var davURLInput: String = ""
+    @State private var davUserInput: String = ""
+    @State private var davPassInput: String = ""
 
     private var p: ThemePalette { state.palette }
 
@@ -113,6 +117,9 @@ struct SettingsView: View {
             }
         }
         .frame(minHeight: 560)
+        .sheet(isPresented: $showWebDAVSheet) {
+            webDAVConfigSheet
+        }
     }
 
     // MARK: - Sub-Page Hero 3D Sculptures
@@ -133,7 +140,7 @@ struct SettingsView: View {
                     HStack(spacing: 14) {
                         crystalBadge(color: p.blue, symbol: "shield.lefthalf.filled")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("VIF 透明网卡 · utun3")
+                            Text("VIF 透明网卡 · utun")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(p.ink1)
                             Text("当前协议栈 \(state.tunStack.rawValue) · 驱动 AppFlow 分流")
@@ -233,10 +240,32 @@ struct SettingsView: View {
                             .foregroundStyle(p.ink3)
                     }
                     Spacer()
+                    if !state.webDAVURL.isEmpty {
+                        Button {
+                            Task { _ = await state.syncWebDAVUpload() }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if state.isSyncingWebDAV {
+                                    ProgressView().controlSize(.mini).tint(p.sky)
+                                }
+                                Text("立即上传")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                            }
+                            .foregroundStyle(p.sky)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 8.5)
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.sky.opacity(p.isDark ? 0.18 : 0.12)))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(state.isSyncingWebDAV)
+                    }
                     Button {
-                        state.showToast("请先在后续版本配置 WebDAV 服务器地址与凭据", isError: true)
+                        davURLInput = state.webDAVURL
+                        davUserInput = state.webDAVUsername
+                        davPassInput = state.webDAVPassword
+                        showWebDAVSheet = true
                     } label: {
-                        Text("配置 WebDAV")
+                        Text(state.webDAVURL.isEmpty ? "配置 WebDAV" : "修改配置")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
@@ -266,16 +295,22 @@ struct SettingsView: View {
                     }
                     Spacer()
                     Button {
-                        state.showToast("当前已是最新原生 Swift 版本")
+                        state.checkForAppUpdates()
                     } label: {
-                        Text("检查更新")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8.5)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.accent))
+                        HStack(spacing: 6) {
+                            if state.isCheckingAppUpdate {
+                                ProgressView().controlSize(.mini).tint(.white)
+                            }
+                            Text(state.isCheckingAppUpdate ? "检查中…" : (state.appUpdateStatusLabel ?? "检查更新"))
+                                .font(.system(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8.5)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(p.accent))
                     }
                     .buttonStyle(.plain)
+                    .disabled(state.isCheckingAppUpdate)
                 }
                 .padding(24)
             }
@@ -692,5 +727,49 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 15)
+    }
+
+    private var webDAVConfigSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("配置 WebDAV 云同步")
+                .font(.system(size: 16, weight: .bold))
+            Text("输入支持 WebDAV 的网盘目录地址（例如坚果云、Nextcloud 或自建 WebDAV），同步配置快照。")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("服务器目录 URL").font(.system(size: 12, weight: .semibold))
+                TextField("https://dav.jianguoyun.com/dav/QuanClash/", text: $davURLInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("用户名 / 邮箱").font(.system(size: 12, weight: .semibold))
+                TextField("user@example.com", text: $davUserInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("应用密码").font(.system(size: 12, weight: .semibold))
+                SecureField("应用专用密码", text: $davPassInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            HStack(spacing: 8) {
+                Button("测试连接") {
+                    state.saveWebDAVConfig(url: davURLInput, username: davUserInput, password: davPassInput)
+                    Task { _ = await state.testWebDAVConnection() }
+                }
+                .disabled(state.isSyncingWebDAV)
+                Spacer()
+                Button("取消") { showWebDAVSheet = false }
+                Button("保存") {
+                    state.saveWebDAVConfig(url: davURLInput, username: davUserInput, password: davPassInput)
+                    showWebDAVSheet = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(width: 440)
     }
 }

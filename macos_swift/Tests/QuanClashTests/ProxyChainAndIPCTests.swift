@@ -717,12 +717,14 @@ proxy-groups:
     #expect(!runtimeLines.contains("port: 7890"))
     #expect(!runtimeLines.contains("socks-port: 7891"))
 
-    // Must inject default DNS block with proxy-server-nameserver + system/IP-DoH when missing
+    // Must inject anti-leak DNS block with respect-rules + proxy-server-nameserver + IP-DoH when missing
     #expect(runtimeYAML.contains("\ndns:\n  enable: true"))
+    #expect(runtimeYAML.contains("respect-rules: true"))
     #expect(runtimeYAML.contains("proxy-server-nameserver:"))
     #expect(runtimeYAML.contains("https://223.5.5.5/dns-query"))
+    #expect(runtimeYAML.contains("https://1.1.1.1/dns-query"))
 
-    // Must clone bare-dash exit proxy and inject chain into bare-dash select group
+    // Must clone bare-dash exit proxy and APPEND chain into bare-dash select group without hijacking index-0 default
     #expect(runtimeYAML.contains("name: \"新建链 1\""))
     #expect(runtimeYAML.contains("dialer-proxy: \"香港A1\""))
     #expect(runtimeYAML.contains("- \"新建链 1\""))
@@ -730,6 +732,7 @@ proxy-groups:
     let reparsed = ClashConfigParser.parse(yaml: runtimeYAML)
     #expect(reparsed.nodes.contains(where: { $0.name == "新建链 1" && $0.existingDialer == "香港A1" }))
     let defaultGroup = reparsed.groups.first(where: { $0.name == "🌐 默认代理" })
+    #expect(defaultGroup?.memberNames.first == "香港A1")
     #expect(defaultGroup?.memberNames.contains("新建链 1") == true)
     #expect(defaultGroup?.memberNames.contains("官网地址: 1.2.3.4") == true)
 }

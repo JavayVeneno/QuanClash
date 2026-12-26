@@ -186,6 +186,20 @@ enum SystemProxyManager {
         return preferred.isEmpty ? eligible : preferred
     }
 
+    static func isSystemProxyEnabled(port: Int = 7890) -> Bool {
+        let services = activeNetworkServices()
+        let targets = services.isEmpty ? ["Wi-Fi", "Ethernet"] : services
+        for service in targets {
+            if let out = runNetworkSetup(["-getwebproxy", service]),
+               out.contains("Enabled: Yes"),
+               out.contains("Server: 127.0.0.1"),
+               out.contains("Port: \(port)") {
+                return true
+            }
+        }
+        return false
+    }
+
     static func apply(enabled: Bool, port: Int = 7890, completion: (@Sendable (Bool, [String]) -> Void)? = nil) {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = applySync(enabled: enabled, port: port)

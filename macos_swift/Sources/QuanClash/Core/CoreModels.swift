@@ -17,6 +17,7 @@ enum CoreActionMethod: String, Codable {
     case getTotalTraffic
     case resetTraffic
     case asyncTestDelay
+    case testNodeQuality
     case getConnections
     case closeConnections
     case closeConnection
@@ -191,6 +192,37 @@ struct CoreDelayEvent: Codable {
     let url: String?
     let name: String
     let value: Int32
+}
+
+struct CoreNodeQualityRequest: Codable {
+    let proxyName: String
+    let providers: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case proxyName = "proxy-name"
+        case providers
+    }
+}
+
+struct CoreNodeQualityProbe: Codable {
+    let provider: String?
+    let status: String?
+    let reason: String?
+    let egressIp: String?
+    let colo: String?
+    let country: String?
+    let ttfbMs: Int64?
+    let riskScore: Int?
+    let isResidential: Bool?
+}
+
+struct CoreNodeQualityResult: Codable {
+    let schemaVersion: Int?
+    let source: String?
+    let proxyName: String?
+    let sampledAt: String?
+    let network: CoreNodeQualityProbe?
+    let quality: CoreNodeQualityProbe?
 }
 
 struct CorePushEvent: Sendable {

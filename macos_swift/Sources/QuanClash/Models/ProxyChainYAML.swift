@@ -196,14 +196,15 @@ enum ProxyChainYAMLGenerator {
 
     /// Merges active ProxyChains and sanitizes top-level runtime settings (`mixed-port`,
     /// zeroing conflicting legacy `port`/`socks-port`/`redir-port`/`tproxy-port`, `mode`,
-    /// `find-process-mode`, and injecting a working default `dns:` section when absent)
-    /// so `QuanClashCore` parses and starts listeners reliably on macOS.
+    /// `find-process-mode`, and injecting a working anti-leak `dns:` section when absent)
+    /// so `QuanClashCore` parses, routes egress cleanly, and prevents DNS leaks on macOS.
     static func prepareRuntimeYAML(
         baseYAML: String,
         chains: [ProxyChainModel],
         mixedPort: Int = 7890,
         outboundMode: OutboundMode = .rule,
-        enableDefaultDNS: Bool = true
+        enableDefaultDNS: Bool = true,
+        dnsSecurityMode: DNSSecurityMode = .proxyOnly
     ) -> String {
         let merged = mergeIntoBaseYAML(baseYAML: baseYAML, chains: chains)
         let cleaned = merged.replacingOccurrences(of: "\u{FEFF}", with: "")
@@ -286,26 +287,56 @@ enum ProxyChainYAMLGenerator {
         }
 
         if enableDefaultDNS && !hasTopLevelDNS {
-            outputLines.append(contentsOf: [
-                "",
-                "dns:",
-                "  enable: true",
-                "  ipv6: false",
-                "  enhanced-mode: fake-ip",
-                "  fake-ip-range: 198.18.0.1/16",
-                "  default-nameserver:",
-                "    - system",
-                "    - 223.5.5.5",
-                "    - 119.29.29.29",
-                "  proxy-server-nameserver:",
-                "    - system",
-                "    - https://223.5.5.5/dns-query",
-                "    - https://1.12.12.12/dns-query",
-                "  nameserver:",
-                "    - system",
-                "    - https://223.5.5.5/dns-query",
-                "    - https://1.12.12.12/dns-query",
-            ])
+            if dnsSecurityMode == .proxyOnly {
+                outputLines.append(contentsOf: [
+                    "",
+                    "dns:",
+                    "  enable: true",
+                    "  ipv6: false",
+                    "  enhanced-mode: fake-ip",
+                    "  fake-ip-range: 198.18.0.1/16",
+                    "  respect-rules: true",
+                    "  default-nameserver:",
+                    "    - 223.5.5.5",
+                    "    - 119.29.29.29",
+                    "  proxy-server-nameserver:",
+                    "    - system",
+                    "    - https://223.5.5.5/dns-query",
+                    "    - https://1.12.12.12/dns-query",
+                    "  direct-nameserver:",
+                    "    - system",
+                    "    - https://223.5.5.5/dns-query",
+                    "    - https://1.12.12.12/dns-query",
+                    "  nameserver-policy:",
+                    "    \"geosite:cn,private\":",
+                    "      - https://223.5.5.5/dns-query",
+                    "      - https://1.12.12.12/dns-query",
+                    "  nameserver:",
+                    "    - https://1.1.1.1/dns-query",
+                    "    - https://8.8.8.8/dns-query",
+                ])
+            } else {
+                outputLines.append(contentsOf: [
+                    "",
+                    "dns:",
+                    "  enable: true",
+                    "  ipv6: false",
+                    "  enhanced-mode: fake-ip",
+                    "  fake-ip-range: 198.18.0.1/16",
+                    "  default-nameserver:",
+                    "    - system",
+                    "    - 223.5.5.5",
+                    "    - 119.29.29.29",
+                    "  proxy-server-nameserver:",
+                    "    - system",
+                    "    - https://223.5.5.5/dns-query",
+                    "    - https://1.12.12.12/dns-query",
+                    "  nameserver:",
+                    "    - system",
+                    "    - https://223.5.5.5/dns-query",
+                    "    - https://1.12.12.12/dns-query",
+                ])
+            }
         }
 
         return outputLines.joined(separator: "\n")
@@ -679,9 +710,10 @@ enum ProxyChainYAMLGenerator {
                 }
                 guard isSelect, groupName != chainAggregateGroupName, !uniqueChains.contains(groupName),
                       let pIdx = proxiesIdx else { continue }
-                let toPrepend = uniqueChains.filter { !existingMembers.contains($0) }
-                guard !toPrepend.isEmpty else { continue }
-                let merged = (toPrepend + existingMembers).map { "\"\(escape($0))\"" }.joined(separator: ", ")
+                let toAppend = uniqueChains.filter { !existingMembers.contains($0) }
+                guard !toAppend.isEmpty else { continue }
+                // Append (never prepend!) so adding a chain never hijacks index-0 default selection of AI/Telegram/Apple groups.
+                let merged = (existingMembers + toAppend).map { "\"\(escape($0))\"" }.joined(separator: ", ")
                 var updatedPieces = pieces
                 updatedPieces[pIdx] = "proxies: [\(merged)]"
                 let indent = String(repeating: " ", count: leadingSpaces(result[range.lowerBound]))
@@ -693,6 +725,7 @@ enum ProxyChainYAMLGenerator {
             var isSelect = false
             var groupName = ""
             var proxiesLineIdx: Int? = nil
+            var lastProxyMemberLineIdx: Int? = nil
             var isInlineProxiesList = false
             var existingMembers: [String] = []
 
@@ -703,6 +736,7 @@ enum ProxyChainYAMLGenerator {
                 let isItemDash = (i > range.lowerBound) && t.hasPrefix("- ")
                 if let pIdx = proxiesLineIdx, !isInlineProxiesList, i > pIdx, isItemDash {
                     existingMembers.append(unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)))
+                    lastProxyMemberLineIdx = i
                     continue
                 }
                 let stripped = (i == range.lowerBound && t.hasPrefix("- "))
@@ -726,12 +760,12 @@ enum ProxyChainYAMLGenerator {
 
             guard isSelect, groupName != chainAggregateGroupName, !uniqueChains.contains(groupName),
                   let pLineIdx = proxiesLineIdx else { continue }
-            let toPrepend = uniqueChains.filter { !existingMembers.contains($0) }
-            guard !toPrepend.isEmpty else { continue }
+            let toAppend = uniqueChains.filter { !existingMembers.contains($0) }
+            guard !toAppend.isEmpty else { continue }
 
             if isInlineProxiesList {
                 let indent = String(repeating: " ", count: leadingSpaces(result[pLineIdx]))
-                let merged = (toPrepend + existingMembers).map { "\"\(escape($0))\"" }.joined(separator: ", ")
+                let merged = (existingMembers + toAppend).map { "\"\(escape($0))\"" }.joined(separator: ", ")
                 result[pLineIdx] = "\(indent)proxies: [\(merged)]"
             } else {
                 let itemIndent: String
@@ -741,8 +775,9 @@ enum ProxyChainYAMLGenerator {
                 } else {
                     itemIndent = String(repeating: " ", count: leadingSpaces(result[pLineIdx]) + 2)
                 }
-                let newLines = toPrepend.map { "\(itemIndent)- \"\(escape($0))\"" }
-                result.insert(contentsOf: newLines, at: pLineIdx + 1)
+                let newLines = toAppend.map { "\(itemIndent)- \"\(escape($0))\"" }
+                let insertAt = (lastProxyMemberLineIdx ?? pLineIdx) + 1
+                result.insert(contentsOf: newLines, at: insertAt)
             }
         }
 

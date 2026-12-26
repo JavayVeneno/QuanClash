@@ -63,6 +63,19 @@ struct ConnectionsView: View {
                 .padding(.vertical, 6.5)
                 .background(Capsule().fill(p.pillBackground).overlay(Capsule().strokeBorder(p.cardBorder, lineWidth: 0.7)))
 
+                Button { state.refreshConnectionsNow() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 11.5, weight: .medium))
+                        Text("刷新")
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(p.ink2)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6.5)
+                    .surfaceCard(palette: p, cornerRadius: 16)
+                }
+                .buttonStyle(.plain)
+
                 Button { state.closeAllIdleConnections() } label: {
                     Text("清理连接")
                         .font(.system(size: 12, weight: .medium))
@@ -159,6 +172,9 @@ struct ConnectionsView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            state.refreshConnectionsNow()
         }
     }
 

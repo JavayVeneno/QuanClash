@@ -115,7 +115,11 @@ final class QuanClashAppDelegate: NSObject, NSApplicationDelegate {
                 onOpenMainWindow: { [weak self] in
                     self?.popover?.performClose(nil)
                     NSApp.activate(ignoringOtherApps: true)
-                    NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                    if let mainWin = NSApp.windows.first(where: { $0.canBecomeMain && !($0 is NSPanel) }) {
+                        mainWin.makeKeyAndOrderFront(nil)
+                    } else {
+                        NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                    }
                 },
                 onQuit: {
                     NSApp.terminate(nil)

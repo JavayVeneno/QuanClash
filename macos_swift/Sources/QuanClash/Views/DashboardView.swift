@@ -251,6 +251,9 @@ struct DashboardView: View {
 
         let speedValue: String = {
             if let m = state.nodeSpeedMeasurement, m.nodeName == state.currentActiveNodeName {
+                if let mbps = m.downloadMbps {
+                    return String(format: "%.1f Mbps", mbps)
+                }
                 return "\(m.latencyMs) ms"
             }
             return "—"
@@ -260,6 +263,9 @@ struct DashboardView: View {
             if state.isRunningNodeSpeedTest { return "正在测速…" }
             if let err = state.nodeSpeedError { return err }
             if let m = state.nodeSpeedMeasurement, m.nodeName == state.currentActiveNodeName {
+                if m.downloadMbps != nil {
+                    return "延迟 \(m.latencyMs) ms · 点击重测"
+                }
                 return "点击重新测速 · \(ByteFormatter.relativeUpdateString(from: m.measuredAt))"
             }
             return "点击测速"
@@ -592,7 +598,7 @@ struct DashboardView: View {
                         MachinedSwitch(isOn: $state.tunEnabled) { state.setTunEnabled($0) }
                     }
                     Spacer()
-                    Text("VIF · utun3 · \(state.tunStack.rawValue)")
+                    Text("VIF · utun · \(state.tunStack.rawValue)")
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(p.ink3)
                         .lineLimit(1)
@@ -662,15 +668,35 @@ struct DashboardView: View {
             }
             .buttonStyle(.plain)
 
-            // 2. Risk Index
-            bottomCard(
-                iconColor: p.green,
-                symbol: "checkmark.shield",
-                title: "风险指数",
-                value: activeRisk.map { "\($0) / 100" } ?? "未检测",
-                badgeText: activeRisk.map { $0 < 30 ? "低风险" : "需注意" },
-                badgeColor: (activeRisk ?? 0) < 30 ? p.green : p.orange
-            )
+            // 2. Risk Index (Clickable -> real Mihomo testNodeQuality probe)
+            Button {
+                state.runCurrentNodeQualityCheck()
+            } label: {
+                let egressIP = state.nodeEgressIPs[state.currentActiveNodeName]
+                let riskVal: String = {
+                    if state.isCheckingNodeQuality { return "检测中…" }
+                    if let activeRisk { return "\(activeRisk) / 100" }
+                    if let egressIP { return egressIP }
+                    return "点击检测"
+                }()
+                let riskBadge: String? = {
+                    if state.isCheckingNodeQuality { return nil }
+                    if let activeRisk {
+                        if state.nodeIsResidential[state.currentActiveNodeName] == true { return "住宅" }
+                        return activeRisk < 30 ? "低风险" : (activeRisk < 65 ? "中风险" : "高风险")
+                    }
+                    return "探测"
+                }()
+                bottomCard(
+                    iconColor: p.green,
+                    symbol: "checkmark.shield",
+                    title: egressIP != nil && activeRisk != nil ? "风险 · \(egressIP!)" : "风险指数",
+                    value: riskVal,
+                    badgeText: riskBadge,
+                    badgeColor: (activeRisk ?? 0) < 30 ? p.green : ((activeRisk ?? 0) < 65 ? p.orange : p.red)
+                )
+            }
+            .buttonStyle(.plain)
 
             // 3. Memory Info (Real Core or Native Swift RSS)
             bottomCard(

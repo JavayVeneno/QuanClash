@@ -152,19 +152,128 @@ enum NetworkDiagnostics {
         return FetchedSubscriptionResult(yaml: yaml, suggestedName: suggestedName, userInfo: userInfo)
     }
 
+    /// Builds a `URLSession` optionally routed through the local Mihomo HTTP proxy port.
+    private static func makeSession(proxyPort: Int?, timeoutSeconds: TimeInterval = 8) -> URLSession {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = timeoutSeconds
+        cfg.timeoutIntervalForResource = timeoutSeconds * 1.5
+        if let proxyPort, proxyPort > 0 {
+            cfg.connectionProxyDictionary = [
+                kCFNetworkProxiesHTTPEnable as String: true,
+                kCFNetworkProxiesHTTPProxy as String: "127.0.0.1",
+                kCFNetworkProxiesHTTPPort as String: proxyPort,
+                kCFNetworkProxiesHTTPSEnable as String: true,
+                kCFNetworkProxiesHTTPSProxy as String: "127.0.0.1",
+                kCFNetworkProxiesHTTPSPort as String: proxyPort,
+            ]
+        }
+        return URLSession(configuration: cfg)
+    }
+
     /// Real HTTPS connectivity latency probe (`https://www.gstatic.com/generate_204`).
-    static func probeNetworkLatencyMs() async -> Int? {
+    /// Routes through local Mihomo proxy when `proxyPort` is supplied so it reflects active tunnel health.
+    static func probeNetworkLatencyMs(proxyPort: Int? = nil) async -> Int? {
         guard let url = URL(string: "https://www.gstatic.com/generate_204") else { return nil }
-        var req = URLRequest(url: url, timeoutInterval: 5)
+        let session = makeSession(proxyPort: proxyPort, timeoutSeconds: 6)
+        defer { session.invalidateAndCancel() }
+        var req = URLRequest(url: url, timeoutInterval: 6)
         req.httpMethod = "HEAD"
         let start = CFAbsoluteTimeGetCurrent()
         do {
-            let (_, resp) = try await URLSession.shared.data(for: req)
+            let (_, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse, (200...399).contains(http.statusCode) else { return nil }
             let ms = Int(((CFAbsoluteTimeGetCurrent() - start) * 1000.0).rounded())
             return max(1, ms)
         } catch {
             return nil
+        }
+    }
+
+    /// Measures real download throughput (Mbps) via Cloudflare's lightweight speed endpoint through local proxy.
+    static func measureProxyDownloadMbps(proxyPort: Int) async -> Double? {
+        guard let url = URL(string: "https://speed.cloudflare.com/__down?bytes=2000000") else { return nil }
+        let session = makeSession(proxyPort: proxyPort, timeoutSeconds: 10)
+        defer { session.invalidateAndCancel() }
+        let req = URLRequest(url: url, timeoutInterval: 10)
+        let start = CFAbsoluteTimeGetCurrent()
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode), data.count > 10_000 else {
+                return nil
+            }
+            let elapsed = max(0.05, CFAbsoluteTimeGetCurrent() - start)
+            let mbps = (Double(data.count) * 8.0) / (elapsed * 1_000_000.0)
+            return (mbps * 10.0).rounded() / 10.0
+        } catch {
+            return nil
+        }
+    }
+
+    /// Checks latest GitHub release tag for `JavayVeneno/QuanClash`.
+    static func checkLatestRelease(proxyPort: Int? = nil) async -> (tag: String?, error: String?) {
+        guard let url = URL(string: "https://api.github.com/repos/JavayVeneno/QuanClash/releases/latest") else {
+            return (nil, "无效地址")
+        }
+        let session = makeSession(proxyPort: proxyPort, timeoutSeconds: 8)
+        defer { session.invalidateAndCancel() }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.setValue("QuanClash-macOS/2.0.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse else { return (nil, "网络无响应") }
+            if http.statusCode == 404 {
+                return ("2.0.0", nil)
+            }
+            guard (200...299).contains(http.statusCode) else {
+                return (nil, "HTTP \(http.statusCode)")
+            }
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let tag = obj["tag_name"] as? String {
+                return (tag, nil)
+            }
+            return ("2.0.0", nil)
+        } catch {
+            return (nil, error.localizedDescription)
+        }
+    }
+
+    /// Lightweight WebDAV client (Basic Auth) for cross-device snapshot sync (`PROPFIND` / `PUT` / `GET`).
+    static func webDAVRequest(
+        method: String,
+        urlString: String,
+        username: String,
+        password: String,
+        body: Data? = nil,
+        proxyPort: Int? = nil
+    ) async -> (statusCode: Int?, data: Data?, error: String?) {
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return (nil, nil, "WebDAV 地址格式无效")
+        }
+        let session = makeSession(proxyPort: proxyPort, timeoutSeconds: 12)
+        defer { session.invalidateAndCancel() }
+        var req = URLRequest(url: url, timeoutInterval: 12)
+        req.httpMethod = method
+        if !username.isEmpty || !password.isEmpty {
+            let token = Data("\(username):\(password)".utf8).base64EncodedString()
+            req.setValue("Basic \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if method == "PROPFIND" {
+            req.setValue("0", forHTTPHeaderField: "Depth")
+        }
+        if let body {
+            req.httpBody = body
+            req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode
+            return (code, data, nil)
+        } catch {
+            return (nil, nil, error.localizedDescription)
         }
     }
 

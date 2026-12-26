@@ -38,6 +38,36 @@ struct AppFlowView: View {
             let app = state.appFlowEntries[currentIdx]
 
             VStack(spacing: 14) {
+                if !state.tunEnabled {
+                    HStack(spacing: 10) {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(p.blue)
+                        Text("应用级分流（AppFlow）需要开启虚拟网卡 VIF 才能按 macOS 进程精准接管流量。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(p.ink2)
+                        Spacer()
+                        Button {
+                            state.setTunEnabled(true)
+                        } label: {
+                            Text("立即开启 VIF")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5.5)
+                                .background(Capsule().fill(p.blue))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(p.blue.opacity(p.isDark ? 0.14 : 0.08))
+                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.blue.opacity(0.28), lineWidth: 0.7))
+                    )
+                }
+
                 HStack(spacing: 14) {
                     HStack(spacing: 12) {
                         AppIconSquare(bundlePath: app.bundlePath, monogram: app.monogram, accentHex: app.accentHex, size: 42)
@@ -179,6 +209,9 @@ struct AppFlowView: View {
                     .frame(maxWidth: .infinity)
                     .surfaceCard(palette: p, cornerRadius: 20)
                 }
+            }
+            .onAppear {
+                state.refreshAppFlowNow()
             }
         }
     }

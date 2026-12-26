@@ -55,6 +55,11 @@ final class AppState {
     var isRunningNodeSpeedTest: Bool = false
     var nodeSpeedMeasurement: NodeSpeedMeasurement? = nil
     var nodeSpeedError: String? = nil
+    var isCheckingNodeQuality: Bool = false
+    var nodeEgressIPs: [String: String] = [:]
+    var nodeIsResidential: [String: Bool] = [:]
+    var isCheckingAppUpdate: Bool = false
+    var appUpdateStatusLabel: String? = nil
 
     var currentDownloadBps: Double = 0
     var currentUploadBps: Double = 0
@@ -98,10 +103,14 @@ final class AppState {
     var selectedAppIndex: Int = 0
     var appFlowEntries: [AppFlowEntry] = []
 
-    // MARK: - Cloud Sync Preferences
+    // MARK: - Cloud Sync Preferences (WebDAV)
     var syncProfiles: Bool = true
     var syncChains: Bool = true
     var syncAppFlow: Bool = true
+    var webDAVURL: String = ""
+    var webDAVUsername: String = ""
+    var webDAVPassword: String = ""
+    var isSyncingWebDAV: Bool = false
     var lastSyncLabel: String = "未配置 WebDAV"
 
     // MARK: - Private Internals
@@ -232,6 +241,7 @@ final class AppState {
         memoryMB = NetworkDiagnostics.currentProcessMemoryMB()
 
         if startBackgroundTasks {
+            systemProxyEnabled = SystemProxyManager.isSystemProxyEnabled(port: mixedPort)
             loadRealMacAppsAsync()
             bootCoreIfAvailable()
             startTelemetryLoop()
@@ -385,16 +395,17 @@ final class AppState {
             groups.removeAll { $0.name == chainAggregateGroupName }
             groups.append(aggGroup)
 
-            // 3. Inject `链式代理` option into primary Selector groups (matching lib/common/proxy_chain.dart)
+            // 3. Append `链式代理` & chains to primary Selector groups (NEVER prepend at index 0
+            // so creating a chain never silently hijacks the default selection of AI/Telegram/Apple groups).
             for idx in groups.indices {
                 if groups[idx].type == .selector && groups[idx].name != chainAggregateGroupName {
-                    if !groups[idx].memberNames.contains(chainAggregateGroupName) {
-                        groups[idx].memberNames.insert(chainAggregateGroupName, at: 0)
-                    }
-                    for chName in chainNames.reversed() {
+                    for chName in chainNames {
                         if !groups[idx].memberNames.contains(chName) {
-                            groups[idx].memberNames.insert(chName, at: 0)
+                            groups[idx].memberNames.append(chName)
                         }
+                    }
+                    if !groups[idx].memberNames.contains(chainAggregateGroupName) {
+                        groups[idx].memberNames.append(chainAggregateGroupName)
                     }
                 }
             }
@@ -466,7 +477,8 @@ final class AppState {
             chains: chains,
             mixedPort: mixedPort,
             outboundMode: outboundMode,
-            enableDefaultDNS: true
+            enableDefaultDNS: true,
+            dnsSecurityMode: dnsSecurityMode
         )
     }
 
@@ -593,12 +605,12 @@ final class AppState {
         panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url {
             do {
-                let content = try String(contentsOf: url, encoding: .utf8)
-                let parsed = ClashConfigParser.parse(yaml: content)
-                guard !parsed.nodes.isEmpty || !parsed.groups.isEmpty else {
+                let rawContent = try String(contentsOf: url, encoding: .utf8)
+                guard let content = ClashConfigParser.normalizeSubscriptionPayload(rawContent) else {
                     showToast("目标文件未包含有效的代理配置", isError: true)
                     return
                 }
+                let parsed = ClashConfigParser.parse(yaml: content)
                 try storage.saveYAML(content, for: profiles[idx])
                 profiles[idx].originalFilePath = url.path
                 profiles[idx].lastUpdateDate = Date()
@@ -793,10 +805,21 @@ final class AppState {
 
         if coreConnected {
             Task {
-                _ = try? await ipc.invokeJSONString(
-                    method: .changeProxy,
-                    encodable: CoreChangeProxyParams(groupName: groupName, proxyName: nodeName)
-                )
+                do {
+                    let raw = try await ipc.invokeJSONString(
+                        method: .changeProxy,
+                        encodable: CoreChangeProxyParams(groupName: groupName, proxyName: nodeName)
+                    )
+                    if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+                       let errMsg = outer["data"] as? String, !errMsg.isEmpty {
+                        showToast("内核切换节点失败：\(errMsg)", isError: true)
+                        return
+                    }
+                    // Close stale keep-alive connections so browser/app egress switches to the new node immediately.
+                    _ = try? await ipc.invoke(method: .closeConnections)
+                } catch {
+                    showToast("内核切换节点异常：\(error.localizedDescription)", isError: true)
+                }
             }
         }
         showToast("\(groupName) → \(nodeName)")
@@ -1075,7 +1098,8 @@ final class AppState {
 
     @discardableResult
     func setChainAsCurrentEgress(id: UUID) -> Bool {
-        if isChainDirty(id) {
+        let wasDirty = isChainDirty(id)
+        if wasDirty {
             guard applyChainDraft(id: id) else { return false }
         }
         guard let chain = appliedChain(for: id) else { return false }
@@ -1083,6 +1107,28 @@ final class AppState {
             showToast("请先补全入口与落地节点后再设为当前出口", isError: true)
             return false
         }
+
+        // Persist target selections immediately so both `setupConfig` (if reloading) and `changeProxy` apply them.
+        if let pIdx = profiles.firstIndex(where: { $0.id == activeProfileId }) {
+            if proxyGroups.contains(where: { $0.name == chainAggregateGroupName }) {
+                profiles[pIdx].selectedMap[chainAggregateGroupName] = chain.groupName
+            }
+            if let primary = primarySelectorGroup, primary.type == .selector {
+                let targetSelection = primary.memberNames.contains(chain.groupName) ? chain.groupName : chainAggregateGroupName
+                profiles[pIdx].selectedMap[primary.name] = targetSelection
+            }
+            saveStoreToDisk()
+        }
+
+        if wasDirty {
+            // Re-sync with updated selectedMap cleanly (avoids race where changeProxy fires before setupConfig finishes).
+            rebuildActiveProfileGraph()
+            if let primary = primarySelectorGroup {
+                showToast("已应用并将「\(primary.name)」切换至链式出口「\(chain.groupName)」")
+            }
+            return true
+        }
+
         if proxyGroups.contains(where: { $0.name == chainAggregateGroupName }) {
             selectProxy(groupName: chainAggregateGroupName, nodeName: chain.groupName)
         }
@@ -1323,7 +1369,8 @@ final class AppState {
     func setDNSSecurityMode(_ mode: DNSSecurityMode) {
         dnsSecurityMode = mode
         persistPreferences()
-        showToast("DNS 策略 → \(mode.title)")
+        rebuildActiveProfileGraph()
+        showToast("DNS 策略 → \(mode.title)（已重新加载内核配置）")
     }
 
     func chooseCoreBinaryPanel() {
@@ -1450,7 +1497,7 @@ final class AppState {
                 showToast("虚拟网卡 VIF 启动失败：\(err)", isError: true)
             } else {
                 isServiceRunning = await startCoreListeners()
-                showToast("虚拟网卡 VIF 已开启（utun3 · \(tunStack.rawValue)）")
+                showToast("虚拟网卡 VIF 已开启（utun · \(tunStack.rawValue)）")
             }
         }
     }
@@ -1458,7 +1505,12 @@ final class AppState {
     func setOutboundMode(_ mode: OutboundMode) {
         outboundMode = mode
         persistPreferences()
-        pushCoreUpdateConfig()
+        Task {
+            _ = await pushCoreUpdateConfigAsync()
+            if coreConnected {
+                _ = try? await ipc.invoke(method: .closeConnections)
+            }
+        }
         showToast("出站模式 → \(mode.title)")
     }
 
@@ -1475,13 +1527,15 @@ final class AppState {
         guard !isProbingNetwork else { return }
         isProbingNetwork = true
         networkProbeFailed = false
+        let activePort: Int? = (coreConnected && coreHasActiveConfig && isServiceRunning) ? mixedPort : nil
         Task {
-            let ms = await NetworkDiagnostics.probeNetworkLatencyMs()
+            let ms = await NetworkDiagnostics.probeNetworkLatencyMs(proxyPort: activePort)
             isProbingNetwork = false
             if let ms {
                 networkProbeLatencyMs = ms
                 networkProbeFailed = false
-                showToast("网络检测完成：\(ms) ms")
+                let viaLabel = activePort != nil ? "经代理" : "直连"
+                showToast("网络检测完成（\(viaLabel)）：\(ms) ms")
             } else {
                 networkProbeLatencyMs = nil
                 networkProbeFailed = true
@@ -1499,23 +1553,184 @@ final class AppState {
         guard !isRunningNodeSpeedTest else { return }
         isRunningNodeSpeedTest = true
         nodeSpeedError = nil
+        let proxyPort: Int? = (coreConnected && coreHasActiveConfig && isServiceRunning) ? mixedPort : nil
 
         Task {
             defer { isRunningNodeSpeedTest = false }
             _ = await measureBatchDelays([name])
             if let ms = nodeDelays[name], ms > 0 {
+                let mbps: Double? = if let port = proxyPort {
+                    await NetworkDiagnostics.measureProxyDownloadMbps(proxyPort: port)
+                } else {
+                    nil
+                }
                 nodeSpeedMeasurement = NodeSpeedMeasurement(
                     nodeName: name,
                     latencyMs: ms,
-                    downloadMbps: nil,
+                    downloadMbps: mbps,
                     measuredAt: Date()
                 )
-                showToast("节点「\(name)」连通延迟 \(ms) ms")
+                if let mbps {
+                    showToast("节点「\(name)」延迟 \(ms) ms · 下载 \(String(format: "%.1f", mbps)) Mbps")
+                } else {
+                    showToast("节点「\(name)」连通延迟 \(ms) ms")
+                }
             } else {
-                nodeSpeedError = "测速超时或未连接内核"
+                nodeSpeedError = "测速超时或不可达"
                 showToast("节点「\(name)」测速超时或不可达", isError: true)
             }
         }
+    }
+
+    /// Runs Mihomo's real `testNodeQuality` IPC probe (Cloudflare + IPPure) on the current active node
+    /// to obtain real egress IP, residential status, and 0-100 risk score.
+    func runCurrentNodeQualityCheck() {
+        let name = currentActiveNodeName
+        guard coreConnected, coreHasActiveConfig else {
+            showToast("请先启动内核并加载配置后再检测风险指数", isError: true)
+            return
+        }
+        guard !name.isEmpty, !ProxyRegionMatcher.isBuiltinPolicy(name) else {
+            showToast("请先选择有效的代理节点", isError: true)
+            return
+        }
+        guard !isCheckingNodeQuality else { return }
+        isCheckingNodeQuality = true
+
+        Task {
+            defer { isCheckingNodeQuality = false }
+            let req = CoreNodeQualityRequest(proxyName: name, providers: ["cloudflare", "ippure"])
+            do {
+                let raw = try await ipc.invokeJSONString(method: .testNodeQuality, encodable: req, timeoutSeconds: 12.0)
+                if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+                   let dataObj = outer["data"],
+                   JSONSerialization.isValidJSONObject(dataObj),
+                   let dataBytes = try? JSONSerialization.data(withJSONObject: dataObj),
+                   let result = try? JSONDecoder().decode(CoreNodeQualityResult.self, from: dataBytes) {
+                    if let ip = result.network?.egressIp ?? result.quality?.egressIp, !ip.isEmpty {
+                        nodeEgressIPs[name] = ip
+                    }
+                    if let res = result.quality?.isResidential {
+                        nodeIsResidential[name] = res
+                    }
+                    if let score = result.quality?.riskScore {
+                        nodeRiskScores[name] = score
+                        let ipTag = nodeEgressIPs[name].map { " · \($0)" } ?? ""
+                        showToast("「\(name)」风险指数 \(score)/100\(ipTag)")
+                    } else if let ip = nodeEgressIPs[name] {
+                        showToast("「\(name)」出口 IP：\(ip)（风险分暂未返回）")
+                    } else {
+                        showToast("「\(name)」质量探测未返回结果，请稍后重试", isError: true)
+                    }
+                } else {
+                    showToast("风险指数解析失败，请稍后重试", isError: true)
+                }
+            } catch {
+                showToast("风险指数检测失败：\(error.localizedDescription)", isError: true)
+            }
+        }
+    }
+
+    func refreshConnectionsNow() {
+        guard coreConnected else { return }
+        Task { await pollRealConnections() }
+    }
+
+    func refreshAppFlowNow() {
+        guard coreConnected else { return }
+        Task { await pollRealAppFlowStats() }
+    }
+
+    func checkForAppUpdates() {
+        guard !isCheckingAppUpdate else { return }
+        isCheckingAppUpdate = true
+        let activePort: Int? = (coreConnected && coreHasActiveConfig && isServiceRunning) ? mixedPort : nil
+        Task {
+            defer { isCheckingAppUpdate = false }
+            let res = await NetworkDiagnostics.checkLatestRelease(proxyPort: activePort)
+            if let tag = res.tag {
+                appUpdateStatusLabel = "最新 \(tag)"
+                showToast("当前版本 v2.0.0（仓库最新：\(tag)）")
+            } else {
+                showToast("检查更新失败：\(res.error ?? "网络异常")", isError: true)
+            }
+        }
+    }
+
+    func saveWebDAVConfig(url: String, username: String, password: String) {
+        webDAVURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        webDAVUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        webDAVPassword = password
+        lastSyncLabel = webDAVURL.isEmpty ? "未配置 WebDAV" : "已配置 · 待同步"
+        persistPreferences()
+        showToast(webDAVURL.isEmpty ? "已清除 WebDAV 配置" : "已保存 WebDAV 配置")
+    }
+
+    func testWebDAVConnection() async -> Bool {
+        guard !webDAVURL.isEmpty else {
+            showToast("请先输入 WebDAV 地址", isError: true)
+            return false
+        }
+        isSyncingWebDAV = true
+        defer { isSyncingWebDAV = false }
+        let activePort: Int? = (coreConnected && coreHasActiveConfig && isServiceRunning) ? mixedPort : nil
+        let res = await NetworkDiagnostics.webDAVRequest(
+            method: "PROPFIND",
+            urlString: webDAVURL,
+            username: webDAVUsername,
+            password: webDAVPassword,
+            proxyPort: activePort
+        )
+        if let code = res.statusCode, (200...299).contains(code) || code == 207 {
+            lastSyncLabel = "连接正常"
+            persistPreferences()
+            showToast("WebDAV 连接测试成功（HTTP \(code)）")
+            return true
+        }
+        showToast("WebDAV 连接失败：\(res.error ?? "HTTP \(res.statusCode ?? 0)")", isError: true)
+        return false
+    }
+
+    func syncWebDAVUpload() async -> Bool {
+        guard !webDAVURL.isEmpty else {
+            showToast("请先配置 WebDAV 地址", isError: true)
+            return false
+        }
+        isSyncingWebDAV = true
+        defer { isSyncingWebDAV = false }
+        let snap = PersistedStoreSnapshot(
+            profiles: syncProfiles ? profiles : [],
+            activeProfileId: activeProfileId,
+            chains: syncChains ? allChains : [],
+            appFlowRules: syncAppFlow ? Array(savedAppFlowRules.values) : []
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let body = try? encoder.encode(snap) else {
+            showToast("序列化同步数据失败", isError: true)
+            return false
+        }
+        let targetURL = webDAVURL.hasSuffix("/") ? "\(webDAVURL)quanclash-sync.json" : "\(webDAVURL)/quanclash-sync.json"
+        let activePort: Int? = (coreConnected && coreHasActiveConfig && isServiceRunning) ? mixedPort : nil
+        let res = await NetworkDiagnostics.webDAVRequest(
+            method: "PUT",
+            urlString: targetURL,
+            username: webDAVUsername,
+            password: webDAVPassword,
+            body: body,
+            proxyPort: activePort
+        )
+        if let code = res.statusCode, (200...299).contains(code) {
+            let fmt = DateFormatter()
+            fmt.dateFormat = "MM-dd HH:mm"
+            lastSyncLabel = "已上传 \(fmt.string(from: Date()))"
+            persistPreferences()
+            showToast("已成功上传配置快照至 WebDAV")
+            return true
+        }
+        showToast("上传失败：\(res.error ?? "HTTP \(res.statusCode ?? 0)")", isError: true)
+        return false
     }
 
     func refreshIntranetIPAndCopy() {
@@ -1597,9 +1812,9 @@ final class AppState {
         let params = CoreUpdateParams(
             tun: CoreTunSchema(
                 enable: tunEnabled,
-                device: "utun3",
+                device: "",
                 stack: tunStack.rawValue,
-                dnsHijack: autoManageDNS ? ["any:53"] : [],
+                dnsHijack: autoManageDNS ? ["any:53", "tcp://any:53"] : [],
                 autoRoute: true,
                 routeAddress: []
             ),
@@ -1824,6 +2039,10 @@ final class AppState {
         defaults.set(tunStack.rawValue, forKey: "qc.tunStack")
         defaults.set(autoManageDNS, forKey: "qc.autoManageDNS")
         defaults.set(dnsSecurityMode.rawValue, forKey: "qc.dnsSecurityMode")
+        defaults.set(webDAVURL, forKey: "qc.webDAVURL")
+        defaults.set(webDAVUsername, forKey: "qc.webDAVUsername")
+        defaults.set(webDAVPassword, forKey: "qc.webDAVPassword")
+        defaults.set(lastSyncLabel, forKey: "qc.lastSyncLabel")
         if let coreBinaryPath {
             defaults.set(coreBinaryPath, forKey: "qc.coreBinaryPath")
         }
@@ -1854,6 +2073,18 @@ final class AppState {
         }
         if let raw = defaults.string(forKey: "qc.dnsSecurityMode"), let dns = DNSSecurityMode(rawValue: raw) {
             dnsSecurityMode = dns
+        }
+        if let savedDAV = defaults.string(forKey: "qc.webDAVURL") {
+            webDAVURL = savedDAV
+        }
+        if let savedUser = defaults.string(forKey: "qc.webDAVUsername") {
+            webDAVUsername = savedUser
+        }
+        if let savedPass = defaults.string(forKey: "qc.webDAVPassword") {
+            webDAVPassword = savedPass
+        }
+        if let savedSync = defaults.string(forKey: "qc.lastSyncLabel"), !savedSync.isEmpty {
+            lastSyncLabel = savedSync
         }
         coreBinaryPath = defaults.string(forKey: "qc.coreBinaryPath")
     }
