@@ -1,9 +1,68 @@
+import AppKit
 import SwiftUI
 
-private struct ProxiesScrollOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
+private struct ScrollActivityObserver: NSViewRepresentable {
+    var onScroll: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> ObserverView {
+        let view = ObserverView()
+        view.onScroll = onScroll
+        return view
+    }
+
+    func updateNSView(_ nsView: ObserverView, context: Context) {
+        nsView.onScroll = onScroll
+        nsView.attachToScrollViewIfNeeded()
+    }
+
+    final class ObserverView: NSView {
+        var onScroll: ((CGFloat) -> Void)?
+        private weak var observedScrollView: NSScrollView?
+        private var tokens: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in
+                self?.attachToScrollViewIfNeeded()
+            }
+        }
+
+        func attachToScrollViewIfNeeded() {
+            guard observedScrollView == nil else { return }
+            var cursor: NSView? = superview
+            while let v = cursor {
+                if let sv = v as? NSScrollView {
+                    observedScrollView = sv
+                    sv.contentView.postsBoundsChangedNotifications = true
+                    let center = NotificationCenter.default
+                    let t1 = center.addObserver(
+                        forName: NSView.boundsDidChangeNotification,
+                        object: sv.contentView,
+                        queue: .main
+                    ) { [weak self, weak sv] _ in
+                        guard let sv else { return }
+                        self?.onScroll?(sv.contentView.bounds.origin.y)
+                    }
+                    let t2 = center.addObserver(
+                        forName: NSScrollView.didLiveScrollNotification,
+                        object: sv,
+                        queue: .main
+                    ) { [weak self, weak sv] _ in
+                        guard let sv else { return }
+                        self?.onScroll?(sv.contentView.bounds.origin.y)
+                    }
+                    tokens = [t1, t2]
+                    break
+                }
+                cursor = v.superview
+            }
+        }
+
+        deinit {
+            for t in tokens {
+                NotificationCenter.default.removeObserver(t)
+            }
+        }
     }
 }
 
@@ -135,17 +194,6 @@ struct ProxiesView: View {
                                     emptySearchResultView
                                 } else {
                                     LazyVStack(alignment: .leading, spacing: 10) {
-                                        Color.clear
-                                            .frame(height: 0)
-                                            .background(
-                                                GeometryReader { geo in
-                                                    Color.clear.preference(
-                                                        key: ProxiesScrollOffsetKey.self,
-                                                        value: geo.frame(in: .named("proxiesScrollSpace")).minY
-                                                    )
-                                                }
-                                            )
-
                                         ForEach(sections) { section in
                                             sectionBlock(section, group: group)
                                                 .id("section-\(section.id)")
@@ -154,12 +202,14 @@ struct ProxiesView: View {
                                     }
                                     .padding(.horizontal, 18)
                                     .padding(.top, 4)
+                                    .background(
+                                        ScrollActivityObserver { offsetY in
+                                            handleScrollOffsetChange(offsetY)
+                                        }
+                                    )
                                 }
                             }
                             .coordinateSpace(name: "proxiesScrollSpace")
-                            .onPreferenceChange(ProxiesScrollOffsetKey.self) { newY in
-                                handleScrollOffsetChange(newY)
-                            }
                             .onPreferenceChange(ProxiesSectionPositionsKey.self) { positions in
                                 updateActiveSectionFromPositions(positions)
                             }
@@ -552,13 +602,16 @@ struct ProxiesView: View {
 
     private func handleScrollOffsetChange(_ newY: CGFloat) {
         guard showRegionIndexRail else { return }
-        guard let prevY = lastScrollOffsetY else {
+        if let prevY = lastScrollOffsetY {
+            if abs(newY - prevY) > 1.5 {
+                lastScrollOffsetY = newY
+                revealRegionRailAndScheduleHide()
+            }
+        } else {
             lastScrollOffsetY = newY
-            return
-        }
-        if abs(newY - prevY) > 1.5 {
-            lastScrollOffsetY = newY
-            revealRegionRailAndScheduleHide()
+            if abs(newY) > 4.0 {
+                revealRegionRailAndScheduleHide()
+            }
         }
     }
 
