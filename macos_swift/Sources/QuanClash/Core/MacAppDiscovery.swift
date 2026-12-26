@@ -265,3 +265,121 @@ enum SystemProxyManager {
         }
     }
 }
+
+/// Manages macOS system DNS takeover while VIF/TUN is enabled (mirroring FlClash `lib/common/system.dart`).
+///
+/// Why `223.5.5.5` instead of `198.18.0.2`:
+/// 1. macOS DHCP DNS (`10.0.2.3`, `192.168.1.1`, etc.) lives on the local LAN subnet (`en0`), so its
+///    packets bypass `utun` and leak/poison DNS instead of hitting `tun.dns-hijack: ["any:53"]`.
+/// 2. `223.5.5.5` is a public routable IP outside LAN, so while `utun` is up ALL UDP/TCP:53 queries
+///    route into `utun` and are immediately hijacked by Mihomo's fake-ip engine (never reaching 223.5.5.5).
+/// 3. If the app ever terminates unexpectedly (`SIGKILL`), `223.5.5.5` remains a working DNS resolver so
+///    the user's Mac never loses internet access.
+enum SystemDNSManager {
+    private static let lock = NSLock()
+    /// Maps network service name -> original DNS servers (`[]` means DHCP / `Empty`).
+    private static var savedOriginDNS: [String: [String]] = [:]
+    static let takeoverDNSServer = "223.5.5.5"
+
+    static func apply(enabled: Bool, completion: (@Sendable (Bool) -> Void)? = nil) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = enabled ? enableSync() : restoreSync()
+            completion?(ok)
+        }
+    }
+
+    @discardableResult
+    static func enableSync() -> Bool {
+        let services = SystemProxyManager.activeNetworkServices()
+        let targets = services.isEmpty ? ["Wi-Fi", "Ethernet"] : services
+        var anyOK = false
+
+        lock.lock()
+        for service in targets {
+            if savedOriginDNS[service] == nil {
+                savedOriginDNS[service] = getDNSServers(for: service)
+            }
+        }
+        lock.unlock()
+
+        for service in targets {
+            if runStatus("/usr/sbin/networksetup", ["-setdnsservers", service, takeoverDNSServer]) {
+                anyOK = true
+            }
+        }
+        if anyOK {
+            flushDNSCache()
+        }
+        return anyOK
+    }
+
+    @discardableResult
+    static func restoreSync() -> Bool {
+        lock.lock()
+        let snapshot = savedOriginDNS
+        savedOriginDNS.removeAll()
+        lock.unlock()
+
+        guard !snapshot.isEmpty else { return true }
+        var anyOK = false
+        for (service, origin) in snapshot {
+            let args: [String] = origin.isEmpty
+                ? ["-setdnsservers", service, "Empty"]
+                : (["-setdnsservers", service] + origin)
+            if runStatus("/usr/sbin/networksetup", args) {
+                anyOK = true
+            }
+        }
+        if anyOK {
+            flushDNSCache()
+        }
+        return anyOK
+    }
+
+    private static func getDNSServers(for service: String) -> [String] {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        proc.arguments = ["-getdnsservers", service]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if out.isEmpty
+                || out.hasPrefix("There aren't any DNS Servers")
+                || out.contains("没有任何")
+                || out.hasPrefix("**") {
+                return []
+            }
+            return out
+                .split(separator: "\n")
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        } catch {
+            return []
+        }
+    }
+
+    private static func flushDNSCache() {
+        _ = runStatus("/usr/bin/dscacheutil", ["-flushcache"])
+    }
+
+    @discardableResult
+    private static func runStatus(_ path: String, _ args: [String]) -> Bool {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: path)
+        proc.arguments = args
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0
+        } catch {
+            return false
+        }
+    }
+}

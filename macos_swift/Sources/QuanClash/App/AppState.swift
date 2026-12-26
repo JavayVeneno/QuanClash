@@ -804,6 +804,15 @@ final class AppState {
         }
 
         if coreConnected {
+            let syncGlobalTarget: String? = {
+                if groupName == primarySelectorGroup?.name {
+                    return groupName
+                }
+                if outboundMode == .global {
+                    return nodeName
+                }
+                return nil
+            }()
             Task {
                 do {
                     let raw = try await ipc.invokeJSONString(
@@ -814,6 +823,12 @@ final class AppState {
                        let errMsg = outer["data"] as? String, !errMsg.isEmpty {
                         showToast("内核切换节点失败：\(errMsg)", isError: true)
                         return
+                    }
+                    if let globalTarget = syncGlobalTarget {
+                        _ = try? await ipc.invokeJSONString(
+                            method: .changeProxy,
+                            encodable: CoreChangeProxyParams(groupName: "GLOBAL", proxyName: globalTarget)
+                        )
                     }
                     // Close stale keep-alive connections so browser/app egress switches to the new node immediately.
                     _ = try? await ipc.invoke(method: .closeConnections)
@@ -1217,6 +1232,12 @@ final class AppState {
             coreConnected = true
             uptimeSeconds = 0
 
+            // Only restore persisted VIF/TUN automatically when `QuanClashCore` already holds SUID-root.
+            if tunEnabled && !CorePrivilegeManager.isCoreAuthorized(binaryPath: binaryURL.path) {
+                tunEnabled = false
+                persistPreferences()
+            }
+
             if let active = activeProfile {
                 if let yaml = storage.readYAML(for: active) {
                     let validChains = active.chainsEnabled
@@ -1225,6 +1246,9 @@ final class AppState {
                     storage.writeActiveCoreConfig(buildMergedYAML(baseYAML: yaml, chains: validChains))
                 }
                 await applyActiveProfileToCore(selectedMap: active.selectedMap)
+                if tunEnabled && autoManageDNS && isServiceRunning {
+                    SystemDNSManager.apply(enabled: true)
+                }
             } else {
                 isServiceRunning = false
                 showToast("已连接 QuanClashCore (\(coreVersion))，请先导入配置")
@@ -1250,14 +1274,39 @@ final class AppState {
         rebuildActiveProfileGraph()
     }
 
+    /// Builds the `selected-map` passed to Mihomo's `setupConfig`, ensuring the synthesized
+    /// `GLOBAL` group points to the active primary selector group (e.g. `🌐 默认代理`) instead
+    /// of Mihomo's default `DIRECT` so Global mode always routes traffic through the selected node.
+    func effectiveSelectedMapForCore(_ selectedMap: [String: String]) -> [String: String] {
+        var effective = selectedMap
+        if effective["GLOBAL"] == nil, let target = preferredGlobalTarget() {
+            effective["GLOBAL"] = target
+        }
+        return effective
+    }
+
+    func preferredGlobalTarget() -> String? {
+        if let primary = proxyGroups.first(where: { $0.type == .selector && $0.name != "GLOBAL" && $0.name != chainAggregateGroupName }) {
+            return primary.name
+        }
+        if let firstGroup = proxyGroups.first(where: { $0.name != "GLOBAL" }) {
+            return firstGroup.name
+        }
+        if !currentActiveNodeName.isEmpty {
+            return currentActiveNodeName
+        }
+        return nil
+    }
+
     /// Synchronously applies the active profile's `config.yaml` via `setupConfig`, checks Go's
     /// returned error string, syncs runtime `updateConfig` (ports/mode/TUN), ensures proxy
     /// listeners are actually started (`startListener`), then syncs AppFlow & live selections.
     private func applyActiveProfileToCore(selectedMap: [String: String]) async {
         guard coreConnected else { return }
         storage.installBundledGeoFilesIfNeeded()
+        let effectiveMap = effectiveSelectedMapForCore(selectedMap)
         let params = CoreSetupParams(
-            selectedMap: selectedMap,
+            selectedMap: effectiveMap,
             testURL: ProxyChainYAMLGenerator.defaultTestURL
         )
         do {
@@ -1272,6 +1321,12 @@ final class AppState {
             }
             coreHasActiveConfig = true
             coreErrorMessage = nil
+            if let globalTarget = effectiveMap["GLOBAL"] {
+                _ = try? await ipc.invokeJSONString(
+                    method: .changeProxy,
+                    encodable: CoreChangeProxyParams(groupName: "GLOBAL", proxyName: globalTarget)
+                )
+            }
             _ = await pushCoreUpdateConfigAsync()
             let started = await startCoreListeners()
             isServiceRunning = started
@@ -1320,6 +1375,7 @@ final class AppState {
 
     func prepareForTermination() {
         telemetryTask?.cancel()
+        SystemDNSManager.restoreSync()
         if systemProxyEnabled {
             SystemProxyManager.applySync(enabled: false, port: mixedPort)
             systemProxyEnabled = false
@@ -1363,6 +1419,11 @@ final class AppState {
         autoManageDNS = enabled
         persistPreferences()
         pushCoreUpdateConfig()
+        if tunEnabled {
+            SystemDNSManager.apply(enabled: enabled)
+        } else if !enabled {
+            SystemDNSManager.apply(enabled: false)
+        }
         showToast("自动接管系统 DNS 已\(enabled ? "开启" : "关闭")")
     }
 
@@ -1461,6 +1522,8 @@ final class AppState {
 
         if !enabled {
             tunEnabled = false
+            persistPreferences()
+            SystemDNSManager.apply(enabled: false)
             Task {
                 _ = await pushCoreUpdateConfigAsync()
                 showToast("虚拟网卡 VIF 已关闭")
@@ -1475,6 +1538,7 @@ final class AppState {
                 let auth = await CorePrivilegeManager.authorizeCore(binaryPath: path)
                 guard auth.ok else {
                     tunEnabled = false
+                    persistPreferences()
                     showToast("启用 VIF 需要管理员授权：\(auth.error ?? "已取消")", isError: true)
                     return
                 }
@@ -1482,6 +1546,7 @@ final class AppState {
                 let restarted = await startAndInitializeCore(binaryURL: URL(fileURLWithPath: path))
                 guard restarted, coreHasActiveConfig else {
                     tunEnabled = false
+                    persistPreferences()
                     showToast("授权后重启内核失败，请重试", isError: true)
                     return
                 }
@@ -1491,12 +1556,18 @@ final class AppState {
             let err = await pushCoreUpdateConfigAsync()
             if let err {
                 tunEnabled = false
+                persistPreferences()
+                SystemDNSManager.apply(enabled: false)
                 // `core/common.go:updateConfig` stops all listeners on TUN failure; immediately restore non-TUN listeners!
                 _ = await pushCoreUpdateConfigAsync()
                 isServiceRunning = await startCoreListeners()
                 showToast("虚拟网卡 VIF 启动失败：\(err)", isError: true)
             } else {
+                persistPreferences()
                 isServiceRunning = await startCoreListeners()
+                if autoManageDNS {
+                    SystemDNSManager.apply(enabled: true)
+                }
                 showToast("虚拟网卡 VIF 已开启（utun · \(tunStack.rawValue)）")
             }
         }
@@ -1505,9 +1576,16 @@ final class AppState {
     func setOutboundMode(_ mode: OutboundMode) {
         outboundMode = mode
         persistPreferences()
+        let globalTarget = (mode == .global) ? preferredGlobalTarget() : nil
         Task {
             _ = await pushCoreUpdateConfigAsync()
             if coreConnected {
+                if let target = globalTarget {
+                    _ = try? await ipc.invokeJSONString(
+                        method: .changeProxy,
+                        encodable: CoreChangeProxyParams(groupName: "GLOBAL", proxyName: target)
+                    )
+                }
                 _ = try? await ipc.invoke(method: .closeConnections)
             }
         }
@@ -2036,6 +2114,7 @@ final class AppState {
         defaults.set(enableVisionProDepth, forKey: "qc.vpDepth")
         defaults.set(mixedPort, forKey: "qc.mixedPort")
         defaults.set(outboundMode.rawValue, forKey: "qc.outboundMode")
+        defaults.set(tunEnabled, forKey: "qc.tunEnabled")
         defaults.set(tunStack.rawValue, forKey: "qc.tunStack")
         defaults.set(autoManageDNS, forKey: "qc.autoManageDNS")
         defaults.set(dnsSecurityMode.rawValue, forKey: "qc.dnsSecurityMode")
@@ -2064,6 +2143,9 @@ final class AppState {
         }
         if let raw = defaults.string(forKey: "qc.outboundMode"), let mode = OutboundMode(rawValue: raw) {
             outboundMode = mode
+        }
+        if defaults.object(forKey: "qc.tunEnabled") != nil {
+            tunEnabled = defaults.bool(forKey: "qc.tunEnabled")
         }
         if let raw = defaults.string(forKey: "qc.tunStack"), let st = TunStackMode(rawValue: raw) {
             tunStack = st

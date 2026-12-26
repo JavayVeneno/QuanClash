@@ -228,6 +228,7 @@ enum ProxyChainYAMLGenerator {
         var filteredLines: [String] = []
         var hasTopLevelDNS = false
         var hasTopLevelProfile = false
+        var hasTopLevelSniffer = false
         var skipIndentedBlock = false
 
         for line in rawLines {
@@ -245,9 +246,18 @@ enum ProxyChainYAMLGenerator {
                 if let colon = trimmed.firstIndex(of: ":") {
                     let key = unquote(String(trimmed[..<colon]).trimmingCharacters(in: .whitespaces)).lowercased()
                     if key == "dns" {
+                        if enableDefaultDNS {
+                            let rest = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+                            if rest.isEmpty {
+                                skipIndentedBlock = true
+                            }
+                            continue
+                        }
                         hasTopLevelDNS = true
                     } else if key == "profile" {
                         hasTopLevelProfile = true
+                    } else if key == "sniffer" {
+                        hasTopLevelSniffer = true
                     }
                     if overrideKeys.contains(key) {
                         let rest = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
@@ -286,7 +296,36 @@ enum ProxyChainYAMLGenerator {
             ])
         }
 
+        if !hasTopLevelSniffer {
+            outputLines.append(contentsOf: [
+                "",
+                "sniffer:",
+                "  enable: true",
+                "  parse-pure-ip: true",
+                "  override-destination: true",
+                "  sniff:",
+                "    HTTP:",
+                "      ports: [80, 8080-8880]",
+                "      override-destination: true",
+                "    TLS:",
+                "      ports: [443, 8443]",
+                "    QUIC:",
+                "      ports: [443, 8443]",
+            ])
+        }
+
         if enableDefaultDNS && !hasTopLevelDNS {
+            let fakeIPFilter: [String] = [
+                "  fake-ip-filter:",
+                "    - \"*.lan\"",
+                "    - \"*.local\"",
+                "    - \"localhost.ptlogin2.qq.com\"",
+                "    - \"time.*.com\"",
+                "    - \"ntp.*.com\"",
+                "    - \"captive.apple.com\"",
+                "    - \"+.stun.*.*\"",
+                "    - \"+.stun.*.*.*\"",
+            ]
             if dnsSecurityMode == .proxyOnly {
                 outputLines.append(contentsOf: [
                     "",
@@ -296,17 +335,18 @@ enum ProxyChainYAMLGenerator {
                     "  enhanced-mode: fake-ip",
                     "  fake-ip-range: 198.18.0.1/16",
                     "  respect-rules: true",
+                ] + fakeIPFilter + [
                     "  default-nameserver:",
                     "    - 223.5.5.5",
                     "    - 119.29.29.29",
                     "  proxy-server-nameserver:",
-                    "    - system",
                     "    - https://223.5.5.5/dns-query",
                     "    - https://1.12.12.12/dns-query",
+                    "    - 223.5.5.5",
                     "  direct-nameserver:",
-                    "    - system",
                     "    - https://223.5.5.5/dns-query",
                     "    - https://1.12.12.12/dns-query",
+                    "    - 223.5.5.5",
                     "  nameserver-policy:",
                     "    \"geosite:cn,private\":",
                     "      - https://223.5.5.5/dns-query",
@@ -323,16 +363,15 @@ enum ProxyChainYAMLGenerator {
                     "  ipv6: false",
                     "  enhanced-mode: fake-ip",
                     "  fake-ip-range: 198.18.0.1/16",
+                ] + fakeIPFilter + [
                     "  default-nameserver:",
-                    "    - system",
                     "    - 223.5.5.5",
                     "    - 119.29.29.29",
                     "  proxy-server-nameserver:",
-                    "    - system",
                     "    - https://223.5.5.5/dns-query",
                     "    - https://1.12.12.12/dns-query",
+                    "    - 223.5.5.5",
                     "  nameserver:",
-                    "    - system",
                     "    - https://223.5.5.5/dns-query",
                     "    - https://1.12.12.12/dns-query",
                 ])

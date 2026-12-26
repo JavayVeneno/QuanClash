@@ -769,4 +769,58 @@ proxy-groups:
     #expect(ProfileStorage.isValidGeoFile(at: installedMMDB, isMMDB: true, minBytes: 1_000_000))
 }
 
+@Test @MainActor func globalModeSyncsToPrimarySelectorAndRuntimeYAMLInjectsSnifferAndOverridesLeakyDNS() throws {
+    let leakyYAML = """
+    mixed-port: 7890
+    dns:
+      enable: true
+      nameserver:
+        - 114.114.114.114
+    proxies:
+      - { name: "台湾A3", type: vmess, server: tw3.example.com, port: 443, udp: true }
+    proxy-groups:
+      - name: "🌐 默认代理"
+        type: select
+        proxies:
+          - "台湾A3"
+          - "DIRECT"
+    rules:
+      - MATCH,🌐 默认代理
+    """
+
+    let runtimeYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+        baseYAML: leakyYAML,
+        chains: [],
+        mixedPort: 7890,
+        outboundMode: .global,
+        enableDefaultDNS: true,
+        dnsSecurityMode: .proxyOnly
+    )
+
+    // Must strip leaky subscription DNS and replace with anti-leak DoH + fake-ip-filter
+    #expect(!runtimeYAML.contains("114.114.114.114"))
+    #expect(runtimeYAML.contains("respect-rules: true"))
+    #expect(runtimeYAML.contains("fake-ip-filter:"))
+    #expect(runtimeYAML.contains("https://1.1.1.1/dns-query"))
+
+    // Must inject sniffer for TUN pure-IP domain recovery
+    #expect(runtimeYAML.contains("\nsniffer:\n  enable: true"))
+    #expect(runtimeYAML.contains("parse-pure-ip: true"))
+
+    // AppState must populate GLOBAL -> primary selector group so Global mode never falls back to DIRECT
+    let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("qc-global-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+    let yamlURL = tmpDir.appendingPathComponent("sub.yaml")
+    try leakyYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
+
+    let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
+    let state = AppState(storage: store, startBackgroundTasks: false)
+    #expect(state.importLocalYAMLFile(from: yamlURL, customLabel: "test"))
+    #expect(state.preferredGlobalTarget() == "🌐 默认代理")
+    let effectiveMap = state.effectiveSelectedMapForCore(["🌐 默认代理": "台湾A3"])
+    #expect(effectiveMap["GLOBAL"] == "🌐 默认代理")
+    #expect(effectiveMap["🌐 默认代理"] == "台湾A3")
+}
+
 #endif
