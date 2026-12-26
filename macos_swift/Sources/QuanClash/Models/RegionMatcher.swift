@@ -100,14 +100,32 @@ enum ProxyRegionMatcher {
         return false
     }
 
-    /// Groups nodes into Windows-matching sections (`按地区` vs `全部`).
+    /// Groups nodes into Windows-matching sections (`按地区` vs `全部`), including:
+    /// - `最近使用` (recent non-info selections present in the current group)
+    /// - `链式代理` (exclusive bucket for all `isChain` nodes — never duplicated in region/other sections)
+    /// - Region sections (no duplicate nodes, no redundant aggregate `链式代理` meta-group inside normal groups)
     static func buildSections(
         nodes: [ProxyNodeItem],
         mode: ProxiesGroupMode,
-        query: String
+        query: String,
+        recentNodeNames: [String] = []
     ) -> [ProxySectionModel] {
+        // Deduplicate by node name while preserving order, and suppress the redundant
+        // `链式代理` meta-group card when individual chains already appear in the group.
+        let hasIndividualChains = nodes.contains { $0.isChain && $0.name != chainAggregateGroupName }
+        var seenNames = Set<String>()
+        var uniqueNodes: [ProxyNodeItem] = []
+        for node in nodes {
+            if hasIndividualChains && node.name == chainAggregateGroupName {
+                continue
+            }
+            if seenNames.insert(node.name).inserted {
+                uniqueNodes.append(node)
+            }
+        }
+
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let filtered = q.isEmpty ? nodes : nodes.filter {
+        let filtered = q.isEmpty ? uniqueNodes : uniqueNodes.filter {
             $0.name.lowercased().contains(q)
                 || $0.protocolName.lowercased().contains(q)
                 || $0.regionLabel.lowercased().contains(q)
@@ -119,13 +137,22 @@ enum ProxyRegionMatcher {
         }
 
         var providerInfo: [ProxyNodeItem] = []
+        var chainNodes: [ProxyNodeItem] = []
         var byRegion: [String: [ProxyNodeItem]] = [:]
         var regionOrder: [String] = []
         var others: [ProxyNodeItem] = []
+        var eligibleByName: [String: ProxyNodeItem] = [:]
 
         for node in filtered {
-            if isProviderInfoNode(node.name) {
+            if !node.isChain && isProviderInfoNode(node.name) {
                 providerInfo.append(node)
+                continue
+            }
+            eligibleByName[node.name] = node
+
+            // Chain nodes belong EXCLUSIVELY to the `链式代理` section — never overlap with countries or `其他地区`.
+            if node.isChain || node.regionId == "chain" {
+                chainNodes.append(node)
             } else if node.regionId != "other" {
                 if byRegion[node.regionId] == nil {
                     regionOrder.append(node.regionId)
@@ -137,18 +164,55 @@ enum ProxyRegionMatcher {
         }
 
         var sections: [ProxySectionModel] = []
+
+        // 1. Recent Used section (up to 4 recently selected nodes present in this group)
+        if !recentNodeNames.isEmpty {
+            var recentMembers: [ProxyNodeItem] = []
+            var seenRecent = Set<String>()
+            for name in recentNodeNames {
+                guard seenRecent.insert(name).inserted,
+                      let item = eligibleByName[name] else { continue }
+                recentMembers.append(item)
+                if recentMembers.count >= 4 { break }
+            }
+            if !recentMembers.isEmpty {
+                sections.append(ProxySectionModel(
+                    id: "recent",
+                    title: "最近使用",
+                    flag: nil,
+                    members: recentMembers,
+                    collapsible: true,
+                    expandedByDefault: true
+                ))
+            }
+        }
+
+        // 2. Exclusive Proxy Chains section
+        if !chainNodes.isEmpty {
+            sections.append(ProxySectionModel(
+                id: "region-chain",
+                title: "链式代理",
+                flag: nil,
+                members: chainNodes,
+                collapsible: true,
+                expandedByDefault: true
+            ))
+        }
+
+        // 3. Country / Region sections (strictly non-chain nodes, no overlap)
         for rid in regionOrder {
             guard let items = byRegion[rid], !items.isEmpty else { continue }
             let first = items[0]
             sections.append(ProxySectionModel(
                 id: "region-\(rid)",
                 title: first.regionLabel,
-                flag: first.regionFlag,
+                flag: nil,
                 members: items,
                 collapsible: true,
                 expandedByDefault: true
             ))
         }
+
         if !others.isEmpty {
             sections.append(ProxySectionModel(
                 id: "region-other",

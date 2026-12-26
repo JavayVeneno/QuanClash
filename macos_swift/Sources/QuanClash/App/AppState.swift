@@ -84,6 +84,7 @@ final class AppState {
     var proxiesSearchQuery: String = ""
     var nodeDelays: [String: Int] = [:] // >0: ms, 0: testing, -1: timeout/failed
     var nodeRiskScores: [String: Int] = [:]
+    var recentNodeNames: [String] = []
     var testingGroupName: String? = nil
     var testingPoolDelay: Bool = false
     var locateNodeRequestId: UUID = UUID()
@@ -373,9 +374,9 @@ final class AppState {
                         port: src?.port,
                         supportsUdp: src?.supportsUdp ?? true,
                         existingDialer: chain.entryGroupName,
-                        regionId: isDirectChainName ? "chain" : (src?.regionId ?? "other"),
-                        regionLabel: isDirectChainName ? "链式代理" : (src?.regionLabel ?? "其他地区"),
-                        regionFlag: isDirectChainName ? nil : src?.regionFlag,
+                        regionId: "chain",
+                        regionLabel: "链式代理",
+                        regionFlag: nil,
                         isProvider: false,
                         isChain: true
                     )
@@ -413,6 +414,7 @@ final class AppState {
 
         // Also register proxy groups as selectable targets inside parent selector groups
         for g in groups where nodeMap[g.name] == nil {
+            let isChainAgg = (g.name == chainAggregateGroupName)
             nodeMap[g.name] = ProxyNodeItem(
                 name: g.name,
                 protocolName: g.type.rawValue,
@@ -420,10 +422,10 @@ final class AppState {
                 port: nil,
                 supportsUdp: true,
                 existingDialer: nil,
-                regionId: "other",
-                regionLabel: "策略组",
+                regionId: isChainAgg ? "chain" : "other",
+                regionLabel: isChainAgg ? "链式代理" : "策略组",
                 regionFlag: nil,
-                isChain: g.name == chainAggregateGroupName
+                isChain: isChainAgg
             )
         }
 
@@ -439,6 +441,14 @@ final class AppState {
 
         allNodesByName = nodeMap
         proxyGroups = groups
+
+        // Seed recentNodeNames from currently selected node on first run so `最近使用` is populated
+        if recentNodeNames.isEmpty {
+            let active = currentActiveNodeName
+            if !active.isEmpty && !ProxyRegionMatcher.isBuiltinPolicy(active) {
+                recentNodeNames = [active]
+            }
+        }
 
         // Update profile's real node/group counts
         profiles[activeIdx].nodeCount = parsed.nodes.count
@@ -798,6 +808,7 @@ final class AppState {
         }
 
         proxyGroups[gIdx].now = nodeName
+        recordRecentNode(nodeName)
         if let pIdx = profiles.firstIndex(where: { $0.id == activeProfileId }) {
             profiles[pIdx].selectedMap[groupName] = nodeName
             saveStoreToDisk()
@@ -838,6 +849,23 @@ final class AppState {
             }
         }
         showToast("\(groupName) → \(nodeName)")
+    }
+
+    func recordRecentNode(_ nodeName: String) {
+        let trimmed = nodeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !ProxyRegionMatcher.isBuiltinPolicy(trimmed),
+              !ProxyRegionMatcher.isProviderInfoNode(trimmed),
+              trimmed != chainAggregateGroupName,
+              !proxyGroups.contains(where: { $0.name == trimmed }) else {
+            return
+        }
+        recentNodeNames.removeAll { $0 == trimmed }
+        recentNodeNames.insert(trimmed, at: 0)
+        if recentNodeNames.count > 8 {
+            recentNodeNames = Array(recentNodeNames.prefix(8))
+        }
+        persistPreferences()
     }
 
     func triggerLocateSelectedNode() {
@@ -2122,6 +2150,7 @@ final class AppState {
         defaults.set(webDAVUsername, forKey: "qc.webDAVUsername")
         defaults.set(webDAVPassword, forKey: "qc.webDAVPassword")
         defaults.set(lastSyncLabel, forKey: "qc.lastSyncLabel")
+        defaults.set(recentNodeNames, forKey: "qc.recentNodeNames")
         if let coreBinaryPath {
             defaults.set(coreBinaryPath, forKey: "qc.coreBinaryPath")
         }
@@ -2167,6 +2196,9 @@ final class AppState {
         }
         if let savedSync = defaults.string(forKey: "qc.lastSyncLabel"), !savedSync.isEmpty {
             lastSyncLabel = savedSync
+        }
+        if let savedRecent = defaults.stringArray(forKey: "qc.recentNodeNames") {
+            recentNodeNames = savedRecent
         }
         coreBinaryPath = defaults.string(forKey: "qc.coreBinaryPath")
     }

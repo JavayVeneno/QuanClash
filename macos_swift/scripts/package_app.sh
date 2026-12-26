@@ -30,6 +30,12 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/QuanClash"
 chmod +x "$MACOS_DIR/QuanClash"
 
+# Copy SwiftPM resource bundle if generated so Bundle.module never fails inside .app
+BIN_DIR="$(dirname "$BIN_PATH")"
+if [[ -d "$BIN_DIR/QuanClash_QuanClash.bundle" ]]; then
+  cp -R "$BIN_DIR/QuanClash_QuanClash.bundle" "$RESOURCES_DIR/"
+fi
+
 # Bundle QuanClashCore if already built
 for CORE_CANDIDATE in \
   "$ROOT_DIR/libclash/macos/QuanClashCore" \
@@ -54,8 +60,18 @@ if [[ -d "$GEO_SRC_DIR" ]]; then
   done
 fi
 
-# Generate AppIcon.icns from app_icon_1024.png (uses iconutil if allowed, else pure Python PNG-chunk ICNS)
-ICON_1024="$ROOT_DIR/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png"
+# Embed Windows-consistent QuanClash brand icon.png directly in app Resources
+BRAND_ICON_PNG="$ROOT_DIR/assets/images/icon.png"
+if [[ -f "$BRAND_ICON_PNG" ]]; then
+  echo "==> Embedding QuanClash brand icon.png"
+  cp "$BRAND_ICON_PNG" "$RESOURCES_DIR/icon.png"
+fi
+
+# Generate AppIcon.icns from Windows-consistent assets/images/icon.png (falls back to macos app_icon_1024.png)
+ICON_1024="$ROOT_DIR/assets/images/icon.png"
+if [[ ! -f "$ICON_1024" ]]; then
+  ICON_1024="$ROOT_DIR/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png"
+fi
 if [[ -f "$ICON_1024" ]] && command -v sips >/dev/null 2>&1; then
   TMP_ICONSET="$OUT_DIR/AppIcon.iconset"
   rm -rf "$TMP_ICONSET"

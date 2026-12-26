@@ -335,12 +335,8 @@ struct ChainDragPayload: Codable, Hashable, Transferable {
     let source: ChainDragSource
 
     static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .quanClashChainNode)
+        CodableRepresentation(contentType: .utf8PlainText)
     }
-}
-
-extension UTType {
-    static let quanClashChainNode = UTType(exportedAs: "com.quanclash.macos.chain-node", conformingTo: .json)
 }
 
 enum ChainPoolSort: String, CaseIterable, Identifiable {

@@ -4,6 +4,9 @@ struct ProxiesView: View {
     @Bindable var state: AppState
     @State private var collapsedSectionIDs: Set<String> = ["provider-info"]
     @State private var showAllGroupsPopover: Bool = false
+    @State private var activeJumpSectionId: String? = nil
+    @State private var jumpHUDText: String? = nil
+    @State private var jumpHUDTask: Task<Void, Never>? = nil
 
     private var p: ThemePalette { state.palette }
 
@@ -34,8 +37,15 @@ struct ProxiesView: View {
         ProxyRegionMatcher.buildSections(
             nodes: groupNodes,
             mode: state.proxiesGroupMode,
-            query: state.proxiesSearchQuery
+            query: state.proxiesSearchQuery,
+            recentNodeNames: state.recentNodeNames
         )
+    }
+
+    private var showRegionIndexRail: Bool {
+        state.proxiesGroupMode == .region
+            && state.proxiesSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && sections.count > 1
     }
 
     private func isSectionExpanded(_ section: ProxySectionModel) -> Bool {
@@ -101,18 +111,49 @@ struct ProxiesView: View {
                     }
 
                     ScrollViewReader { proxy in
-                        ScrollView(.vertical, showsIndicators: true) {
-                            if sections.isEmpty {
-                                emptySearchResultView
-                            } else {
-                                LazyVStack(alignment: .leading, spacing: 10) {
-                                    ForEach(sections) { section in
-                                        sectionBlock(section, group: group)
+                        ZStack(alignment: .topTrailing) {
+                            HStack(alignment: .top, spacing: 8) {
+                                ScrollView(.vertical, showsIndicators: true) {
+                                    if sections.isEmpty {
+                                        emptySearchResultView
+                                    } else {
+                                        LazyVStack(alignment: .leading, spacing: 10) {
+                                            ForEach(sections) { section in
+                                                sectionBlock(section, group: group)
+                                                    .id("section-\(section.id)")
+                                            }
+                                            Spacer(minLength: 28)
+                                        }
+                                        .padding(.leading, 18)
+                                        .padding(.trailing, showRegionIndexRail ? 6 : 18)
+                                        .padding(.top, 4)
                                     }
-                                    Spacer(minLength: 28)
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.top, 4)
+
+                                if showRegionIndexRail {
+                                    regionQuickNavRail(using: proxy)
+                                        .padding(.trailing, 12)
+                                        .padding(.top, 4)
+                                        .padding(.bottom, 14)
+                                }
+                            }
+
+                            if let hud = jumpHUDText {
+                                Text(hud)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(p.accent)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        Capsule()
+                                            .fill(p.pillBackground)
+                                            .overlay(Capsule().strokeBorder(p.accent.opacity(0.40), lineWidth: 0.9))
+                                            .shadow(color: p.accent.opacity(0.22), radius: 12, y: 4)
+                                    )
+                                    .padding(.top, 10)
+                                    .padding(.trailing, showRegionIndexRail ? 96 : 24)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                                    .allowsHitTesting(false)
                             }
                         }
                         .onChange(of: state.locateNodeRequestId) { _, _ in
@@ -451,7 +492,76 @@ struct ProxiesView: View {
         .surfaceCard(palette: p, cornerRadius: 14)
     }
 
-    // MARK: - Section & Nodes Rendering
+    // MARK: - Right-Side Quick-Jump Region Navigation Rail
+
+    private func shortRegionNavLabel(_ section: ProxySectionModel) -> String {
+        switch section.id {
+        case "recent": return "最近"
+        case "region-chain": return "链式"
+        case "region-other": return "其他"
+        case "provider-info": return "信息"
+        default:
+            let t = section.title ?? ""
+            if t.count > 4 { return String(t.prefix(3)) }
+            return t
+        }
+    }
+
+    private func jumpToSection(_ section: ProxySectionModel, using proxy: ScrollViewProxy) {
+        collapsedSectionIDs.remove(section.id)
+        activeJumpSectionId = section.id
+        withAnimation(.easeInOut(duration: 0.22)) {
+            proxy.scrollTo("section-\(section.id)", anchor: .top)
+        }
+        jumpHUDTask?.cancel()
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+            jumpHUDText = "\(section.title ?? "") · \(section.members.count) 个节点"
+        }
+        jumpHUDTask = Task {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.2)) {
+                    jumpHUDText = nil
+                }
+            }
+        }
+    }
+
+    private func regionQuickNavRail(using proxy: ScrollViewProxy) -> some View {
+        let navSections = sections.filter { $0.title != nil }
+        return ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 2) {
+                ForEach(navSections) { section in
+                    let active = (activeJumpSectionId ?? navSections.first?.id) == section.id
+                    Button {
+                        jumpToSection(section, using: proxy)
+                    } label: {
+                        Text(shortRegionNavLabel(section))
+                            .font(.system(size: 11, weight: active ? .bold : .medium))
+                            .foregroundStyle(active ? p.accent : p.ink2)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(active ? p.accent.opacity(p.isDark ? 0.22 : 0.14) : .clear)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("快速跳转至「\(section.title ?? "")」（\(section.members.count) 个节点）")
+                }
+            }
+            .padding(5)
+        }
+        .frame(width: 68)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .surfaceCard(palette: p, cornerRadius: 14)
+    }
+
+    // MARK: - Section & Nodes Rendering (Clean Typography, Zero Flags)
 
     private func sectionBlock(_ section: ProxySectionModel, group: ProxyGroupItem) -> some View {
         let expanded = isSectionExpanded(section)
@@ -468,19 +578,17 @@ struct ProxiesView: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        if let flag = section.flag {
-                            Text(flag)
-                                .font(.system(size: 16))
-                                .frame(width: 26, alignment: .center)
+                        if section.id == "recent" {
+                            TintedIconBadge(color: p.accent, systemName: "clock.arrow.circlepath", isDark: p.isDark, size: 24)
+                        } else if section.id == "region-chain" {
+                            TintedIconBadge(color: p.accent, systemName: "infinity", isDark: p.isDark, size: 24)
+                        } else if section.id == "provider-info" {
+                            TintedIconBadge(color: p.ink3, systemName: "info.circle", isDark: p.isDark, size: 24)
                         } else {
-                            TintedIconBadge(
-                                color: section.id == "provider-info" ? Color(hex: "#9333EA") : p.accent,
-                                systemName: section.id == "provider-info"
-                                    ? "info.circle"
-                                    : (section.id == "region-chain" ? "infinity" : "globe"),
-                                isDark: p.isDark,
-                                size: 26
-                            )
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(p.accent)
+                                .frame(width: 3.5, height: 14)
+                                .padding(.leading, 2)
                         }
                         Text(title)
                             .font(.system(size: 13.5, weight: .semibold))
@@ -502,10 +610,15 @@ struct ProxiesView: View {
                                 .rotationEffect(.degrees(expanded ? 90 : 0))
                         }
                     }
-                    .frame(height: 36)
+                    .frame(height: 34)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .onAppear {
+                    if jumpHUDText == nil {
+                        activeJumpSectionId = section.id
+                    }
+                }
             }
 
             if expanded {
@@ -513,7 +626,7 @@ struct ProxiesView: View {
                     VStack(spacing: 5) {
                         ForEach(section.members) { node in
                             proxyListRow(node, in: group)
-                                .id("node-\(group.name)-\(node.name)")
+                                .id("node-\(section.id)-\(group.name)-\(node.name)")
                         }
                     }
                 } else {
@@ -521,7 +634,7 @@ struct ProxiesView: View {
                     LazyVGrid(columns: columns, spacing: 9) {
                         ForEach(section.members) { node in
                             proxyCard(node, in: group)
-                                .id("node-\(group.name)-\(node.name)")
+                                .id("node-\(section.id)-\(group.name)-\(node.name)")
                         }
                     }
                 }
@@ -697,12 +810,15 @@ struct ProxiesView: View {
             state.showToast("当前组暂无已选节点")
             return
         }
-        // Expand its section if currently collapsed
-        if let containing = sections.first(where: { $0.members.contains(where: { $0.name == selectedName }) }) {
+        // Prefer scrolling to the node inside its primary region/chain section (fallback to recent)
+        let containing = sections.first(where: { $0.id != "recent" && $0.members.contains(where: { $0.name == selectedName }) })
+            ?? sections.first(where: { $0.members.contains(where: { $0.name == selectedName }) })
+        if let containing {
             collapsedSectionIDs.remove(containing.id)
-        }
-        withAnimation(.easeInOut(duration: 0.30)) {
-            proxy.scrollTo("node-\(group.name)-\(selectedName)", anchor: .center)
+            activeJumpSectionId = containing.id
+            withAnimation(.easeInOut(duration: 0.30)) {
+                proxy.scrollTo("node-\(containing.id)-\(group.name)-\(selectedName)", anchor: .center)
+            }
         }
     }
 

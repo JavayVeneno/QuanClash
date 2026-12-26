@@ -14,6 +14,9 @@ let package = Package(
         .executableTarget(
             name: "QuanClash",
             path: "Sources/QuanClash",
+            resources: [
+                .process("Resources")
+            ],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),

@@ -823,4 +823,37 @@ proxy-groups:
     #expect(effectiveMap["🌐 默认代理"] == "台湾A3")
 }
 
+@Test func regionSectionsIncludeRecentDeduplicateChainsAndOmitFlags() {
+    let nodes: [ProxyNodeItem] = [
+        ProxyNodeItem(name: "香港 A1", protocolName: "vmess", server: "hk.test", port: 443, supportsUdp: true, existingDialer: nil, regionId: "hk", regionLabel: "香港", regionFlag: "🇭🇰"),
+        ProxyNodeItem(name: "日本 A5", protocolName: "vmess", server: "jp.test", port: 443, supportsUdp: true, existingDialer: nil, regionId: "jp", regionLabel: "日本", regionFlag: "🇯🇵"),
+        // Chain node whose name mentions "日本" must still live EXCLUSIVELY in `链式代理`, never overlapping `日本` or `其他地区`
+        ProxyNodeItem(name: "日本纯净链", protocolName: "ProxyChain · 1→1", server: nil, port: nil, supportsUdp: true, existingDialer: "香港 A1", regionId: "chain", regionLabel: "链式代理", regionFlag: nil, isChain: true),
+        // Aggregate meta-group node should be suppressed when individual chains exist
+        ProxyNodeItem(name: chainAggregateGroupName, protocolName: "select", server: nil, port: nil, supportsUdp: true, existingDialer: nil, regionId: "chain", regionLabel: "链式代理", regionFlag: nil, isChain: true),
+    ]
+
+    let sections = ProxyRegionMatcher.buildSections(
+        nodes: nodes,
+        mode: .region,
+        query: "",
+        recentNodeNames: ["日本 A5", "香港 A1"]
+    )
+
+    // 1. Recent Used section appears first with up to 4 recently used nodes in order
+    #expect(sections.first?.id == "recent")
+    #expect(sections.first?.title == "最近使用")
+    #expect(sections.first?.members.map(\.name) == ["日本 A5", "香港 A1"])
+
+    // 2. Chain section holds only individual chain node without duplicate aggregate group
+    let chainSec = sections.first(where: { $0.id == "region-chain" })
+    #expect(chainSec?.members.map(\.name) == ["日本纯净链"])
+
+    // 3. No chain node leaks into Japan or Other regions, and no section carries emoji flags
+    let jpSec = sections.first(where: { $0.id == "region-jp" })
+    #expect(jpSec?.members.map(\.name) == ["日本 A5"])
+    #expect(sections.first(where: { $0.id == "region-other" }) == nil)
+    #expect(sections.allSatisfy { $0.flag == nil })
+}
+
 #endif

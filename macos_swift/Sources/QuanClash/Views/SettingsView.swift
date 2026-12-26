@@ -378,38 +378,29 @@ struct SettingsView: View {
 
     private var visionOSMedallion: some View {
         ZStack {
-            // Layer 1: Backdrop gradient slab
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
-                .fill(LinearGradient(colors: [p.accent, p.accent.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            // Layer 1: Backdrop glow slab
+            Circle()
+                .fill(p.accent.opacity(0.36))
                 .frame(width: 80, height: 80)
-                .shadow(color: p.accent.opacity(0.50), radius: medallionHovered ? 24 : 16, y: medallionHovered ? 14 : 10)
+                .shadow(color: p.accent.opacity(0.45), radius: medallionHovered ? 24 : 14, y: medallionHovered ? 12 : 8)
                 .offset(x: medallionHovered ? -4 : 0, y: medallionHovered ? 4 : 0)
 
-            // Layer 2: Floating translucent cloud emblem
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
-                .fill(LinearGradient(colors: [.white.opacity(0.24), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(.white.opacity(0.42), lineWidth: 1))
-                .overlay(
-                    Image(systemName: "cloud.fill")
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                        .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
-                )
-                .frame(width: 80, height: 80)
-                .offset(x: medallionHovered ? 3 : 0, y: medallionHovered ? -4 : 0)
+            // Layer 2: Authentic Windows-consistent QuanClash brand emblem
+            QuanClashBrandIcon(accent: p.accent, size: 78)
+                .offset(x: medallionHovered ? 2 : 0, y: medallionHovered ? -3 : 0)
 
             // Layer 3: Front optical specular catchlight lens
-            RoundedRectangle(cornerRadius: 23, style: .continuous)
+            Circle()
                 .fill(
                     RadialGradient(
-                        colors: [.white.opacity(0.55), .clear],
-                        center: UnitPoint(x: 0.24, y: 0.20),
+                        colors: [.white.opacity(0.42), .clear],
+                        center: UnitPoint(x: 0.26, y: 0.22),
                         startRadius: 2,
-                        endRadius: 48
+                        endRadius: 44
                     )
                 )
-                .frame(width: 80, height: 80)
-                .offset(x: medallionHovered ? 9 : 0, y: medallionHovered ? -10 : 0)
+                .frame(width: 78, height: 78)
+                .offset(x: medallionHovered ? 7 : 0, y: medallionHovered ? -8 : 0)
         }
         .rotation3DEffect(
             .degrees(medallionHovered ? 12 : 0),

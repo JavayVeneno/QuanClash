@@ -351,46 +351,63 @@ struct SpatialCrystalCard<Content: View>: View {
     }
 }
 
-// MARK: - Bespoke Layered 3D Brand App Icon
+// MARK: - Authentic Windows-Consistent QuanClash Brand Icon (`assets/images/icon.png`)
+
+enum QuanClashBrandImage {
+    private static let cachedImage: NSImage? = {
+        if let mainURL = Bundle.main.url(forResource: "icon", withExtension: "png"),
+           let img = NSImage(contentsOf: mainURL) {
+            return img
+        }
+        if let modURL = Bundle.module.url(forResource: "icon", withExtension: "png"),
+           let img = NSImage(contentsOf: modURL) {
+            return img
+        }
+        return nil
+    }()
+
+    static func image() -> NSImage? { cachedImage }
+}
 
 struct QuanClashBrandIcon: View {
     let accent: Color
     var size: CGFloat = 34
 
     var body: some View {
-        let radius = size * 0.28
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [accent, accent.opacity(0.74)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+        Group {
+            if let nsImage = QuanClashBrandImage.image() {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
                     )
-                )
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [.white.opacity(0.24), .clear],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.38), lineWidth: 0.8)
-            Image(systemName: "cloud.fill")
-                .font(.system(size: size * 0.48, weight: .semibold))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [.white, Color.white.opacity(0.88)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .shadow(color: Color.black.opacity(0.16), radius: 3, y: 1.5)
+                    .shadow(color: accent.opacity(0.32), radius: size * 0.22, y: size * 0.10)
+            } else {
+                let radius = size * 0.28
+                ZStack {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [accent, accent.opacity(0.74)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.38), lineWidth: 0.8)
+                    Image(systemName: "cloud.fill")
+                        .font(.system(size: size * 0.48, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .frame(width: size, height: size)
+                .shadow(color: accent.opacity(0.38), radius: size * 0.24, y: size * 0.12)
+            }
         }
-        .frame(width: size, height: size)
-        .shadow(color: accent.opacity(0.38), radius: size * 0.24, y: size * 0.12)
     }
 }
 

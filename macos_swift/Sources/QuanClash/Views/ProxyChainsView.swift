@@ -13,12 +13,17 @@ struct ProxyChainsView: View {
     // Interactive Workbench Overlays & Feedback
     @State private var isEntryDropTargeted: Bool = false
     @State private var isExitDropTargeted: Bool = false
+    @State private var isPoolDropTargeted: Bool = false
     @State private var flashingTargetKey: String? = nil
     @State private var showYAMLSheet: Bool = false
+    @State private var yamlPreviewChainId: UUID? = nil
     @State private var showRenameAlert: Bool = false
+    @State private var renameTargetChainId: UUID? = nil
     @State private var renameDraftText: String = ""
     @State private var deleteCandidate: ProxyChainModel? = nil
     @State private var pendingSwitchChainId: UUID? = nil
+    @State private var showPoolRegionsPopover: Bool = false
+    @State private var regionScrollIndex: Int = 0
 
     private var p: ThemePalette { state.palette }
 
@@ -159,20 +164,22 @@ struct ProxyChainsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showYAMLSheet) {
-            if let chain = workingChain {
+            if let targetId = yamlPreviewChainId ?? activeChainId,
+               let chain = state.workingChain(for: targetId) {
                 yamlPreviewSheet(chain: chain)
             }
         }
         .alert("重命名链式代理", isPresented: $showRenameAlert) {
             TextField("链式代理名称", text: $renameDraftText)
-            Button("取消", role: .cancel) {}
+            Button("取消", role: .cancel) { renameTargetChainId = nil }
             Button("确定") {
-                if let id = activeChainId {
+                if let id = renameTargetChainId ?? activeChainId {
                     let trimmed = renameDraftText.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !trimmed.isEmpty {
                         state.updateChainDraft(id: id) { $0.name = trimmed }
                     }
                 }
+                renameTargetChainId = nil
             }
         } message: {
             Text("修改后将标记为未保存草稿，点击「应用」即可更新对应的代理组名称。")
@@ -288,55 +295,113 @@ struct ProxyChainsView: View {
                         ).filter(\.isError)
                         let isCurrentActive = state.currentActiveChain?.id == item.id
 
-                        Button {
-                            requestSelectChain(item.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Circle()
-                                        .fill(errs.isEmpty ? p.green : p.red)
-                                        .frame(width: 6.5, height: 6.5)
-                                    Image(systemName: "infinity")
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(selected ? p.accent : p.ink3)
-                                    Text(w.groupName)
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                        .foregroundStyle(p.ink1)
-                                        .lineLimit(1)
-                                    Spacer(minLength: 2)
-                                    if dirty {
+                        HStack(spacing: 4) {
+                            Button {
+                                requestSelectChain(item.id)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
                                         Circle()
-                                            .fill(p.orange)
-                                            .frame(width: 7, height: 7)
-                                            .help("有未保存的草稿修改")
-                                    } else if isCurrentActive {
-                                        Text("生效")
-                                            .font(.system(size: 10, weight: .semibold))
-                                            .foregroundStyle(p.green)
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 1.5)
-                                            .background(Capsule().fill(p.green.opacity(0.14)))
+                                            .fill(errs.isEmpty ? p.green : p.red)
+                                            .frame(width: 6.5, height: 6.5)
+                                        Image(systemName: "infinity")
+                                            .font(.system(size: 11.5, weight: .semibold))
+                                            .foregroundStyle(selected ? p.accent : p.ink3)
+                                        Text(w.groupName)
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .foregroundStyle(p.ink1)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 2)
+                                        if dirty {
+                                            Circle()
+                                                .fill(p.orange)
+                                                .frame(width: 7, height: 7)
+                                                .help("有未保存的草稿修改")
+                                        } else if isCurrentActive {
+                                            Text("生效")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(p.green)
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1.5)
+                                                .background(Capsule().fill(p.green.opacity(0.14)))
+                                        }
+                                    }
+                                    Text(
+                                        errs.first?.message
+                                            ?? "\(w.entryNodes.count) 入口 → \(w.exitNodes.count) 落地"
+                                    )
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(errs.isEmpty ? p.ink3 : p.red)
+                                    .lineLimit(1)
+                                    .padding(.leading, 13)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            // Per-chain action menu (Rename, YAML, Failure Policy, Delete) placed right on the chain row
+                            Menu {
+                                Button("重命名…") {
+                                    renameTargetChainId = item.id
+                                    renameDraftText = w.name
+                                    showRenameAlert = true
+                                }
+                                Button("查看与复制 YAML") {
+                                    yamlPreviewChainId = item.id
+                                    showYAMLSheet = true
+                                }
+                                Menu("失败策略：\(w.failurePolicy == .block ? "严格阻断" : "直连回退")") {
+                                    ForEach(ChainFailurePolicy.allCases) { policy in
+                                        Button {
+                                            state.updateChainDraft(id: item.id) { $0.failurePolicy = policy }
+                                        } label: {
+                                            Text((w.failurePolicy == policy ? "✓ " : "") + policy.title)
+                                        }
                                     }
                                 }
-                                Text(
-                                    errs.first?.message
-                                        ?? "\(w.entryNodes.count) 入口 → \(w.exitNodes.count) 落地"
-                                )
-                                .font(.system(size: 11))
-                                .foregroundStyle(errs.isEmpty ? p.ink3 : p.red)
-                                .lineLimit(1)
-                                .padding(.leading, 13)
+                                Divider()
+                                Button("删除此链", role: .destructive) {
+                                    deleteCandidate = item
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(selected ? p.accent : p.ink3)
+                                    .frame(width: 24, height: 24)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(selected ? p.accent.opacity(p.isDark ? 0.16 : 0.10) : p.hoverFill)
+                                    )
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 9)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(selected ? p.accent.opacity(p.isDark ? 0.18 : 0.11) : .clear)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .frame(width: 24, height: 24)
+                            .help("重命名、策略与删除")
                         }
-                        .buttonStyle(.plain)
+                        .padding(.leading, 10)
+                        .padding(.trailing, 7)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(selected ? p.accent.opacity(p.isDark ? 0.18 : 0.11) : .clear)
+                        )
+                        .contextMenu {
+                            Button("重命名…") {
+                                renameTargetChainId = item.id
+                                renameDraftText = w.name
+                                showRenameAlert = true
+                            }
+                            Button("查看与复制 YAML") {
+                                yamlPreviewChainId = item.id
+                                showYAMLSheet = true
+                            }
+                            Divider()
+                            Button("删除此链", role: .destructive) {
+                                deleteCandidate = item
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -360,6 +425,7 @@ struct ProxyChainsView: View {
                         .foregroundStyle(p.ink1)
                         .lineLimit(1)
                         .onTapGesture(count: 2) {
+                            renameTargetChainId = chain.id
                             renameDraftText = chain.name
                             showRenameAlert = true
                         }
@@ -453,38 +519,6 @@ struct ProxyChainsView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!state.chainsEnabledForActiveProfile || state.isApplyingChain)
-
-                Menu {
-                    Button("重命名…") {
-                        renameDraftText = chain.name
-                        showRenameAlert = true
-                    }
-                    Button("查看与复制 YAML") {
-                        showYAMLSheet = true
-                    }
-                    Menu("失败策略：\(chain.failurePolicy == .block ? "严格阻断" : "直连回退")") {
-                        ForEach(ChainFailurePolicy.allCases) { policy in
-                            Button {
-                                state.updateChainDraft(id: chain.id) { $0.failurePolicy = policy }
-                            } label: {
-                                Text((chain.failurePolicy == policy ? "✓ " : "") + policy.title)
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("删除此链", role: .destructive) {
-                        deleteCandidate = chain
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(p.ink2)
-                        .frame(width: 28, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.hoverFill))
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .frame(width: 28, height: 28)
             }
         }
         .padding(.horizontal, 16)
@@ -555,6 +589,7 @@ struct ProxyChainsView: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(hasErrors ? p.red : p.accent)
                 Button {
+                    yamlPreviewChainId = chain.id
                     showYAMLSheet = true
                 } label: {
                     Text("YAML")
@@ -609,18 +644,21 @@ struct ProxyChainsView: View {
 
         return VStack(spacing: 0) {
             // Hop Box Header + Strategy Segmented Control
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 Circle().fill(dotColor).frame(width: 7.5, height: 7.5)
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(p.ink1)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 Text("\(members.count)")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(p.ink3)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(Capsule().fill(p.thumbBackground))
-                Spacer()
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 4)
                 HStack(spacing: 2) {
                     ForEach(allowedStrategies) { strat in
                         let sel = strategy == strat
@@ -632,6 +670,8 @@ struct ProxyChainsView: View {
                             Text(strat.rawValue)
                                 .font(.system(size: 11, weight: sel ? .semibold : .medium, design: .monospaced))
                                 .foregroundStyle(sel ? p.accent : p.ink2)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3.5)
                                 .background(
@@ -644,6 +684,7 @@ struct ProxyChainsView: View {
                 }
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.isDark ? Color.black.opacity(0.28) : Color.black.opacity(0.05)))
+                .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
@@ -654,7 +695,7 @@ struct ProxyChainsView: View {
                     Image(systemName: "arrow.down.to.line.compact")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(dropTargeted.wrappedValue ? p.accent : p.ink3)
-                    Text(isEntry ? "将中转节点拖入此处，或点击下方「+ 入口」" : "将纯净落地节点拖入此处，或点击下方「+ 落地」")
+                    Text(isEntry ? "将下方中转节点拖入此处编排入口" : "将下方纯净落地节点拖入此处编排出站")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(dropTargeted.wrappedValue ? p.accent : p.ink2)
                     Text(isEntry ? "支持多节点自动故障转移 / 最低延迟优选" : "流量经入口加密中转后再从此处落地出站")
@@ -691,6 +732,7 @@ struct ProxyChainsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(dropTargeted.wrappedValue ? p.accent.opacity(0.08) : p.wellBackground)
@@ -826,20 +868,38 @@ struct ProxyChainsView: View {
         }
     }
 
-    // MARK: - Part 3: Searchable & Filterable Real Node Pool
+    // MARK: - Part 3: Searchable & Filterable Real Node Pool (Pure Drag-and-Drop + Full-Width Scrollable Regions)
 
     private func nodePoolPane(chain: ProxyChainModel) -> some View {
-        VStack(spacing: 10) {
-            // Pool Filter Toolbar
+        let allRegionItems: [(id: String, label: String)] = [("all", "全部 (\(availablePoolNodes.count))")] + poolRegions
+
+        return VStack(spacing: 8) {
+            // Row 1: Search, Delay Test, UDP Filter, Sort, Drag Hint
             HStack(spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        regionChip(id: "all", label: "全部 (\(availablePoolNodes.count))")
-                        ForEach(poolRegions, id: \.id) { reg in
-                            regionChip(id: reg.id, label: reg.label)
+                HStack(spacing: 5) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(p.ink3)
+                    TextField("搜索节点名称、协议或地区…", text: $poolSearchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(p.ink1)
+                    if !poolSearchQuery.isEmpty {
+                        Button { poolSearchQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(p.ink3)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal, 10)
+                .frame(minWidth: 160, maxWidth: 240, minHeight: 28, maxHeight: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(p.wellBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(p.cardBorder, lineWidth: 0.6))
+                )
 
                 // Pool Delay Test
                 Button {
@@ -867,32 +927,6 @@ struct ProxyChainsView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(state.testingPoolDelay)
-
-                // Search Box
-                HStack(spacing: 5) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(p.ink3)
-                    TextField("搜索节点…", text: $poolSearchQuery)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-                        .foregroundStyle(p.ink1)
-                    if !poolSearchQuery.isEmpty {
-                        Button { poolSearchQuery = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundStyle(p.ink3)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 9)
-                .frame(width: 148, height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(p.wellBackground)
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(p.cardBorder, lineWidth: 0.6))
-                )
 
                 // Only UDP Chip
                 Button {
@@ -928,9 +962,130 @@ struct ProxyChainsView: View {
                 }
                 .padding(2)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.wellBackground))
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Image(systemName: "hand.draw")
+                        .font(.system(size: 11))
+                    Text("拖拽节点卡片到上方入口 / 落地")
+                        .font(.system(size: 11))
+                }
+                .foregroundStyle(p.ink3)
+                .lineLimit(1)
             }
 
-            // Draggable Node Pool Grid
+            // Row 2: Full-Width Scrollable Region Strip with Left/Right Arrows & All-Regions Popover
+            ScrollViewReader { regProxy in
+                HStack(spacing: 6) {
+                    Button {
+                        let next = max(0, regionScrollIndex - 4)
+                        regionScrollIndex = next
+                        if allRegionItems.indices.contains(next) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                regProxy.scrollTo("pool-reg-\(allRegionItems[next].id)", anchor: .leading)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(p.ink2)
+                            .frame(width: 24, height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(p.wellBackground))
+                    }
+                    .buttonStyle(.plain)
+                    .help("向左滚动地区")
+
+                    ScrollView(.horizontal, showsIndicators: true) {
+                        HStack(spacing: 4) {
+                            ForEach(Array(allRegionItems.enumerated()), id: \.element.id) { idx, reg in
+                                regionChip(id: reg.id, label: reg.label) {
+                                    regionScrollIndex = idx
+                                }
+                                .id("pool-reg-\(reg.id)")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+
+                    Button {
+                        let next = min(max(0, allRegionItems.count - 1), regionScrollIndex + 4)
+                        regionScrollIndex = next
+                        if allRegionItems.indices.contains(next) {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                regProxy.scrollTo("pool-reg-\(allRegionItems[next].id)", anchor: .trailing)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(p.ink2)
+                            .frame(width: 24, height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(p.wellBackground))
+                    }
+                    .buttonStyle(.plain)
+                    .help("向右滚动查看后续地区")
+
+                    if poolRegions.count > 4 {
+                        Button {
+                            showPoolRegionsPopover.toggle()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text("全部地区")
+                                    .font(.system(size: 11, weight: .medium))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                            }
+                            .foregroundStyle(p.ink2)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(p.wellBackground)
+                                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(p.cardBorder, lineWidth: 0.6))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .popover(isPresented: $showPoolRegionsPopover, arrowEdge: .bottom) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("选择地区（\(poolRegions.count)）")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(p.ink1)
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+                                    ForEach(Array(allRegionItems.enumerated()), id: \.element.id) { idx, reg in
+                                        let sel = selectedRegionId == reg.id
+                                        Button {
+                                            selectedRegionId = reg.id
+                                            regionScrollIndex = idx
+                                            showPoolRegionsPopover = false
+                                            withAnimation(.easeInOut(duration: 0.25)) {
+                                                regProxy.scrollTo("pool-reg-\(reg.id)", anchor: .center)
+                                            }
+                                        } label: {
+                                            Text(reg.label)
+                                                .font(.system(size: 11.5, weight: sel ? .semibold : .medium))
+                                                .foregroundStyle(sel ? p.accent : p.ink1)
+                                                .lineLimit(1)
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 6)
+                                                .frame(maxWidth: .infinity)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                        .fill(sel ? p.accent.opacity(0.14) : p.wellBackground)
+                                                )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                            .padding(12)
+                            .frame(width: 340)
+                        }
+                    }
+                }
+            }
+
+            // Draggable Node Pool Grid (also accepts drops from Entry/Exit to remove a node cleanly)
             if filteredPoolNodes.isEmpty {
                 VStack(spacing: 6) {
                     Text(availablePoolNodes.isEmpty ? "当前配置文件中暂无可用节点" : "没有符合筛选条件的节点")
@@ -963,6 +1118,20 @@ struct ProxyChainsView: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isPoolDropTargeted ? p.red.opacity(0.55) : .clear, style: StrokeStyle(lineWidth: 1.4, dash: [5, 4]))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .allowsHitTesting(false)
+        )
+        .dropDestination(for: ChainDragPayload.self) { items, _ in
+            guard let payload = items.first, payload.source != .pool else { return false }
+            state.removeChainNode(chainId: chain.id, isEntry: payload.source == .entry, nodeName: payload.nodeName)
+            return true
+        } isTargeted: { targeted in
+            isPoolDropTargeted = targeted
+        }
     }
 
     private func poolNodeCard(node: ProxyNodeItem, chain: ProxyChainModel) -> some View {
@@ -970,50 +1139,56 @@ struct ProxyChainsView: View {
         let inExit = chain.exitNodes.contains(node.name)
         let delay = state.nodeDelays[node.name]
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
+        return HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(p.ink3.opacity(0.72))
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
                     Text(node.name)
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(p.ink1)
                         .lineLimit(1)
-                    Text("\(node.protocolName)\(node.supportsUdp ? " · UDP" : "")")
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(p.ink3)
-                        .lineLimit(1)
+                    if inEntry {
+                        Text("入口")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(p.blue)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(p.blue.opacity(p.isDark ? 0.24 : 0.14)))
+                    } else if inExit {
+                        Text("落地")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(p.green)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(p.green.opacity(p.isDark ? 0.24 : 0.14)))
+                    }
                 }
-                Spacer(minLength: 4)
-                if delay == 0 {
-                    ProgressView().controlSize(.mini)
-                } else if let d = delay, d > 0 {
-                    Text("\(d)ms")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(d < 120 ? p.green : p.orange)
-                } else if let d = delay, d < 0 {
-                    Text("Timeout")
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(p.red)
-                }
+                Text("\(node.protocolName)\(node.supportsUdp ? " · UDP" : "")")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(p.ink3)
+                    .lineLimit(1)
             }
 
-            HStack(spacing: 6) {
-                poolSideButton(label: inEntry ? "✓ 入口" : "+ 入口", active: inEntry, color: p.blue) {
-                    if inEntry {
-                        state.removeChainNode(chainId: chain.id, isEntry: true, nodeName: node.name)
-                    } else {
-                        state.addOrMoveChainNode(chainId: chain.id, nodeName: node.name, to: .entry, from: .pool)
-                    }
-                }
-                poolSideButton(label: inExit ? "✓ 落地" : "+ 落地", active: inExit, color: p.green) {
-                    if inExit {
-                        state.removeChainNode(chainId: chain.id, isEntry: false, nodeName: node.name)
-                    } else {
-                        state.addOrMoveChainNode(chainId: chain.id, nodeName: node.name, to: .exit, from: .pool)
-                    }
-                }
+            Spacer(minLength: 4)
+
+            if delay == 0 {
+                ProgressView().controlSize(.mini)
+            } else if let d = delay, d > 0 {
+                Text("\(d)ms")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(d < 120 ? p.green : p.orange)
+            } else if let d = delay, d < 0 {
+                Text("Timeout")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(p.red)
             }
         }
-        .padding(10)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 10)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(p.wellBackground)
@@ -1025,44 +1200,37 @@ struct ProxyChainsView: View {
                         )
                 )
         )
+        .help("拖拽此节点至上方「入口」或「落地」区域")
         .draggable(ChainDragPayload(nodeName: node.name, source: .pool)) {
             HStack(spacing: 6) {
-                Image(systemName: "plus.circle.fill").foregroundStyle(p.accent)
-                Text(node.name).font(.system(size: 12, weight: .semibold))
+                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(p.accent)
+                Text(node.name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(p.ink1)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 9).fill(p.thumbBackground))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(p.thumbBackground)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(p.accent.opacity(0.45), lineWidth: 0.8))
+            )
         }
     }
 
-    private func poolSideButton(label: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                .foregroundStyle(active ? color : p.ink2)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4.5)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(active ? color.opacity(p.isDark ? 0.24 : 0.14) : p.thumbBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(active ? color.opacity(0.42) : p.cardBorder, lineWidth: 0.6)
-                        )
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func regionChip(id: String, label: String) -> some View {
+    private func regionChip(id: String, label: String, onSelect: (() -> Void)? = nil) -> some View {
         let sel = selectedRegionId == id
         return Button {
             selectedRegionId = id
+            onSelect?()
         } label: {
             Text(label)
                 .font(.system(size: 11.5, weight: sel ? .semibold : .medium))
                 .foregroundStyle(sel ? p.accent : p.ink2)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 9)
                 .frame(height: 26)
                 .background(
