@@ -23,6 +23,13 @@
             </td>
         </tr>
         <tr>
+            <td>macOS (Native Swift)</td>
+            <td>
+                <a href="https://github.com/JavayVeneno/QuanClash/releases/download/vVERSION/QuanClash-VERSION-macos-arm64.dmg"><img src="https://img.shields.io/badge/DMG-Apple%20Silicon%20(arm64)-000000.svg?logo=apple&logoColor=white"></a><br>
+                <a href="https://github.com/JavayVeneno/QuanClash/releases/download/vVERSION/QuanClash-VERSION-macos-amd64.dmg"><img src="https://img.shields.io/badge/DMG-Intel%20(amd64)-555555.svg?logo=apple&logoColor=white"></a>
+            </td>
+        </tr>
+        <tr>
             <td>Android</td>
             <td>
                 <a href="https://github.com/JavayVeneno/QuanClash/releases/download/vVERSION/QuanClash-VERSION-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-arm64--v8a-3DDC84.svg?logo=android&logoColor=white"></a><br>
@@ -36,8 +43,8 @@
 
 </div>
 
-macOS and Linux builds are not published yet; the codebase remains buildable for
-those targets, but they are untested.
+Linux builds are not published yet; the codebase remains buildable for Linux,
+but it is untested.
 
 <div dir="ltr">
 

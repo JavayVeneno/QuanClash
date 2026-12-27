@@ -8,6 +8,10 @@ records the changes made in this fork.
 
 ### Added
 
+- **macOS Native Swift Client (`arm64` & `amd64`):** Brand-new native SwiftUI + AppKit macOS desktop client (`QuanClash.app`, bundling Mihomo `QuanClashCore` and Geo databases) featuring:
+  - **Core Workflows:** Real-time Dashboard (live speed curve, traffic donut, node speed test, network & egress IP risk probes), Proxies (region grouping, floating region rail, card/list layouts, current-group delay test, locate selected), 3D Stacked Subscription Profiles Carousel (URL & local YAML import, refresh, edit, YAML preview), Dual-Hop Proxy Chains Workbench (drag-and-drop entry/exit orchestration, live validation, strict-DNS-safe YAML merge), Connections monitor, and macOS VIF (`utun`) per-app AppFlow routing.
+  - **Native macOS Experience:** Compact two-line stacked menu bar speed readout with inline quick node/group switching popover, single-window lifecycle with minimize-to-menu-bar & silent launch, `⌘K` Command Palette, WebDAV two-way sync & local backup/restore (`Merge` / `Overwrite`), editable proxy port & bypass domains, and built-in Core log viewer.
+  - **Adaptive Appearance & Fluid Motion:** Light / Dark / OLED spatial themes, Frosted Refractive Lens + Top Spotlight fluid segmented controls and sidebar navigation, custom HSB / Hex / Eyedropper (`NSColorSampler`) accent color picker that dynamically tints in-app icons, the live macOS Dock icon, and `/Applications/QuanClash.app`, plus low-memory footprint optimizations (`GOGC`/`GOMEMLIMIT`, bounded thumbnail caches, lazy popover teardown, and occlusion-aware telemetry).
 - **Windows AppFlow (应用流):** Per-application Mihomo node/group egress routing for Windows x64 applications, supporting concurrent multi-app sessions, TCP + UDP/QUIC (`SOCKS5 UDP ASSOCIATE`) and in-process Fake-IP DNS forwarding, recursive child-process inheritance, installed app discovery with native icons, and inline latency & node-quality checks — completely independent of Windows System Proxy and TUN.
 
 ## v0.0.5

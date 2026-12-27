@@ -70,6 +70,7 @@ docs/
 /services/helper/target
 /macos/**/Package.resolved
 /macos/build/
+/macos_swift/build/
 /env.json
 /core_sha256.json
 /core/*.exe

@@ -72,6 +72,7 @@ func startServer(arg string) {
 	}
 
 	defer func(conn io.Closer) {
+		handleShutdown()
 		_ = conn.Close()
 	}(conn)
 

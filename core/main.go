@@ -8,6 +8,7 @@ import (
 )
 
 func main() {
+	elevatePrivilegesIfNeeded()
 	args := os.Args
 	if len(args) <= 1 {
 		fmt.Println("Arguments error")
