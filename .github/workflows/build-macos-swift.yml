@@ -1,0 +1,93 @@
+name: build-macos-swift
+
+on:
+  push:
+    branches:
+      - main
+      - feat/macos-native-swift
+    paths:
+      - 'macos_swift/**'
+      - 'core/**'
+      - '.github/workflows/build-macos-swift.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'macos_swift/**'
+      - 'core/**'
+      - '.github/workflows/build-macos-swift.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label for DMG filename (without leading v)'
+        required: false
+        default: '0.1.0'
+
+jobs:
+  build-native-macos:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+          cache-dependency-path: core/go.sum
+
+      - name: Test Core (Go)
+        working-directory: core
+        run: go test -tags=with_gvisor ./...
+
+      - name: Build QuanClashCore (Go)
+        working-directory: core
+        env:
+          GOOS: darwin
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p ../libclash/macos
+          go build -ldflags="-w -s" -tags=with_gvisor -o ../libclash/macos/QuanClashCore .
+
+      - name: Test Native Swift Package
+        working-directory: macos_swift
+        run: swift test
+
+      - name: Build & Package QuanClash.app
+        run: |
+          chmod +x macos_swift/scripts/package_app.sh
+          macos_swift/scripts/package_app.sh release
+
+      - name: Create DMG
+        env:
+          APP_VERSION: ${{ inputs.version || '0.1.0' }}
+        run: |
+          mkdir -p dist
+          DMG_NAME="QuanClash-${APP_VERSION}-macos-${{ matrix.arch }}.dmg"
+          for i in 1 2 3 4 5; do
+            if hdiutil create -volname "QuanClash" -srcfolder macos_swift/build/QuanClash.app -ov -format UDZO "dist/${DMG_NAME}"; then
+              exit 0
+            fi
+            echo "hdiutil attempt $i failed (Resource busy), retrying in 4s..."
+            sleep 4
+          done
+          exit 1
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quanclash-macos-swift-${{ matrix.arch }}
+          path: dist/*.dmg
+          overwrite: true

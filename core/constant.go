@@ -95,6 +95,8 @@ const (
 	openAppFlowListenerMethod      Method = "openAppFlowListener"
 	closeAppFlowListenerMethod     Method = "closeAppFlowListener"
 	getAppFlowListenersMethod      Method = "getAppFlowListeners"
+	setAppFlowRulesMethod          Method = "setAppFlowRules"
+	getAppFlowRulesMethod          Method = "getAppFlowRules"
 	closeConnectionsMethod         Method = "closeConnections"
 	resetConnectionsMethod         Method = "resetConnections"
 	closeConnectionMethod          Method = "closeConnection"
