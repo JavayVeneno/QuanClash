@@ -2,7 +2,7 @@
 
 # QuanClash
 
-基于 mihomo 的 Windows 与 Android 跨端代理客户端。
+基于 mihomo 的 Windows、macOS（原生 Swift）与 Android 跨端代理客户端。
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/JavayVeneno/QuanClash)](https://github.com/JavayVeneno/QuanClash/releases)
@@ -18,11 +18,12 @@
 
 ## 项目简介
 
-QuanClash 是一个面向 **Windows** 与 **Android** 的代理客户端，数据面使用
+QuanClash 是一个面向 **Windows**、**macOS** 与 **Android** 的代理客户端，数据面使用
 [mihomo](https://github.com/MetaCubeX/mihomo)（Clash.Meta）：
 
 - **Windows 桌面端**：围绕窗口、托盘和桌面工作流打造，提供 Windows 11 Fluent
   质感标题栏、应用内毛玻璃视觉体系、自适应顶部/侧边导航、固定仪表盘布局、无需打开主窗口即可启停与切节点的托盘面板，以及全新的 **应用流（AppFlow）**——按应用分别指定 Mihomo 出口。
+- **macOS 原生桌面端（SwiftUI + AppKit）**：位于 `macos_swift/`，专为 macOS 从零打造的原生客户端，具备空间景深视觉体系、顶部菜单栏紧凑双行网速与内嵌快速切节点小面板、3D 堆叠订阅配置轮播、可视化拖拽链式代理工作台、基于 VIF（`utun`）的应用流分流，以及可同步联动界面图标、真实 Dock 与 `/Applications` 图标的自定义取色器。
 - **Android 移动端（Mobile v4）**：以单画布 3D 点阵地球、黑曜暗紫琉璃主控球与
   **液态玻璃 L-Dock 正交滑动坞**为核心，在保留极简单手操控的同时提供与桌面端完整对齐的毛玻璃功能面板。
 
@@ -49,6 +50,15 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 - DNS 接管覆盖 Winsock 的 `getaddrinfo` 系列路径；使用自带 DoH/DoT 或私有解析的应用可能绕过域名接管，但其连接仍走所选出口。
 - 检测到同类浏览器已有实例时，会以独立配置目录启动，登录态与书签和日常浏览器分离。
 
+## macOS 原生客户端（SwiftUI + AppKit）
+
+专为 macOS 打造的纯原生客户端（`macos_swift/`），内置 Go `QuanClashCore`（mihomo）内核与 Geo 规则库，同时提供 Apple Silicon（`arm64`）与 Intel（`amd64`）安装包：
+
+- **桌面端功能完整对齐**：实时仪表盘（网速曲线、流量环形图、节点测速、网络与出口 IP 风险检测）、按地区分组与浮动字母索引条的代理页（支持卡片/列表切换、当前组测速与定位已选）、带丝滑弹簧过渡的 3D 堆叠订阅配置轮播、可视化拖拽双跳链式代理工作台、实时连接监控以及 VIF（`utun`）应用级分流。
+- **菜单栏优先体验**：顶部菜单栏紧凑双行上传/下载网速显示、展开即切代理组/节点的小面板、严格单窗口与关闭最小化到菜单栏、静默启动以及 `⌘K` 全局命令面板。
+- **磨砂聚光动效与全图标实时调色**：浅色 / 深色 / OLED 空间主题、磨砂折射透镜 + 聚光追踪流体切换控件，内置 HSB / Hex / 屏幕吸管取色器，切换强调色时同步实时改变界面图标、系统 Dock 图标与 `/Applications/QuanClash.app` 图标。
+- **低内存占用设计**：有界缩略图缓存、弹窗关闭即时释放、窗口隐藏自动暂停高频动画与轮询，并为内置 Go 内核注入 `GOGC` / `GOMEMLIMIT` 防止高负载内存飙升。
+
 ## Android 移动端（Mobile v4）
 
 <p align="center">
@@ -64,23 +74,26 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 
 - **Windows 应用流（AppFlow）**：按应用独立分流，多应用并行且互不干扰。
 - **Windows 桌面优先体验**：Windows 11 Fluent 标题栏、随窗口尺寸自适应的导航布局，以及开箱即用的托盘快捷工作流。
+- **macOS 原生 Swift 体验**：纯 SwiftUI + AppKit 重构，低内存常驻菜单栏，支持实时变色图标与流畅的磨砂聚光交互。
 - **Android Mobile v4 单手交互**：告别层层嵌套的传统 Tab，单画布 3D 地球 + 液态玻璃 L-Dock 让高频操作一滑即达。
-- **DNS 安全是设计的一部分**：双端均提供显式的 `compatible`、`proxyOnly`、`custom` 安全模式及只读 DNS 路径诊断。
-- **真实工程实践**：Go mihomo 内核、Rust Windows 辅助服务、C++ Windows x64 应用流捕获插件、命名管道 IPC、800+ Flutter 自动化测试以及 Windows + Android GitHub Actions CI。
+- **DNS 安全是设计的一部分**：全端提供显式的 `compatible`、`proxyOnly`、`custom` 安全模式及只读 DNS 路径诊断。
+- **真实工程实践**：Go mihomo 内核、原生 SwiftUI/AppKit macOS 客户端、Rust Windows 辅助服务、C++ Windows x64 应用流捕获插件、命名管道 / Unix Socket IPC、800+ Flutter 与 Swift 自动化测试以及 Windows + macOS + Android GitHub Actions CI。
 
 ## 平台支持
 
 | 平台 | 状态 |
 |---|---|
 | Windows | 主要桌面目标平台，每次发布均由 CI 构建并测试（安装包 + 便携压缩包） |
+| macOS | 原生 SwiftUI + AppKit 桌面目标平台（`macos_swift/`），由 CI 自动测试并构建 `arm64` / `amd64` DMG |
 | Android | 主要移动目标平台（Mobile v4），每次发布均由 CI 构建（分架构 APK） |
-| macOS、Linux | 同一套代码可以构建（继承自 FlClash），目前未在 CI 测试与发布 |
+| Linux | 同一套 Flutter 代码可以构建（继承自 FlClash），目前未在 CI 测试与发布 |
 
 ## 核心功能
 
-- **应用流（AppFlow）**：Windows 按应用指定节点/代理组，支持子进程继承、TCP/UDP/QUIC、Fake-IP DNS、应用自动发现与节点测速/纯净度检测。
+- **应用流（AppFlow）**：Windows 与 macOS 按应用指定节点/代理组，支持子进程继承、应用自动发现与节点测速/纯净度检测（Windows 基于独立回环 SOCKS5 + Fake-IP；macOS 基于 VIF `utun` 动态进程路由）。
 - **代理链（Proxy Chains）**：按配置保存多跳入口/出口组或单节点直连，桌面端与 Android 在规则/全局模式下展示当前链路。
 - **Windows 桌面端**：毛玻璃界面、Windows 11 Fluent 标题栏、浅色/深色/纯黑模式、自适应导航栏、固定仪表盘与弹出式托盘面板。
+- **macOS 原生桌面端**：浅色/深色/OLED 空间主题、磨砂透镜 + 聚光追踪切换控件、自定义取色器与真实 Dock/应用程序图标联动变色、顶部双行网速与内嵌切节点小面板、WebDAV 双向同步与本地备份恢复。
 - **Android 移动端**：Mobile v4 3D 点阵地球、液态玻璃 L-Dock、透明透镜液态开关、原生单色 QuanClash 状态栏与快捷磁贴图标，以及全功能毛玻璃面板。
 - **核心与分流**：订阅配置管理、规则/脚本覆写、WebDAV 同步、系统代理、TUN 虚拟网卡、Android 分应用代理与按需连接。
 - **DNS 与节点质量**：TCP/UDP DNS 及显式 DNS 安全模式（`compatible`、`proxyOnly`、`custom`）、只读 DNS 路径诊断，以及独立于延迟排序的手动节点质量检测（Cloudflare 与可选 IPPure）。
@@ -89,10 +102,11 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
 ## 下载
 
 [![下载 Windows 版](https://img.shields.io/badge/Download-Windows-0078D6?logo=windows&logoColor=white)](https://github.com/JavayVeneno/QuanClash/releases/latest)
+[![下载 macOS 版](https://img.shields.io/badge/Download-macOS%20(Swift)-000000?logo=apple&logoColor=white)](https://github.com/JavayVeneno/QuanClash/releases/latest)
 [![下载 Android 版](https://img.shields.io/badge/Download-Android-3DDC84?logo=android&logoColor=white)](https://github.com/JavayVeneno/QuanClash/releases/latest)
 
 构建产物发布在 [Releases](https://github.com/JavayVeneno/QuanClash/releases)
-页面，每个版本提供 Windows（安装包 / 便携 zip）与 Android（`arm64-v8a`、`armeabi-v7a`、`x86_64` APK）。
+页面，提供 Windows（安装包 / 便携 zip）、macOS 原生 Swift（`arm64` Apple Silicon / `amd64` Intel DMG）与 Android（`arm64-v8a`、`armeabi-v7a`、`x86_64` APK）。
 
 ## 构建
 
@@ -117,11 +131,12 @@ GPL-3.0 许可证，上游署名与修改说明见 [NOTICE](NOTICE)。
    - **Android**：安装 JDK 17、Android SDK/NDK，并设置 `ANDROID_NDK`。
    - **Linux**：先安装 GTK 与 keybinder 依赖：
      `sudo apt-get install libayatana-appindicator3-dev libkeybinder-3.0-dev`
-   - **macOS**：安装 `appdmg`（`npm install -g appdmg`）。
+   - **macOS（原生 Swift）**：在 `core/` 目录编译内核（`GOOS=darwin CGO_ENABLED=0 go build -tags=with_gvisor -o ../libclash/macos/QuanClashCore .`），再执行 `macos_swift/scripts/package_app.sh release`（需 macOS 14+ 与 Swift 5.10+）。
 
 ## 目录结构
 
 - `lib/`：Flutter 应用（Windows 桌面端、Android Mobile v4、管理器、Provider、核心通信）。
+- `macos_swift/`：macOS 原生 SwiftUI + AppKit 客户端、SPM 单元测试与 `.app` 打包脚本。
 - `core/`：mihomo 内核的 Go 封装，以及 QuanClash 自有动作。
 - `core/Clash.Meta/`：mihomo 子模块（GPL-3.0）。
 - `plugins/`：本地 Flutter 插件（Rust API、构建工具、Windows 应用流捕获插件与平台辅助）。
@@ -142,4 +157,4 @@ QuanClash 以 **GNU General Public License v3.0** 发布，详见
   Copyright (C) chen08209 及贡献者，GPL-3.0。
 - 数据面：[mihomo / Clash.Meta](https://github.com/MetaCubeX/mihomo)，GPL-3.0。
 
-本分支的修改包括品牌替换、Windows 桌面界面重做、Windows 应用流（AppFlow）、代理链（Proxy Chains）、Android Mobile v4 单画布重构、DNS 安全配置与诊断、节点质量检测、增量连接检查以及 TrafficClass 基础工作；具体变更记录在 git 历史中。
+本分支的修改包括品牌替换、Windows 桌面界面重做、Windows 应用流（AppFlow）、macOS 原生 SwiftUI + AppKit 客户端、代理链（Proxy Chains）、Android Mobile v4 单画布重构、DNS 安全配置与诊断、节点质量检测、增量连接检查以及 TrafficClass 基础工作；具体变更记录在 git 历史中。
