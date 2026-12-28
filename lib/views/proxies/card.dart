@@ -303,7 +303,6 @@ class ProxyCard extends ConsumerWidget {
           ),
         ),
       ),
-      ),
     );
   }
 }
@@ -450,7 +449,6 @@ class ProxyRow extends ConsumerWidget {
           ),
         ),
       ),
-      ),
     );
   }
 }
@@ -506,7 +504,6 @@ class _ProxyRowDelay extends ConsumerWidget {
                 ),
               ),
       ),
-      ),
     );
   }
 }
@@ -561,7 +558,6 @@ class ProxyRiskBadge extends ConsumerWidget {
             ],
           ),
         ),
-      ),
       ),
     );
   }
