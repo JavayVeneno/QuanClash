@@ -85,6 +85,7 @@ struct ProxiesView: View {
     @State private var railHideTask: Task<Void, Never>? = nil
     @State private var lastScrollOffsetY: CGFloat? = nil
     @State private var hoveredGroupTab: String? = nil
+    @State private var shareSheetEntry: ProxyConfigEntry? = nil
     @Namespace private var groupTabNS
 
     private var p: ThemePalette { state.palette }
@@ -259,6 +260,9 @@ struct ProxiesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .sheet(item: $shareSheetEntry) { entry in
+            ProxyShareSheet(entry: entry, state: state)
+        }
     }
 
     // MARK: - Top Control Toolbar (Windows proxies.dart macOS Header)
@@ -892,6 +896,9 @@ struct ProxiesView: View {
             )
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            nodeContextMenuItems(for: node, in: group)
+        }
     }
 
     // MARK: - Windows-Matched Compact ProxyRow (44pt)
@@ -944,6 +951,51 @@ struct ProxiesView: View {
             )
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            nodeContextMenuItems(for: node, in: group)
+        }
+    }
+
+    @ViewBuilder
+    private func nodeContextMenuItems(for node: ProxyNodeItem, in group: ProxyGroupItem) -> some View {
+        if !ProxyShareCodec.isBuiltinPolicy(node.name) {
+            Button {
+                if let entry = state.resolveProxyConfigEntry(forNodeName: node.name) {
+                    shareSheetEntry = entry
+                } else {
+                    state.showToast("无法获取该节点的详细配置", isError: true)
+                }
+            } label: {
+                Label("分享节点（二维码 / 链接）", systemImage: "qrcode")
+            }
+            Button {
+                state.copyNodeShareLink(node.name)
+            } label: {
+                Label("复制分享链接", systemImage: "link")
+            }
+            Button {
+                state.copyNodeYAML(node.name)
+            } label: {
+                Label("复制节点配置 (YAML)", systemImage: "doc.text")
+            }
+        }
+        Button {
+            state.copyNodeName(node.name)
+        } label: {
+            Label("复制节点名称", systemImage: "doc.on.doc")
+        }
+        Divider()
+        Button {
+            state.pasteNodesFromClipboard(intoGroup: group.name)
+        } label: {
+            Label("粘贴导入节点", systemImage: "doc.on.clipboard")
+        }
+        Divider()
+        Button {
+            state.delayTestSingleNode(node.name)
+        } label: {
+            Label("测试节点延迟", systemImage: "bolt")
+        }
     }
 
     @ViewBuilder

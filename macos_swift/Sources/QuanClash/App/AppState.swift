@@ -977,6 +977,118 @@ final class AppState {
         locateNodeRequestId = UUID()
     }
 
+    // MARK: - Node Share / Copy / Paste
+
+    func resolveProxyConfigEntry(forNodeName rawName: String) -> ProxyConfigEntry? {
+        let resolvedName = resolveRealNodeName(from: rawName)
+        guard !resolvedName.isEmpty, !ProxyShareCodec.isBuiltinPolicy(resolvedName) else {
+            return nil
+        }
+
+        var candidateYAMLs: [String] = []
+        if let profile = activeProfile, let profileYAML = storage.readYAML(for: profile) {
+            candidateYAMLs.append(profileYAML)
+            // Also include any local proxy-providers files referenced by the active profile.
+            for rawPath in ProxyShareCodec.parseProviderPaths(from: profileYAML) {
+                let expanded = NSString(string: rawPath).expandingTildeInPath
+                let url: URL
+                if expanded.hasPrefix("/") {
+                    url = URL(fileURLWithPath: expanded)
+                } else {
+                    url = storage.baseDirectory.appendingPathComponent(expanded)
+                }
+                if let content = try? String(contentsOf: url, encoding: .utf8) {
+                    candidateYAMLs.append(content)
+                }
+            }
+        }
+
+        let runtimeConfigURL = storage.baseDirectory.appendingPathComponent("config.yaml")
+        if let runtimeYAML = try? String(contentsOf: runtimeConfigURL, encoding: .utf8) {
+            candidateYAMLs.append(runtimeYAML)
+        }
+
+        for yaml in candidateYAMLs {
+            let entries = ProxyShareCodec.parseFullProxies(from: yaml)
+            if let hit = entries.first(where: { $0.name == resolvedName }) {
+                return hit
+            }
+        }
+        return nil
+    }
+
+    func copyNodeShareLink(_ nodeName: String) {
+        guard let entry = resolveProxyConfigEntry(forNodeName: nodeName) else {
+            showToast("无法获取该节点的详细配置", isError: true)
+            return
+        }
+        guard let uri = entry.shareURI else {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(entry.formattedYAML, forType: .string)
+            showToast("该协议暂不支持标准分享链接，已复制 YAML 配置")
+            return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(uri, forType: .string)
+        showToast("已复制节点分享链接")
+    }
+
+    func copyNodeYAML(_ nodeName: String) {
+        guard let entry = resolveProxyConfigEntry(forNodeName: nodeName) else {
+            showToast("无法获取该节点的详细配置", isError: true)
+            return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.formattedYAML, forType: .string)
+        showToast("已复制节点 YAML 配置")
+    }
+
+    func copyNodeName(_ nodeName: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(nodeName, forType: .string)
+        showToast("已复制节点名称")
+    }
+
+    @discardableResult
+    func pasteNodesFromClipboard(intoGroup groupName: String? = nil) -> Int {
+        guard let clipText = NSPasteboard.general.string(forType: .string) else {
+            showToast("剪贴板为空", isError: true)
+            return 0
+        }
+        return pasteNodes(from: clipText, intoGroup: groupName)
+    }
+
+    @discardableResult
+    func pasteNodes(from rawText: String, intoGroup groupName: String? = nil) -> Int {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            showToast("剪贴板为空", isError: true)
+            return 0
+        }
+        guard let profile = activeProfile else {
+            showToast("当前没有已启用的配置文件，请先添加配置", isError: true)
+            return 0
+        }
+        let parsed = ProxyShareCodec.parseClipboardNodes(trimmed)
+        guard !parsed.isEmpty else {
+            showToast("剪贴板未识别到有效的节点链接或 Clash YAML 配置", isError: true)
+            return 0
+        }
+        let baseYAML = storage.readYAML(for: profile) ?? ""
+        let targetGroup = groupName ?? (selectedGroupName.isEmpty ? nil : selectedGroupName)
+        let result = ProxyShareCodec.insertNodes(parsed, intoYAML: baseYAML, targetGroupName: targetGroup)
+        guard !result.insertedNames.isEmpty else {
+            showToast("未能导入任何节点", isError: true)
+            return 0
+        }
+        let ok = saveEditedProfileYAML(profile, content: result.yaml)
+        guard ok else { return 0 }
+        let preview = result.insertedNames.prefix(2).joined(separator: "、")
+        let suffix = result.insertedNames.count > 2 ? " 等 \(result.insertedNames.count) 个节点" : ""
+        showToast("已导入节点：\(preview)\(suffix)")
+        return result.insertedNames.count
+    }
+
     func delayTestSingleNode(_ nodeName: String) {
         Task {
             await measureNodeDelay(nodeName)

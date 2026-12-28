@@ -314,7 +314,11 @@ class CoreController {
 
   Future<Map<String, dynamic>> getConfig(int id) async {
     final profilePath = await appPath.getProfilePath(id.toString());
-    final res = await _interface.getConfig(profilePath);
+    return getConfigByPath(profilePath);
+  }
+
+  Future<Map<String, dynamic>> getConfigByPath(String path) async {
+    final res = await _interface.getConfig(path);
     if (res.isSuccess) {
       final data = Map<String, dynamic>.from(res.data);
       data['rules'] = data['rule'];

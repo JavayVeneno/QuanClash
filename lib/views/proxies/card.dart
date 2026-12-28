@@ -6,6 +6,7 @@ import 'package:quanclash/state.dart';
 import 'package:quanclash/views/dashboard/widgets/dashboard_style.dart';
 import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/views/proxies/node_quality.dart';
+import 'package:quanclash/views/proxies/node_share.dart';
 import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -249,6 +250,20 @@ class ProxyCard extends ConsumerWidget {
         color: background,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
+        child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapDown: (details) => showDesktopNodeContextMenu(
+          context,
+          ref,
+          proxy.name,
+          details.globalPosition,
+        ),
+        onLongPressStart: (details) => showDesktopNodeContextMenu(
+          context,
+          ref,
+          proxy.name,
+          details.globalPosition,
+        ),
         child: InkWell(
           onTap: () {
             _changeProxy(ref);
@@ -369,7 +384,21 @@ class ProxyRow extends ConsumerWidget {
     return Material(
       color: background,
       borderRadius: radius,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapDown: (details) => showDesktopNodeContextMenu(
+          context,
+          ref,
+          proxy.name,
+          details.globalPosition,
+        ),
+        onLongPressStart: (details) => showDesktopNodeContextMenu(
+          context,
+          ref,
+          proxy.name,
+          details.globalPosition,
+        ),
+        child: InkWell(
         onTap: () {
           changeProxyForNode(ref, groupName, proxy, groupType);
         },
