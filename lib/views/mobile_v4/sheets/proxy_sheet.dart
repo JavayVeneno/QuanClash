@@ -9,7 +9,6 @@ import 'package:quanclash/views/proxies/card.dart';
 import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/views/proxies/grouping.dart';
 import 'package:quanclash/views/proxies/node_quality.dart';
-import 'package:quanclash/views/proxies/node_share.dart';
 import 'package:quanclash/views/proxies/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -397,7 +396,7 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
                       if (rowKey != null) {
                         attachedActiveKey = true;
                       }
-      return _ProxyRow(
+                      return _ProxyRow(
                         key: rowKey,
                         group: activeRegionGroup,
                         proxy: proxy,
@@ -413,11 +412,6 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
                         },
                         onInspectQuality: () =>
                             _openNodeQuality(context, proxy),
-                        onOpenMenu: () => showMobileV4NodeActionSheet(
-                          context,
-                          ref,
-                          proxy.name,
-                        ),
                       );
                     }(),
                 ],
@@ -493,7 +487,7 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
                       if (rowKey != null) {
                         attachedActiveKey = true;
                       }
-                        return _ProxyRow(
+                      return _ProxyRow(
                         key: rowKey,
                         group: group,
                         proxy: proxy,
@@ -504,11 +498,6 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
                         },
                         onInspectQuality: () =>
                             _openNodeQuality(context, proxy),
-                        onOpenMenu: () => showMobileV4NodeActionSheet(
-                          context,
-                          ref,
-                          proxy.name,
-                        ),
                       );
                     }(),
               ],
@@ -709,7 +698,6 @@ class _ProxyRow extends ConsumerWidget {
     required this.selected,
     required this.onTap,
     required this.onInspectQuality,
-    required this.onOpenMenu,
   });
 
   final Group group;
@@ -717,7 +705,6 @@ class _ProxyRow extends ConsumerWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onInspectQuality;
-  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -738,8 +725,7 @@ class _ProxyRow extends ConsumerWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      onLongPress: onOpenMenu,
-      onSecondaryTapDown: (_) => onOpenMenu,
+      onLongPress: onInspectQuality,
       child: SizedBox(
         height: 58,
         child: Padding(
