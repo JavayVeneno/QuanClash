@@ -4,6 +4,21 @@ QuanClash is a modified version of [FlClash](https://github.com/chen08209/FlClas
 The upstream changelog up to v0.8.94 is preserved in the git history; this file
 records the changes made in this fork.
 
+## v0.1.1
+
+### Added
+
+- **Built-in WebRTC leak protection (Windows & Android):** Stop real-IP leaks from browsers without installing extensions, with three modes (`Off`, `Proxy Only`, `Strict Block`) in Network settings.
+- **Redesigned Windows Settings & Customization:** Sub-menu sidebar layout aligned with macOS, visual Light / Dark / OLED theme cards, 5 preset accent spheres plus a custom color picker, 3D depth toggle, live Windows taskbar & in-app icon tinting synced to your accent color, and smooth sliding switches and segmented controls.
+- **Narrow-window Floating Bottom Bar (Windows):** Adaptive bottom navigation pill when the desktop window is resized narrow.
+
+### Changed
+
+- **Windows Proxies Toolbar:** Unified frosted action capsule and cleaner popup menu styling.
+- **macOS Interface Polish:** Removed the distracting top overline highlight on segmented controls.
+- **Unified `v0.1.1` Release Pipeline:** Tagging a release now builds and publishes Windows, macOS (`arm64` & `amd64`), and Android packages together with one `SHA256SUMS`.
+- **Documentation & Previews:** Rewrote `README.md` and `README_zh_CN.md` around real mocked screenshots and animated GIFs across Windows, macOS, and Android.
+
 ## v0.1.0
 
 ### Added

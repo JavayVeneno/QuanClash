@@ -24,7 +24,7 @@ class TUNButton extends ConsumerWidget {
       title: context.appLocalizations.tun,
       items: [
         if (system.isDesktop) const TUNItem(),
-        if (system.isMacOS) const AutoSetSystemDnsItem(),
+        if (system.isWindows || system.isMacOS) const AutoSetSystemDnsItem(),
         const TunStackItem(),
       ],
     );
@@ -91,7 +91,7 @@ class SystemProxyButton extends ConsumerWidget {
     _showOptionsDialog(
       context,
       icon: QuanXIcons.shuffle,
-      color: DashboardPalette.primary,
+      color: DashboardPalette.accent(context),
       title: context.appLocalizations.systemProxy,
       items: [const SystemProxyItem(), const BypassDomainItem()],
     );
@@ -117,7 +117,7 @@ class SystemProxyButton extends ConsumerWidget {
           children: [
             DashboardCardTitle(
               icon: QuanXIcons.shuffle,
-              color: DashboardPalette.primary,
+              color: DashboardPalette.accent(context),
               title: appLocalizations.systemProxy,
               trailing: _CardSwitchTrailing(
                 value: systemProxy,
@@ -162,18 +162,10 @@ class _CardSwitchTrailing extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Switch(
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        LiquidGlassSwitch(
           value: value,
-          thumbColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) ? Colors.white : null,
-          ),
-          trackColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? DashboardPalette.green
-                : null,
-          ),
+          activeColor: DashboardPalette.green,
+          compact: true,
           onChanged: onChanged,
         ),
         const SizedBox(width: 2),

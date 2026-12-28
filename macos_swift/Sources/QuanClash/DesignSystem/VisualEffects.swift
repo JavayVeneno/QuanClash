@@ -8,18 +8,25 @@ struct VisualEffectBackdrop: NSViewRepresentable {
     let blendingMode: NSVisualEffectView.BlendingMode
     let isDark: Bool
 
+    private var isHeadlessPreview: Bool {
+        if let dir = ProcessInfo.processInfo.environment["QUANCLASH_RENDER_PREVIEW_DIR"], !dir.isEmpty {
+            return true
+        }
+        return false
+    }
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.state = .active
         view.material = material
-        view.blendingMode = blendingMode
+        view.blendingMode = isHeadlessPreview ? .withinWindow : blendingMode
         view.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         return view
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         nsView.material = material
-        nsView.blendingMode = blendingMode
+        nsView.blendingMode = isHeadlessPreview ? .withinWindow : blendingMode
         nsView.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
     }
 }

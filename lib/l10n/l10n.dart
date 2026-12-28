@@ -8013,6 +8013,481 @@ class AppLocalizations {
   String get appFlowRemoveApp {
     return Intl.message('Remove', name: 'appFlowRemoveApp', desc: '', args: []);
   }
+
+  /// `View details`
+  String get appFlowViewDetails {
+    return Intl.message(
+      'View details',
+      name: 'appFlowViewDetails',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Coverage details`
+  String get appFlowDetailsTitle {
+    return Intl.message(
+      'Coverage details',
+      name: 'appFlowDetailsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Blocked children`
+  String get appFlowDetailsStatUnmanaged {
+    return Intl.message(
+      'Blocked children',
+      name: 'appFlowDetailsStatUnmanaged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Uncovered UDP/QUIC`
+  String get appFlowDetailsStatUdp {
+    return Intl.message(
+      'Uncovered UDP/QUIC',
+      name: 'appFlowDetailsStatUdp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Managed processes`
+  String get appFlowDetailsStatManaged {
+    return Intl.message(
+      'Managed processes',
+      name: 'appFlowDetailsStatManaged',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Proxied TCP`
+  String get appFlowDetailsStatProxied {
+    return Intl.message(
+      'Proxied TCP',
+      name: 'appFlowDetailsStatProxied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Issues ({count})`
+  String appFlowDetailsTabIssues(Object count) {
+    return Intl.message(
+      'Issues ($count)',
+      name: 'appFlowDetailsTabIssues',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `All events ({count})`
+  String appFlowDetailsTabAll(Object count) {
+    return Intl.message(
+      'All events ($count)',
+      name: 'appFlowDetailsTabAll',
+      desc: '',
+      args: [count],
+    );
+  }
+
+  /// `No detailed native events captured yet.`
+  String get appFlowDetailsEmpty {
+    return Intl.message(
+      'No detailed native events captured yet.',
+      name: 'appFlowDetailsEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Child processes that fail enrollment are terminated before resuming (Fail-Closed), so they do not bypass your proxy.`
+  String get appFlowDetailsFailClosedBanner {
+    return Intl.message(
+      'Child processes that fail enrollment are terminated before resuming (Fail-Closed), so they do not bypass your proxy.',
+      name: 'appFlowDetailsFailClosedBanner',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Latest reported issue`
+  String get appFlowDetailsLatestNote {
+    return Intl.message(
+      'Latest reported issue',
+      name: 'appFlowDetailsLatestNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `32-bit / non-x64 child process is not supported for injection and was blocked before startup (no traffic leak).`
+  String get appFlowDetailsReasonUnsupportedArch {
+    return Intl.message(
+      '32-bit / non-x64 child process is not supported for injection and was blocked before startup (no traffic leak).',
+      name: 'appFlowDetailsReasonUnsupportedArch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Elevated or protected child process could not be opened for injection and was blocked before startup.`
+  String get appFlowDetailsReasonAccessDenied {
+    return Intl.message(
+      'Elevated or protected child process could not be opened for injection and was blocked before startup.',
+      name: 'appFlowDetailsReasonAccessDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Child process identity verification failed; blocked before startup.`
+  String get appFlowDetailsReasonPidMismatch {
+    return Intl.message(
+      'Child process identity verification failed; blocked before startup.',
+      name: 'appFlowDetailsReasonPidMismatch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failed to initialize network capture hook in child process; blocked before startup.`
+  String get appFlowDetailsReasonHookFailed {
+    return Intl.message(
+      'Failed to initialize network capture hook in child process; blocked before startup.',
+      name: 'appFlowDetailsReasonHookFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `UDP/QUIC datagram could not be forwarded through the session SOCKS5 UDP relay.`
+  String get appFlowDetailsReasonUdpUncovered {
+    return Intl.message(
+      'UDP/QUIC datagram could not be forwarded through the session SOCKS5 UDP relay.',
+      name: 'appFlowDetailsReasonUdpUncovered',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enrolled child process`
+  String get appFlowDetailsEnrolled {
+    return Intl.message(
+      'Enrolled child process',
+      name: 'appFlowDetailsEnrolled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy details`
+  String get appFlowDetailsCopy {
+    return Intl.message(
+      'Copy details',
+      name: 'appFlowDetailsCopy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Coverage details copied`
+  String get appFlowDetailsCopied {
+    return Intl.message(
+      'Coverage details copied',
+      name: 'appFlowDetailsCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Open app logs`
+  String get appFlowDetailsOpenLogs {
+    return Intl.message(
+      'Open app logs',
+      name: 'appFlowDetailsOpenLogs',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Close`
+  String get appFlowDetailsClose {
+    return Intl.message(
+      'Close',
+      name: 'appFlowDetailsClose',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All`
+  String get logTagAll {
+    return Intl.message('All', name: 'logTagAll', desc: '', args: []);
+  }
+
+  /// `AppFlow`
+  String get logTagAppFlow {
+    return Intl.message('AppFlow', name: 'logTagAppFlow', desc: '', args: []);
+  }
+
+  /// `Core`
+  String get logTagCore {
+    return Intl.message('Core', name: 'logTagCore', desc: '', args: []);
+  }
+
+  /// `App`
+  String get logTagApp {
+    return Intl.message('App', name: 'logTagApp', desc: '', args: []);
+  }
+
+  /// `All apps`
+  String get logFilterAllApps {
+    return Intl.message(
+      'All apps',
+      name: 'logFilterAllApps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All levels`
+  String get logFilterAllLevels {
+    return Intl.message(
+      'All levels',
+      name: 'logFilterAllLevels',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Appearance`
+  String get settingsSubAppearance {
+    return Intl.message(
+      'Appearance',
+      name: 'settingsSubAppearance',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Network & TUN`
+  String get settingsSubNetwork {
+    return Intl.message(
+      'Network & TUN',
+      name: 'settingsSubNetwork',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Core & DNS`
+  String get settingsSubCore {
+    return Intl.message(
+      'Core & DNS',
+      name: 'settingsSubCore',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cloud Sync`
+  String get settingsSubSync {
+    return Intl.message(
+      'Cloud Sync',
+      name: 'settingsSubSync',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `About QuanClash`
+  String get settingsSubAbout {
+    return Intl.message(
+      'About QuanClash',
+      name: 'settingsSubAbout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Color`
+  String get settingsAccentColor {
+    return Intl.message(
+      'Color',
+      name: 'settingsAccentColor',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Syncs interface highlights and the QuanClash brand icon in real time`
+  String get settingsAccentColorDesc {
+    return Intl.message(
+      'Syncs interface highlights and the QuanClash brand icon in real time',
+      name: 'settingsAccentColorDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A-`
+  String get settingsTextScaleSmall {
+    return Intl.message(
+      'A-',
+      name: 'settingsTextScaleSmall',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A+`
+  String get settingsTextScaleLarge {
+    return Intl.message(
+      'A+',
+      name: 'settingsTextScaleLarge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `WebRTC Leak Prevention`
+  String get webRtcProtection {
+    return Intl.message(
+      'WebRTC Leak Prevention',
+      name: 'webRtcProtection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Intercept browser STUN/TURN UDP probes at the client level without browser extensions (requires TUN or AppFlow)`
+  String get webRtcProtectionDesc {
+    return Intl.message(
+      'Intercept browser STUN/TURN UDP probes at the client level without browser extensions (requires TUN or AppFlow)',
+      name: 'webRtcProtectionDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Off`
+  String get webRtcModeOff {
+    return Intl.message('Off', name: 'webRtcModeOff', desc: '', args: []);
+  }
+
+  /// `Proxy`
+  String get webRtcModeProxy {
+    return Intl.message('Proxy', name: 'webRtcModeProxy', desc: '', args: []);
+  }
+
+  /// `Block`
+  String get webRtcModeBlock {
+    return Intl.message('Block', name: 'webRtcModeBlock', desc: '', args: []);
+  }
+
+  /// `WebRTC STUN/TURN traffic is not intercepted`
+  String get webRtcStatusOff {
+    return Intl.message(
+      'WebRTC STUN/TURN traffic is not intercepted',
+      name: 'webRtcStatusOff',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `STUN/TURN routed through active proxy (hides ISP IP while keeping calls working)`
+  String get webRtcStatusProxy {
+    return Intl.message(
+      'STUN/TURN routed through active proxy (hides ISP IP while keeping calls working)',
+      name: 'webRtcStatusProxy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `STUN/TURN probes strictly rejected (zero WebRTC public IP leak)`
+  String get webRtcStatusBlock {
+    return Intl.message(
+      'STUN/TURN probes strictly rejected (zero WebRTC public IP leak)',
+      name: 'webRtcStatusBlock',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enable TUN (or launch browser via AppFlow) so UDP STUN packets pass through QuanClash`
+  String get webRtcNeedsTunHint {
+    return Intl.message(
+      'Enable TUN (or launch browser via AppFlow) so UDP STUN packets pass through QuanClash',
+      name: 'webRtcNeedsTunHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pure Black OLED`
+  String get settingsThemeOled {
+    return Intl.message(
+      'Pure Black OLED',
+      name: 'settingsThemeOled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `3D Spatial Depth`
+  String get settingsSpatialDepth {
+    return Intl.message(
+      '3D Spatial Depth',
+      name: 'settingsSpatialDepth',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Refractive crystal bevels, ambient glow, and subtle hover parallax`
+  String get settingsSpatialDepthDesc {
+    return Intl.message(
+      'Refractive crystal bevels, ambient glow, and subtle hover parallax',
+      name: 'settingsSpatialDepthDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Custom Accent Color`
+  String get settingsCustomColor {
+    return Intl.message(
+      'Custom Accent Color',
+      name: 'settingsCustomColor',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Apply`
+  String get settingsCustomColorApply {
+    return Intl.message(
+      'Apply',
+      name: 'settingsCustomColorApply',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset`
+  String get settingsCustomColorReset {
+    return Intl.message(
+      'Reset',
+      name: 'settingsCustomColorReset',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

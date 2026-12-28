@@ -20,164 +20,168 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'en';
 
-  static String m0(name) => "Choose a node or proxy group for ${name}";
+  static String m0(count) => "All events (${count})";
 
-  static String m1(arch) =>
+  static String m1(count) => "Issues (${count})";
+
+  static String m2(name) => "Choose a node or proxy group for ${name}";
+
+  static String m3(arch) =>
       "Only Windows x64 executables are supported (${arch}).";
 
-  static String m2(target) =>
+  static String m4(target) =>
       "Changed to \"${target}\". Takes effect on next start.";
 
-  static String m3(target) =>
+  static String m5(target) =>
       "Selected egress \"${target}\" is missing from the current profile.";
 
-  static String m4(pid) => "PID ${pid}";
+  static String m6(pid) => "PID ${pid}";
 
-  static String m5(count) => "${count} proc(s)";
+  static String m7(count) => "${count} proc(s)";
 
-  static String m6(count) => "TCP ${count}";
+  static String m8(count) => "TCP ${count}";
 
-  static String m7(count) => "Uncovered ${count}";
+  static String m9(count) => "Uncovered ${count}";
 
-  static String m8(name, target) =>
+  static String m10(name, target) =>
       "New TCP & UDP connections from ${name} and its managed children route through \"${target}\".";
 
-  static String m9(code) =>
+  static String m11(code) =>
       "Capture failed (${code}); managed process tree terminated with no direct fallback.";
 
-  static String m10(udp, children) =>
+  static String m12(udp, children) =>
       "Coverage issue detected (uncovered UDP/QUIC: ${udp}, unmanaged children: ${children}); uncovered traffic is not proxied.";
 
-  static String m11(name) => "Select a Mihomo egress on the right for ${name}.";
+  static String m13(name) => "Select a Mihomo egress on the right for ${name}.";
 
-  static String m12(name) =>
+  static String m14(name) =>
       "Starting ${name} and preparing local forwarding before resuming.";
 
-  static String m13(target) => "Next start: ${target}";
+  static String m15(target) => "Next start: ${target}";
 
-  static String m14(count) => "${count} running";
-
-  static String m15(count) =>
-      "Stopping all will disconnect forwarding and close ${count} launched app(s) and their managed child process trees.";
-
-  static String m16(name) =>
-      "Stopping will disconnect forwarding and close \"${name}\" along with its managed child process tree.";
+  static String m16(count) => "${count} running";
 
   static String m17(count) =>
+      "Stopping all will disconnect forwarding and close ${count} launched app(s) and their managed child process trees.";
+
+  static String m18(name) =>
+      "Stopping will disconnect forwarding and close \"${name}\" along with its managed child process tree.";
+
+  static String m19(count) =>
       "${Intl.plural(count, one: '1 day ago', other: '${count} days ago')}";
 
-  static String m18(label) =>
+  static String m20(label) =>
       "Are you sure you want to delete the selected ${label}?";
 
-  static String m19(label) =>
+  static String m21(label) =>
       "Are you sure you want to delete the current ${label}?";
 
-  static String m20(label) => "${label} details";
+  static String m22(label) => "${label} details";
 
-  static String m21(time) => "Snapshot read at ${time}";
+  static String m23(time) => "Snapshot read at ${time}";
 
-  static String m22(target) => "Configured target: ${target}";
+  static String m24(target) => "Configured target: ${target}";
 
-  static String m23(codes) => "DNS safety check failed: ${codes}";
+  static String m25(codes) => "DNS safety check failed: ${codes}";
 
-  static String m24(label) => "${label} cannot be empty";
+  static String m26(label) => "${label} cannot be empty";
 
-  static String m25(count) => "${count} entries";
+  static String m27(count) => "${count} entries";
 
-  static String m26(label) => "Current ${label} already exists";
+  static String m28(label) => "Current ${label} already exists";
 
-  static String m27(name) => "${name} skipped";
+  static String m29(name) => "${name} skipped";
 
-  static String m28(name) => "${name} updated";
+  static String m30(name) => "${name} updated";
 
-  static String m29(name) => "Updating ${name}...";
+  static String m31(name) => "Updating ${name}...";
 
-  static String m30(count) =>
+  static String m32(count) =>
       "${Intl.plural(count, one: '1 hour ago', other: '${count} hours ago')}";
 
-  static String m31(count) => "${count} hours";
+  static String m33(count) => "${count} hours";
 
-  static String m32(target) => "${target} is an invalid policy";
+  static String m34(target) => "${target} is an invalid policy";
 
-  static String m33(proxyName) => "${proxyName} is an invalid proxy";
+  static String m35(proxyName) => "${proxyName} is an invalid proxy";
 
-  static String m34(providerName) =>
+  static String m36(providerName) =>
       "${providerName} is an invalid proxy provider";
 
-  static String m35(subRule) => "${subRule} is an invalid SUB_RULE";
+  static String m37(subRule) => "${subRule} is an invalid SUB_RULE";
 
-  static String m36(appName) =>
+  static String m38(appName) =>
       "1. Open System Settings > Privacy & Security\n2. Choose Location Services\n3. Find and check ${appName} in the right list\n\nAfter completing the setup, return to the app and use it normally. Thank you for your cooperation.";
 
-  static String m37(count) =>
+  static String m39(count) =>
       "${Intl.plural(count, one: '1 minute ago', other: '${count} minutes ago')}";
 
-  static String m38(count) =>
+  static String m40(count) =>
       "${Intl.plural(count, one: '1 month ago', other: '${count} months ago')}";
 
-  static String m39(seconds) => "Checked recently. Try again in ${seconds}s.";
+  static String m41(seconds) => "Checked recently. Try again in ${seconds}s.";
 
-  static String m40(host) => "Custom · ${host}";
+  static String m42(host) => "Custom · ${host}";
 
-  static String m41(host) =>
+  static String m43(host) =>
       "Opt-in for this dialog only: your configured risk service (${host}) receives the node\'s egress IP and request metadata. Cloudflare receives its own probe. Nothing runs automatically.";
 
-  static String m42(code) => "The service returned HTTP ${code}";
+  static String m44(code) => "The service returned HTTP ${code}";
 
-  static String m43(time) => "Sampled at ${time}";
+  static String m45(time) => "Sampled at ${time}";
 
-  static String m44(label) => "No ${label} yet";
+  static String m46(label) => "No ${label} yet";
 
-  static String m45(label) => "${label} must be a number";
+  static String m47(label) => "${label} must be a number";
 
-  static String m46(label) => "${label} must be between 1024 and 49151";
+  static String m48(label) => "${label} must be between 1024 and 49151";
 
-  static String m47(days) => "${days} days";
+  static String m49(days) => "${days} days";
 
-  static String m48(days) => "${days} days left";
+  static String m50(days) => "${days} days left";
 
-  static String m49(days) => "${days} d left";
+  static String m51(days) => "${days} d left";
 
-  static String m50(hours) => "Every ${hours} h";
+  static String m52(hours) => "Every ${hours} h";
 
-  static String m51(minutes) => "Every ${minutes} min";
+  static String m53(minutes) => "Every ${minutes} min";
 
-  static String m52(count) => "${count} nodes";
+  static String m54(count) => "${count} nodes";
 
-  static String m53(percent) => "Used ${percent}%";
+  static String m55(percent) => "Used ${percent}%";
 
-  static String m54(name) => "Applied \"${name}\"";
+  static String m56(name) => "Applied \"${name}\"";
 
-  static String m55(name) => "Delete chain \"${name}\"?";
+  static String m57(name) => "Delete chain \"${name}\"?";
 
-  static String m56(name) => "\"${name}\" cannot be in both entry and exit";
+  static String m58(name) => "\"${name}\" cannot be in both entry and exit";
 
-  static String m57(name) =>
+  static String m59(name) =>
       "\"${name}\" is a built-in policy and cannot be used in a chain";
 
-  static String m58(name, dialer) =>
+  static String m60(name, dialer) =>
       "Exit \"${name}\" already has dialer-proxy \"${dialer}\"";
 
-  static String m59(name) => "Node \"${name}\" not found in current profile";
+  static String m61(name) => "Node \"${name}\" not found in current profile";
 
-  static String m60(name) =>
+  static String m62(name) =>
       "Name \"${name}\" conflicts with an existing proxy or group";
 
-  static String m61(count) =>
+  static String m63(count) =>
       "Referenced by ${count} rule(s). Removing or disabling this chain will break those rules.";
 
-  static String m62(name) => "Unapplied changes in \"${name}\"";
+  static String m64(name) => "Unapplied changes in \"${name}\"";
 
-  static String m63(exit, entry) =>
+  static String m65(exit, entry) =>
       "Exit \"${exit}\" uses QUIC, but entry \"${entry}\" does not support UDP";
 
-  static String m64(count) => "${count} seconds";
+  static String m66(count) => "${count} seconds";
 
-  static String m65(count) => "${count} items have been selected";
+  static String m67(count) => "${count} items have been selected";
 
-  static String m66(label) => "${label} must be a url";
+  static String m68(label) => "${label} must be a url";
 
-  static String m67(count) =>
+  static String m69(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -281,10 +285,62 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowCoreStopped": MessageLookupByLibrary.simpleMessage(
       "Mihomo Stopped",
     ),
+    "appFlowDetailsClose": MessageLookupByLibrary.simpleMessage("Close"),
+    "appFlowDetailsCopied": MessageLookupByLibrary.simpleMessage(
+      "Coverage details copied",
+    ),
+    "appFlowDetailsCopy": MessageLookupByLibrary.simpleMessage("Copy details"),
+    "appFlowDetailsEmpty": MessageLookupByLibrary.simpleMessage(
+      "No detailed native events captured yet.",
+    ),
+    "appFlowDetailsEnrolled": MessageLookupByLibrary.simpleMessage(
+      "Enrolled child process",
+    ),
+    "appFlowDetailsFailClosedBanner": MessageLookupByLibrary.simpleMessage(
+      "Child processes that fail enrollment are terminated before resuming (Fail-Closed), so they do not bypass your proxy.",
+    ),
+    "appFlowDetailsLatestNote": MessageLookupByLibrary.simpleMessage(
+      "Latest reported issue",
+    ),
+    "appFlowDetailsOpenLogs": MessageLookupByLibrary.simpleMessage(
+      "Open app logs",
+    ),
+    "appFlowDetailsReasonAccessDenied": MessageLookupByLibrary.simpleMessage(
+      "Elevated or protected child process could not be opened for injection and was blocked before startup.",
+    ),
+    "appFlowDetailsReasonHookFailed": MessageLookupByLibrary.simpleMessage(
+      "Failed to initialize network capture hook in child process; blocked before startup.",
+    ),
+    "appFlowDetailsReasonPidMismatch": MessageLookupByLibrary.simpleMessage(
+      "Child process identity verification failed; blocked before startup.",
+    ),
+    "appFlowDetailsReasonUdpUncovered": MessageLookupByLibrary.simpleMessage(
+      "UDP/QUIC datagram could not be forwarded through the session SOCKS5 UDP relay.",
+    ),
+    "appFlowDetailsReasonUnsupportedArch": MessageLookupByLibrary.simpleMessage(
+      "32-bit / non-x64 child process is not supported for injection and was blocked before startup (no traffic leak).",
+    ),
+    "appFlowDetailsStatManaged": MessageLookupByLibrary.simpleMessage(
+      "Managed processes",
+    ),
+    "appFlowDetailsStatProxied": MessageLookupByLibrary.simpleMessage(
+      "Proxied TCP",
+    ),
+    "appFlowDetailsStatUdp": MessageLookupByLibrary.simpleMessage(
+      "Uncovered UDP/QUIC",
+    ),
+    "appFlowDetailsStatUnmanaged": MessageLookupByLibrary.simpleMessage(
+      "Blocked children",
+    ),
+    "appFlowDetailsTabAll": m0,
+    "appFlowDetailsTabIssues": m1,
+    "appFlowDetailsTitle": MessageLookupByLibrary.simpleMessage(
+      "Coverage details",
+    ),
     "appFlowEgressSubtitleEmpty": MessageLookupByLibrary.simpleMessage(
       "Select an application first",
     ),
-    "appFlowEgressSubtitleFor": m0,
+    "appFlowEgressSubtitleFor": m2,
     "appFlowEgressTitle": MessageLookupByLibrary.simpleMessage("Mihomo Egress"),
     "appFlowErrExcludedBinary": MessageLookupByLibrary.simpleMessage(
       "QuanClash and Mihomo binaries cannot be added to AppFlow.",
@@ -292,7 +348,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowErrFileNotFound": MessageLookupByLibrary.simpleMessage(
       "Executable file was not found.",
     ),
-    "appFlowErrUnsupportedArch": m1,
+    "appFlowErrUnsupportedArch": m3,
     "appFlowFilterAll": MessageLookupByLibrary.simpleMessage("All"),
     "appFlowFilterGroups": MessageLookupByLibrary.simpleMessage("Groups"),
     "appFlowFilterNodes": MessageLookupByLibrary.simpleMessage("Nodes"),
@@ -300,11 +356,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowHintDirect": MessageLookupByLibrary.simpleMessage(
       "DIRECT: New TCP & UDP connections from this app and its managed children connect directly.",
     ),
-    "appFlowHintPendingChange": m2,
+    "appFlowHintPendingChange": m4,
     "appFlowHintReject": MessageLookupByLibrary.simpleMessage(
       "REJECT: New TCP & UDP connections from this app and its managed children are rejected by Mihomo.",
     ),
-    "appFlowHintTargetMissing": m3,
+    "appFlowHintTargetMissing": m5,
     "appFlowKindGroup": MessageLookupByLibrary.simpleMessage("Group"),
     "appFlowKindNode": MessageLookupByLibrary.simpleMessage("Node"),
     "appFlowMetricChildrenOnly": MessageLookupByLibrary.simpleMessage(
@@ -316,22 +372,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowMetricNoDirect": MessageLookupByLibrary.simpleMessage(
       "No direct fallback",
     ),
-    "appFlowMetricPid": m4,
-    "appFlowMetricProcs": m5,
-    "appFlowMetricProxied": m6,
-    "appFlowMetricUncovered": m7,
-    "appFlowMsgActive": m8,
-    "appFlowMsgFailed": m9,
-    "appFlowMsgPartial": m10,
+    "appFlowMetricPid": m6,
+    "appFlowMetricProcs": m7,
+    "appFlowMetricProxied": m8,
+    "appFlowMetricUncovered": m9,
+    "appFlowMsgActive": m10,
+    "appFlowMsgFailed": m11,
+    "appFlowMsgPartial": m12,
     "appFlowMsgReady": MessageLookupByLibrary.simpleMessage(
       "Ready. Click Start to launch this app with the selected egress.",
     ),
-    "appFlowMsgSelectEgress": m11,
-    "appFlowMsgStarting": m12,
+    "appFlowMsgSelectEgress": m13,
+    "appFlowMsgStarting": m14,
     "appFlowMsgStopping": MessageLookupByLibrary.simpleMessage(
       "Stopping forwarding and closing the launched app and its managed child tree.",
     ),
-    "appFlowNextRunChange": m13,
+    "appFlowNextRunChange": m15,
     "appFlowNoAppsHint": MessageLookupByLibrary.simpleMessage(
       "Click \"Add App\" to pick an installed x64 app or browse for an .exe",
     ),
@@ -347,7 +403,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowNodeSection": MessageLookupByLibrary.simpleMessage("Nodes"),
     "appFlowPathCopied": MessageLookupByLibrary.simpleMessage("Path copied"),
     "appFlowRemoveApp": MessageLookupByLibrary.simpleMessage("Remove"),
-    "appFlowRunningCount": m14,
+    "appFlowRunningCount": m16,
     "appFlowScanInstalled": MessageLookupByLibrary.simpleMessage(
       "Installed Windows x64 apps",
     ),
@@ -404,9 +460,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowStatusStopped": MessageLookupByLibrary.simpleMessage("Stopped"),
     "appFlowStatusStopping": MessageLookupByLibrary.simpleMessage("Stopping"),
     "appFlowStopAll": MessageLookupByLibrary.simpleMessage("Stop All"),
-    "appFlowStopAllConfirmBody": m15,
+    "appFlowStopAllConfirmBody": m17,
     "appFlowStopConfirmAction": MessageLookupByLibrary.simpleMessage("Stop"),
-    "appFlowStopConfirmBody": m16,
+    "appFlowStopConfirmBody": m18,
     "appFlowStopConfirmNote": MessageLookupByLibrary.simpleMessage(
       "Only processes launched and owned by AppFlow will be closed; unrelated instances are unaffected.",
     ),
@@ -425,6 +481,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "appFlowTunOff": MessageLookupByLibrary.simpleMessage("TUN Off"),
     "appFlowTunOn": MessageLookupByLibrary.simpleMessage("TUN On"),
     "appFlowUnsetEgress": MessageLookupByLibrary.simpleMessage("No egress"),
+    "appFlowViewDetails": MessageLookupByLibrary.simpleMessage("View details"),
     "appearance": MessageLookupByLibrary.simpleMessage("Appearance"),
     "appendSystemDns": MessageLookupByLibrary.simpleMessage(
       "Append System DNS",
@@ -596,7 +653,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dataCollectionTip": MessageLookupByLibrary.simpleMessage(
       "Data Collection Notice",
     ),
-    "daysAgo": m17,
+    "daysAgo": m19,
     "defaultNameserver": MessageLookupByLibrary.simpleMessage(
       "Default nameserver",
     ),
@@ -607,8 +664,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("Delay"),
     "delayTest": MessageLookupByLibrary.simpleMessage("Delay Test"),
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
-    "deleteMultipTip": m18,
-    "deleteTip": m19,
+    "deleteMultipTip": m20,
+    "deleteTip": m21,
     "desc": MessageLookupByLibrary.simpleMessage(
       "A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.",
     ),
@@ -619,7 +676,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "destinationIPASN": MessageLookupByLibrary.simpleMessage(
       "Destination IPASN",
     ),
-    "details": m20,
+    "details": m22,
     "detectionTip": MessageLookupByLibrary.simpleMessage(
       "This is the round-trip time to the third-party IP API, not the proxy node delay. The proxy-page delay test measures the selected node against the configured test URL and is authoritative for node speed.",
     ),
@@ -713,7 +770,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dnsDiagnosticPathSystem": MessageLookupByLibrary.simpleMessage(
       "Host system resolver",
     ),
-    "dnsDiagnosticReadAt": m21,
+    "dnsDiagnosticReadAt": m23,
     "dnsDiagnosticReady": MessageLookupByLibrary.simpleMessage(
       "Active configuration read",
     ),
@@ -726,7 +783,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dnsDiagnosticScope": MessageLookupByLibrary.simpleMessage(
       "Configuration snapshot, not a DNS leak verdict",
     ),
-    "dnsDiagnosticTarget": m22,
+    "dnsDiagnosticTarget": m24,
     "dnsDiagnosticTitle": MessageLookupByLibrary.simpleMessage(
       "Active DNS paths",
     ),
@@ -760,7 +817,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "dnsProxyTargetDesc": MessageLookupByLibrary.simpleMessage(
       "Use an existing static proxy or group without DIRECT, provider auto-inclusion or filtering. Ordinary and direct-traffic DNS use this target.",
     ),
-    "dnsSafetyInvalidConfig": m23,
+    "dnsSafetyInvalidConfig": m25,
     "dnsSafetyMode": MessageLookupByLibrary.simpleMessage("DNS safety mode"),
     "dnsSafetyModeCompatible": MessageLookupByLibrary.simpleMessage(
       "Compatible",
@@ -786,10 +843,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "editProxyGroup": MessageLookupByLibrary.simpleMessage("Edit proxy group"),
     "editRule": MessageLookupByLibrary.simpleMessage("Edit rule"),
     "editSsid": MessageLookupByLibrary.simpleMessage("Edit SSID"),
-    "emptyTip": m24,
+    "emptyTip": m26,
     "en": MessageLookupByLibrary.simpleMessage("English"),
     "entries": MessageLookupByLibrary.simpleMessage(" entries"),
-    "entriesCount": m25,
+    "entriesCount": m27,
     "exclude": MessageLookupByLibrary.simpleMessage("Hidden from recent tasks"),
     "excludeDesc": MessageLookupByLibrary.simpleMessage(
       "When the app is in the background, the app is hidden from the recent task",
@@ -802,7 +859,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "When connected to an excluded SSID Wi-Fi, the app running state will be automatically switched.",
     ),
     "excludeType": MessageLookupByLibrary.simpleMessage("Exclude type"),
-    "existsTip": m26,
+    "existsTip": m28,
     "exit": MessageLookupByLibrary.simpleMessage("Exit"),
     "expand": MessageLookupByLibrary.simpleMessage("Standard"),
     "expectedStatus": MessageLookupByLibrary.simpleMessage("Expected status"),
@@ -851,9 +908,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "geoOptions": MessageLookupByLibrary.simpleMessage("Geo Options"),
     "geoResources": MessageLookupByLibrary.simpleMessage("Geo Resources"),
-    "geoSkipped": m27,
-    "geoUpdated": m28,
-    "geoUpdating": m29,
+    "geoSkipped": m29,
+    "geoUpdated": m30,
+    "geoUpdating": m31,
     "geodataLoader": MessageLookupByLibrary.simpleMessage(
       "Geo Low Memory Mode",
     ),
@@ -881,8 +938,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Use keyboard to control applications",
     ),
     "hours": MessageLookupByLibrary.simpleMessage("hours"),
-    "hoursAgo": m30,
-    "hoursCount": m31,
+    "hoursAgo": m32,
+    "hoursCount": m33,
     "icon": MessageLookupByLibrary.simpleMessage("Icon"),
     "iconRecords": MessageLookupByLibrary.simpleMessage("Icon records"),
     "iconStyle": MessageLookupByLibrary.simpleMessage("Icon style"),
@@ -926,10 +983,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalidBackupFile": MessageLookupByLibrary.simpleMessage(
       "Invalid backup file",
     ),
-    "invalidPolicy": m32,
-    "invalidProxy": m33,
-    "invalidProxyProvider": m34,
-    "invalidSubRule": m35,
+    "invalidPolicy": m34,
+    "invalidProxy": m35,
+    "invalidProxyProvider": m36,
+    "invalidSubRule": m37,
     "ipApiLatency": MessageLookupByLibrary.simpleMessage("IP API latency"),
     "ipcidr": MessageLookupByLibrary.simpleMessage("Ipcidr"),
     "ipv6Desc": MessageLookupByLibrary.simpleMessage(
@@ -966,12 +1023,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "locationPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "According to system requirements, obtaining the Wi-Fi name requires you to grant location permission.",
     ),
-    "locationPermissionGuide": m36,
+    "locationPermissionGuide": m38,
     "locationPermissionRequired": MessageLookupByLibrary.simpleMessage(
       "Location Permission Required",
     ),
     "log": MessageLookupByLibrary.simpleMessage("Log"),
+    "logFilterAllApps": MessageLookupByLibrary.simpleMessage("All apps"),
+    "logFilterAllLevels": MessageLookupByLibrary.simpleMessage("All levels"),
     "logLevel": MessageLookupByLibrary.simpleMessage("LogLevel"),
+    "logTagAll": MessageLookupByLibrary.simpleMessage("All"),
+    "logTagApp": MessageLookupByLibrary.simpleMessage("App"),
+    "logTagAppFlow": MessageLookupByLibrary.simpleMessage("AppFlow"),
+    "logTagCore": MessageLookupByLibrary.simpleMessage("Core"),
     "logcat": MessageLookupByLibrary.simpleMessage("Logcat"),
     "logcatDesc": MessageLookupByLibrary.simpleMessage(
       "Disabling will hide the log entry",
@@ -996,11 +1059,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "minimizeOnExitDesc": MessageLookupByLibrary.simpleMessage(
       "Modify the default system exit event",
     ),
-    "minutesAgo": m37,
+    "minutesAgo": m39,
     "mixedPort": MessageLookupByLibrary.simpleMessage("Mixed Port"),
     "mode": MessageLookupByLibrary.simpleMessage("Mode"),
     "monochromeScheme": MessageLookupByLibrary.simpleMessage("Monochrome"),
-    "monthsAgo": m38,
+    "monthsAgo": m40,
     "more": MessageLookupByLibrary.simpleMessage("More"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
     "nameserver": MessageLookupByLibrary.simpleMessage("Nameserver"),
@@ -1051,9 +1114,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityConcreteOnly": MessageLookupByLibrary.simpleMessage(
       "Select a concrete node. Mutable or load-balancing groups are not supported.",
     ),
-    "nodeQualityCooldown": m39,
+    "nodeQualityCooldown": m41,
     "nodeQualityCustom": MessageLookupByLibrary.simpleMessage("Custom API"),
-    "nodeQualityCustomProvider": m40,
+    "nodeQualityCustomProvider": m42,
     "nodeQualityEdge": MessageLookupByLibrary.simpleMessage("Edge / country"),
     "nodeQualityEgressIp": MessageLookupByLibrary.simpleMessage("Egress IP"),
     "nodeQualityFailed": MessageLookupByLibrary.simpleMessage(
@@ -1085,14 +1148,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityPrivacy": MessageLookupByLibrary.simpleMessage(
       "Opt-in for this dialog only: IPPure receives the node\'s egress IP and request metadata. No account or proxy credentials are sent by QuanClash. Cloudflare receives its own probe. Nothing runs automatically.",
     ),
-    "nodeQualityPrivacyCustom": m41,
+    "nodeQualityPrivacyCustom": m43,
     "nodeQualityProbeFootprint": MessageLookupByLibrary.simpleMessage(
       "Each manual check sends one HTTPS request per selected provider: no automatic retries, no shared cookies and no spoofed browser fingerprint. Third parties may still log it; zero impact cannot be guaranteed.",
     ),
     "nodeQualityReasonBusy": MessageLookupByLibrary.simpleMessage(
       "Too many checks are running, try again shortly",
     ),
-    "nodeQualityReasonHttpStatus": m42,
+    "nodeQualityReasonHttpStatus": m44,
     "nodeQualityReasonInactive": MessageLookupByLibrary.simpleMessage(
       "The core is not running",
     ),
@@ -1124,7 +1187,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "IP risk score (custom API)",
     ),
     "nodeQualityRun": MessageLookupByLibrary.simpleMessage("Check now"),
-    "nodeQualitySampledAt": m43,
+    "nodeQualitySampledAt": m45,
     "nodeQualityScope": MessageLookupByLibrary.simpleMessage(
       "Manual HTTPS checks through this node. Cloudflare measures reachability, egress IP and edge TTFB, not IP purity. Adapter DNS/bootstrap may still be direct. DIRECT tests your direct connection.",
     ),
@@ -1151,8 +1214,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage(
       "No profile, Please add a profile",
     ),
-    "nullTip": m44,
-    "numberTip": m45,
+    "nullTip": m46,
+    "numberTip": m47,
     "onDemand": MessageLookupByLibrary.simpleMessage("On Demand"),
     "onDemandDesc": MessageLookupByLibrary.simpleMessage(
       "Configure the program running state for specific scenarios",
@@ -1215,7 +1278,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "portConflictTip": MessageLookupByLibrary.simpleMessage(
       "Please enter a different port",
     ),
-    "portTip": m46,
+    "portTip": m48,
     "preferH3Desc": MessageLookupByLibrary.simpleMessage(
       "Prioritize the use of DOH\'s http/3",
     ),
@@ -1242,15 +1305,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "profileCollapse": MessageLookupByLibrary.simpleMessage("Collapse"),
     "profileCurrentConfig": MessageLookupByLibrary.simpleMessage("Current"),
     "profileCurrentNode": MessageLookupByLibrary.simpleMessage("Current node"),
-    "profileDaysCount": m47,
-    "profileDaysLeft": m48,
-    "profileDaysLeftShort": m49,
+    "profileDaysCount": m49,
+    "profileDaysLeft": m50,
+    "profileDaysLeftShort": m51,
     "profileDraftHint": MessageLookupByLibrary.simpleMessage(
       "Enter a name and subscription URL; the config is fetched on save",
     ),
     "profileEditTitle": MessageLookupByLibrary.simpleMessage("Edit profile"),
-    "profileEveryHours": m50,
-    "profileEveryMinutes": m51,
+    "profileEveryHours": m52,
+    "profileEveryMinutes": m53,
     "profileExpire": MessageLookupByLibrary.simpleMessage("Expires"),
     "profileHasUpdate": MessageLookupByLibrary.simpleMessage(
       "The profile has been modified. Do you want to disable auto update?",
@@ -1270,7 +1333,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "No traffic info",
     ),
     "profileNodeCount": MessageLookupByLibrary.simpleMessage("Nodes"),
-    "profileNodeCountValue": m52,
+    "profileNodeCountValue": m54,
     "profileNotLoaded": MessageLookupByLibrary.simpleMessage(
       "Shown after switching",
     ),
@@ -1307,7 +1370,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Enter a subscription URL",
     ),
     "profileUsed": MessageLookupByLibrary.simpleMessage("Used"),
-    "profileUsedPercent": m53,
+    "profileUsedPercent": m55,
     "profiles": MessageLookupByLibrary.simpleMessage("Profiles"),
     "profilesSort": MessageLookupByLibrary.simpleMessage("Profiles sort"),
     "project": MessageLookupByLibrary.simpleMessage("Project"),
@@ -1331,7 +1394,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+In"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+Out"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("All"),
-    "proxyChainApplied": m54,
+    "proxyChainApplied": m56,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("Apply"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage(
       "Apply & Leave",
@@ -1340,7 +1403,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Available Nodes",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("Delete Chain"),
-    "proxyChainDeleteConfirm": m55,
+    "proxyChainDeleteConfirm": m57,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Your chain drafts are preserved, but chain groups will not be generated.",
     ),
@@ -1361,8 +1424,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "Multiple nodes form a group with auto failover",
     ),
-    "proxyChainErrBothSides": m56,
-    "proxyChainErrBuiltin": m57,
+    "proxyChainErrBothSides": m58,
+    "proxyChainErrBuiltin": m59,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage(
       "Cycle detected in dialer-proxy path",
     ),
@@ -1372,15 +1435,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "Entry is empty: add at least 1 node",
     ),
-    "proxyChainErrExitDialer": m58,
+    "proxyChainErrExitDialer": m60,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "Exit is empty: add at least 1 node",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "Exit group only supports fallback or select",
     ),
-    "proxyChainErrMissingNode": m59,
-    "proxyChainErrNameConflict": m60,
+    "proxyChainErrMissingNode": m61,
+    "proxyChainErrNameConflict": m62,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "Provider nodes are not allowed under strict DNS mode",
     ),
@@ -1429,7 +1492,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Rule-matched traffic always uses its assigned chain; selecting a chain here only affects default unmatched traffic.",
     ),
     "proxyChainRename": MessageLookupByLibrary.simpleMessage("Rename Chain"),
-    "proxyChainRuleRefWarning": m61,
+    "proxyChainRuleRefWarning": m63,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage(
       "Set as current",
     ),
@@ -1443,11 +1506,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "Leaving now will discard your draft changes.",
     ),
-    "proxyChainUnsavedTitle": m62,
+    "proxyChainUnsavedTitle": m64,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "Entry url-test Parameters",
     ),
-    "proxyChainWarnUdpQuic": m63,
+    "proxyChainWarnUdpQuic": m65,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "Generated YAML Preview",
     ),
@@ -1693,7 +1756,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m64,
+    "secondsCount": m66,
     "sectionMain": MessageLookupByLibrary.simpleMessage("Main"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("Monitor"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("System"),
@@ -1712,10 +1775,14 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m65,
+    "selectedCountTitle": m67,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Service running"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("About QuanClash"),
+    "settingsAccentColor": MessageLookupByLibrary.simpleMessage("Color"),
+    "settingsAccentColorDesc": MessageLookupByLibrary.simpleMessage(
+      "Syncs interface highlights and the QuanClash brand icon in real time",
+    ),
     "settingsAccessMode": MessageLookupByLibrary.simpleMessage("Access mode"),
     "settingsAccessSource": MessageLookupByLibrary.simpleMessage("App source"),
     "settingsBackupLocal": MessageLookupByLibrary.simpleMessage("Local"),
@@ -1723,6 +1790,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsBackupRemote": MessageLookupByLibrary.simpleMessage("WebDAV"),
     "settingsBindDav": MessageLookupByLibrary.simpleMessage("Bind"),
     "settingsCurrentCore": MessageLookupByLibrary.simpleMessage("Current core"),
+    "settingsCustomColor": MessageLookupByLibrary.simpleMessage(
+      "Custom Accent Color",
+    ),
+    "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("Apply"),
+    "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("Reset"),
     "settingsDesc": MessageLookupByLibrary.simpleMessage(
       "Appearance, network, core and data",
     ),
@@ -1763,9 +1835,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsSaveAccess": MessageLookupByLibrary.simpleMessage(
       "Save access control",
     ),
+    "settingsSpatialDepth": MessageLookupByLibrary.simpleMessage(
+      "3D Spatial Depth",
+    ),
+    "settingsSpatialDepthDesc": MessageLookupByLibrary.simpleMessage(
+      "Refractive crystal bevels, ambient glow, and subtle hover parallax",
+    ),
+    "settingsSubAbout": MessageLookupByLibrary.simpleMessage("About QuanClash"),
+    "settingsSubAppearance": MessageLookupByLibrary.simpleMessage("Appearance"),
+    "settingsSubCore": MessageLookupByLibrary.simpleMessage("Core & DNS"),
+    "settingsSubNetwork": MessageLookupByLibrary.simpleMessage("Network & TUN"),
+    "settingsSubSync": MessageLookupByLibrary.simpleMessage("Cloud Sync"),
     "settingsSyncDav": MessageLookupByLibrary.simpleMessage("Sync to remote"),
     "settingsTextScale": MessageLookupByLibrary.simpleMessage("Text size"),
+    "settingsTextScaleLarge": MessageLookupByLibrary.simpleMessage("A+"),
+    "settingsTextScaleSmall": MessageLookupByLibrary.simpleMessage("A-"),
     "settingsThemeColor": MessageLookupByLibrary.simpleMessage("Brand color"),
+    "settingsThemeOled": MessageLookupByLibrary.simpleMessage(
+      "Pure Black OLED",
+    ),
     "show": MessageLookupByLibrary.simpleMessage("Show"),
     "shrink": MessageLookupByLibrary.simpleMessage("Shrink"),
     "silentLaunch": MessageLookupByLibrary.simpleMessage("SilentLaunch"),
@@ -1875,7 +1963,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m66,
+    "urlTip": m68,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
@@ -1895,8 +1983,29 @@ class MessageLookup extends MessageLookupByLibrary {
     "webDAVConfiguration": MessageLookupByLibrary.simpleMessage(
       "WebDAV configuration",
     ),
+    "webRtcModeBlock": MessageLookupByLibrary.simpleMessage("Block"),
+    "webRtcModeOff": MessageLookupByLibrary.simpleMessage("Off"),
+    "webRtcModeProxy": MessageLookupByLibrary.simpleMessage("Proxy"),
+    "webRtcNeedsTunHint": MessageLookupByLibrary.simpleMessage(
+      "Enable TUN (or launch browser via AppFlow) so UDP STUN packets pass through QuanClash",
+    ),
+    "webRtcProtection": MessageLookupByLibrary.simpleMessage(
+      "WebRTC Leak Prevention",
+    ),
+    "webRtcProtectionDesc": MessageLookupByLibrary.simpleMessage(
+      "Intercept browser STUN/TURN UDP probes at the client level without browser extensions (requires TUN or AppFlow)",
+    ),
+    "webRtcStatusBlock": MessageLookupByLibrary.simpleMessage(
+      "STUN/TURN probes strictly rejected (zero WebRTC public IP leak)",
+    ),
+    "webRtcStatusOff": MessageLookupByLibrary.simpleMessage(
+      "WebRTC STUN/TURN traffic is not intercepted",
+    ),
+    "webRtcStatusProxy": MessageLookupByLibrary.simpleMessage(
+      "STUN/TURN routed through active proxy (hides ISP IP while keeping calls working)",
+    ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m67,
+    "yearsAgo": m69,
     "zh_CN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
   };
 }

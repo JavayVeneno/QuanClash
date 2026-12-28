@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/common/log_filter.dart';
 import 'package:quanclash/core/core.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/l10n/l10n.dart';
@@ -21,6 +22,15 @@ class _PreloadedAppsNotifier extends AppFlowAppsNotifier {
 
   @override
   List<AppFlowApp> build() => initial;
+}
+
+class _PreloadedSessionsNotifier extends AppFlowSessionsNotifier {
+  final Map<String, AppFlowSessionState> initial;
+
+  _PreloadedSessionsNotifier(this.initial);
+
+  @override
+  Map<String, AppFlowSessionState> build() => initial;
 }
 
 void main() {
@@ -183,6 +193,142 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('停止应用流'), findsOneWidget);
       expect(find.textContaining('受管子进程树'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'AppFlowView opens coverage details modal from uncovered pill and jumps to filtered app logs',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final backend = _MockAppFlowBackend();
+      when(() => backend.coreProcessPid).thenReturn(1111);
+
+      const app = AppFlowApp(
+        id: 'antigravity',
+        name: 'Antigravity',
+        executablePath: r'C:\Users\Test\Antigravity\Antigravity.exe',
+        targetProxy: '德国-三网优化 2x',
+      );
+      const partialSession = AppFlowSessionState(
+        appId: 'antigravity',
+        sessionId: 'af_test_1',
+        status: AppFlowSessionStatus.partial,
+        activeTargetProxy: '德国-三网优化 2x',
+        rootPid: 211576,
+        rootAlive: true,
+        managedProcessCount: 15,
+        proxiedTcpCount: 115,
+        failedChildCount: 2,
+        uncoveredUdpCount: 0,
+        coverageNote: 'vswhere.exe:child_unsupported_arch',
+        recentEvents: [
+          AppFlowEventRecord(
+            seq: 1,
+            level: 'info',
+            message:
+                'child_enrolled pid=213324 image=language_server.exe mode=remote',
+          ),
+          AppFlowEventRecord(
+            seq: 2,
+            level: 'warning',
+            message:
+                'child_unmanaged pid=214001 image=vswhere.exe reason=child_unsupported_arch (non-x64)',
+          ),
+        ],
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appFlowBackendProvider.overrideWithValue(backend),
+          appFlowAppsProvider.overrideWith(
+            () => _PreloadedAppsNotifier(const [app]),
+          ),
+          appFlowSessionsProvider.overrideWith(
+            () => _PreloadedSessionsNotifier(
+              const {'antigravity': partialSession},
+            ),
+          ),
+          coreStatusProvider.overrideWithBuild(
+            (_, _) => CoreStatus.connected,
+          ),
+          initProvider.overrideWithBuild((_, _) => true),
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1440, 900)),
+          groupsProvider.overrideWithBuild(
+            (_, _) => const [
+              Group(
+                name: 'Proxy',
+                type: GroupType.Selector,
+                hidden: false,
+                now: '德国-三网优化 2x',
+                all: [Proxy(name: '德国-三网优化 2x', type: 'Vmess')],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.delegate.supportedLocales,
+            theme: quanXThemeData(
+              colorScheme: quanXColorScheme(
+                ColorScheme.fromSeed(
+                  seedColor: const Color(defaultPrimaryColor),
+                ),
+              ),
+              pageTransitionsTheme: const PageTransitionsTheme(),
+            ),
+            home: const Scaffold(body: AppFlowView()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pill = find.byKey(const Key('appflow_uncovered_pill'));
+      expect(pill, findsOneWidget);
+      expect(find.text('未覆盖 2'), findsOneWidget);
+
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+
+      // Modal opens showing Fail-Closed explanation, structured event, and reason.
+      expect(find.text('覆盖异常详情'), findsOneWidget);
+      expect(find.textContaining('Fail-Closed'), findsOneWidget);
+      expect(find.text('vswhere.exe'), findsOneWidget);
+      expect(find.text('PID 214001'), findsOneWidget);
+      expect(find.text('child_unsupported_arch'), findsOneWidget);
+
+      // Switch to All events tab -> enrolled child becomes visible.
+      await tester.tap(find.text('全部事件 (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('language_server.exe'), findsOneWidget);
+
+      // Click Open app logs -> updates logFilterProvider, enables openLogs, navigates to logs.
+      await tester.tap(find.text('查看应用日志'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(logFilterProvider),
+        const LogFilterState(
+          category: LogCategory.appFlow,
+          appFlowApp: 'Antigravity',
+        ),
+      );
+      expect(container.read(appSettingProvider).openLogs, isTrue);
+      expect(container.read(currentPageLabelProvider), PageLabel.logs);
     },
   );
 }

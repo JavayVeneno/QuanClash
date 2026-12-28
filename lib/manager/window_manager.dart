@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/common/windows_taskbar_icon.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
@@ -573,16 +574,165 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
 
 class AppIcon extends StatelessWidget {
   final double size;
+  final Color? accentColor;
+  final bool syncTaskbar;
 
-  const AppIcon({super.key, this.size = 18});
+  const AppIcon({
+    super.key,
+    this.size = 18,
+    this.accentColor,
+    this.syncTaskbar = false,
+  });
+
+  ColorFilter _cloudExtractFilter() {
+    // Isolates the authentic pure-white cloud silhouette from `icon.png`.
+    return const ColorFilter.matrix(<double>[
+      0, 0, 0, 0, 255,
+      0, 0, 0, 0, 255,
+      0, 0, 0, 0, 255,
+      0, 1.85, 0, 0, -118,
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/images/icon.png',
-      width: size,
-      height: size,
-      filterQuality: FilterQuality.medium,
+    final targetAccent = accentColor ?? Theme.of(context).colorScheme.primary;
+    if (syncTaskbar) {
+      WindowsTaskbarIconSync.scheduleSync(targetAccent);
+    }
+    final radius = size * 0.2237;
+    final innerClipSize = size * 0.84;
+    final cloudDrawSize = size * 1.15;
+
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: targetAccent),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedColor, child) {
+        final accent = animatedColor ?? targetAccent;
+        final pal = computeMacOsIconPalette(accent);
+
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: const Alignment(-0.72, -1.0),
+              end: const Alignment(0.76, 1.0),
+              colors: [pal.top, pal.mid, pal.bottom],
+              stops: const [0.0, 0.48, 1.0],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: (size * 0.16).clamp(3.0, 12.0),
+                offset: Offset(0, (size * 0.06).clamp(1.0, 4.0)),
+              ),
+              BoxShadow(
+                color: accent.withValues(alpha: 0.22),
+                blurRadius: (size * 0.24).clamp(4.0, 14.0),
+                offset: Offset(0, (size * 0.08).clamp(1.0, 5.0)),
+              ),
+            ],
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.28),
+              width: size >= 24 ? 0.85 : 0.5,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Top-left optical specular bloom (exact macOS recipe)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(-0.44, -0.52),
+                        radius: 0.95,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.28),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Top-right warm/champagne ambient sunlight glint (matches macOS Dock icon)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.84, -0.84),
+                        radius: 0.72,
+                        colors: [
+                          pal.glint,
+                          pal.glint.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Soft depth shadow beneath cloud
+                Transform.translate(
+                  offset: Offset(0, size * 0.03),
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: innerClipSize,
+                      height: innerClipSize,
+                      child: OverflowBox(
+                        maxWidth: cloudDrawSize,
+                        maxHeight: cloudDrawSize,
+                        child: ColorFiltered(
+                          colorFilter: ColorFilter.matrix(<double>[
+                            0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0,
+                            0, 0, 0, 0, 0,
+                            0, pal.luminance > 0.74 ? 0.45 : 0.32, 0, 0, -24,
+                          ]),
+                          child: Image.asset(
+                            'assets/images/icon.png',
+                            width: cloudDrawSize,
+                            height: cloudDrawSize,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Authentic plump pure-white notched cloud silhouette
+                Transform.translate(
+                  offset: Offset(0, size * 0.01),
+                  child: ClipOval(
+                    child: SizedBox(
+                      width: innerClipSize,
+                      height: innerClipSize,
+                      child: OverflowBox(
+                        maxWidth: cloudDrawSize,
+                        maxHeight: cloudDrawSize,
+                        child: ColorFiltered(
+                          colorFilter: _cloudExtractFilter(),
+                          child: Image.asset(
+                            'assets/images/icon.png',
+                            width: cloudDrawSize,
+                            height: cloudDrawSize,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -596,7 +746,7 @@ class _WindowHeaderBrand extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const AppIcon(size: 17),
+        const AppIcon(size: 18, syncTaskbar: true),
         const SizedBox(width: 8),
         Text(
           appName,

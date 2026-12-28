@@ -375,11 +375,15 @@ final appFlowTargetsProvider = Provider<List<AppFlowTargetOption>>((ref) {
 /// and Windows Job Object / hook session.
 class AppFlowSessionsNotifier
     extends Notifier<Map<String, AppFlowSessionState>> {
+  static const int _maxStoredSessionEvents = 200;
+
   Timer? _pollTimer;
   bool _reconciling = false;
   int _sessionCounter = 0;
+  int _syntheticEventSeq = -1;
   final Map<String, int> _lastLoggedEventSeq = {};
   final Map<String, int> _lastUncoveredUdp = {};
+  final Map<String, List<AppFlowEventRecord>> _sessionEvents = {};
 
   String _appLabel(String appId) {
     final app = ref.read(appFlowAppsProvider.notifier).findById(appId);
@@ -395,9 +399,13 @@ class AppFlowSessionsNotifier
     commonPrint.log('[AppFlow][$name] $message', logLevel: level);
   }
 
-  void _flushNativeEvents(String appId, AppFlowNativeSnapshot snap) {
+  List<AppFlowEventRecord> _flushNativeEvents(
+    String appId,
+    AppFlowNativeSnapshot snap,
+  ) {
     final sid = snap.sessionId;
-    if (sid.isEmpty) return;
+    if (sid.isEmpty) return const [];
+    final stored = _sessionEvents.putIfAbsent(sid, () => []);
     var lastSeq = _lastLoggedEventSeq[sid] ?? 0;
     for (final ev in snap.recentEvents) {
       if (ev.seq <= lastSeq || ev.message.isEmpty) continue;
@@ -407,6 +415,13 @@ class AppFlowSessionsNotifier
         _ => LogLevel.info,
       };
       _logEvent(appId, ev.message, level: level);
+      stored.add(
+        AppFlowEventRecord(
+          seq: ev.seq,
+          level: ev.level,
+          message: ev.message,
+        ),
+      );
       lastSeq = ev.seq;
     }
     _lastLoggedEventSeq[sid] = lastSeq;
@@ -414,13 +429,28 @@ class AppFlowSessionsNotifier
     final prevUdp = _lastUncoveredUdp[sid] ?? 0;
     if (snap.uncoveredUdpCount > prevUdp) {
       final delta = snap.uncoveredUdpCount - prevUdp;
-      _logEvent(
-        appId,
-        'uncovered UDP/QUIC +$delta (total=${snap.uncoveredUdpCount})',
-        level: LogLevel.warning,
+      final udpMessage =
+          'uncovered UDP/QUIC +$delta (total=${snap.uncoveredUdpCount})';
+      _logEvent(appId, udpMessage, level: LogLevel.warning);
+      stored.add(
+        AppFlowEventRecord(
+          seq: _syntheticEventSeq--,
+          level: 'warning',
+          message: udpMessage,
+        ),
       );
       _lastUncoveredUdp[sid] = snap.uncoveredUdpCount;
     }
+    if (stored.length > _maxStoredSessionEvents) {
+      stored.removeRange(0, stored.length - _maxStoredSessionEvents);
+    }
+    return List<AppFlowEventRecord>.unmodifiable(stored);
+  }
+
+  void _clearSessionTracking(String sessionId) {
+    _lastLoggedEventSeq.remove(sessionId);
+    _lastUncoveredUdp.remove(sessionId);
+    _sessionEvents.remove(sessionId);
   }
 
   @override
@@ -587,7 +617,8 @@ class AppFlowSessionsNotifier
     if (!startResult.ok) {
       await _safeCloseListener(backend, sessionId);
       final snap = startResult.snapshot;
-      _flushNativeEvents(appId, snap);
+      final events = _flushNativeEvents(appId, snap);
+      _clearSessionTracking(sessionId);
       _logEvent(
         appId,
         'start failed stage=${snap.errorStage} code=${snap.errorCode} (${snap.errorMessage})',
@@ -602,6 +633,7 @@ class AppFlowSessionsNotifier
           errorStage: snap.errorStage,
           errorCode: snap.errorCode,
           errorMessage: snap.errorMessage,
+          recentEvents: events,
         ),
       );
       return;
@@ -613,7 +645,7 @@ class AppFlowSessionsNotifier
       appId,
       'started pid=${snap.rootPid} -> $targetProxy (socks5 ${grant.listenAddr}:${grant.portV4})',
     );
-    _flushNativeEvents(appId, snap);
+    final events = _flushNativeEvents(appId, snap);
     _put(
       AppFlowSessionState(
         appId: appId,
@@ -631,6 +663,7 @@ class AppFlowSessionsNotifier
         startedAt: DateTime.now(),
         coverageNote: snap.coverageNote,
         configEpoch: grant.configEpoch,
+        recentEvents: events,
       ),
     );
   }
@@ -651,8 +684,7 @@ class AppFlowSessionsNotifier
         await backend.stopNativeSession(sessionId);
       } catch (_) {}
       await _safeCloseListener(backend, sessionId);
-      _lastLoggedEventSeq.remove(sessionId);
-      _lastUncoveredUdp.remove(sessionId);
+      _clearSessionTracking(sessionId);
       _logEvent(
         appId,
         'stopped (managed=${current.managedProcessCount}, proxied=${current.proxiedTcpCount})',
@@ -690,6 +722,10 @@ class AppFlowSessionsNotifier
     if (!ref.mounted) return;
     final resetMap = Map<String, AppFlowSessionState>.from(state);
     for (final appId in liveIds) {
+      final sid = resetMap[appId]?.sessionId ?? '';
+      if (sid.isNotEmpty) {
+        _clearSessionTracking(sid);
+      }
       resetMap[appId] = AppFlowSessionState(appId: appId);
     }
     state = Map.unmodifiable(resetMap);
@@ -711,6 +747,9 @@ class AppFlowSessionsNotifier
     if (!ref.mounted) return;
     final updated = Map<String, AppFlowSessionState>.from(state);
     for (final entry in liveEntries) {
+      if (entry.sessionId.isNotEmpty) {
+        _clearSessionTracking(entry.sessionId);
+      }
       updated[entry.appId] = entry.copyWith(
         status: AppFlowSessionStatus.failed,
         rootAlive: false,
@@ -780,8 +819,7 @@ class AppFlowSessionsNotifier
             await backend.stopNativeSession(sid);
           } catch (_) {}
           await _safeCloseListener(backend, sid);
-          _lastLoggedEventSeq.remove(sid);
-          _lastUncoveredUdp.remove(sid);
+          _clearSessionTracking(sid);
           nextState[current.appId] = current.copyWith(
             status: AppFlowSessionStatus.failed,
             rootAlive: false,
@@ -810,14 +848,13 @@ class AppFlowSessionsNotifier
             await backend.stopNativeSession(sid);
           } catch (_) {}
           await _safeCloseListener(backend, sid);
-          _lastLoggedEventSeq.remove(sid);
-          _lastUncoveredUdp.remove(sid);
+          _clearSessionTracking(sid);
           nextState[current.appId] = AppFlowSessionState(appId: current.appId);
           continue;
         }
 
         // 3. Refresh live metrics and coverage status.
-        _flushNativeEvents(current.appId, nativeSnap);
+        final events = _flushNativeEvents(current.appId, nativeSnap);
         nextState[current.appId] = current.copyWith(
           status: _mapNativeStatus(nativeSnap),
           rootPid: nativeSnap.rootPid,
@@ -830,6 +867,7 @@ class AppFlowSessionsNotifier
           failedChildCount: nativeSnap.failedChildCount,
           coverageNote: nativeSnap.coverageNote,
           configEpoch: coreSnap.configEpoch,
+          recentEvents: events,
         );
       }
 

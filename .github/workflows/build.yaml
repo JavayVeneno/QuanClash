@@ -154,11 +154,90 @@ jobs:
           path: ./dist
           overwrite: true
 
+  build-macos-swift:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [ test ]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: amd64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+          cache-dependency-path: core/go.sum
+
+      - name: Test Core (Go)
+        working-directory: core
+        env:
+          CGO_ENABLED: '0'
+        run: go test -tags=with_gvisor .
+
+      - name: Build QuanClashCore (Go)
+        working-directory: core
+        env:
+          GOOS: darwin
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p ../libclash/macos
+          go build -ldflags="-w -s" -tags=with_gvisor -o ../libclash/macos/QuanClashCore .
+
+      - name: Test Native Swift Package
+        working-directory: macos_swift
+        run: swift test
+
+      - name: Build & Package QuanClash.app
+        id: version
+        run: |
+          if [[ "${{ github.ref_name }}" == v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            APP_VERSION="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?).*/\1/p' pubspec.yaml | head -n 1)"
+          fi
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          chmod +x macos_swift/scripts/package_app.sh
+          APP_VERSION="${APP_VERSION}" macos_swift/scripts/package_app.sh release
+
+      - name: Create DMG
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+        run: |
+          mkdir -p dist
+          DMG_NAME="QuanClash-${APP_VERSION}-macos-${{ matrix.arch }}.dmg"
+          for i in 1 2 3 4 5; do
+            if hdiutil create -volname "QuanClash" -srcfolder macos_swift/build/QuanClash.app -ov -format UDZO "dist/${DMG_NAME}"; then
+              exit 0
+            fi
+            echo "hdiutil attempt $i failed (Resource busy), retrying in 4s..."
+            sleep 4
+          done
+          exit 1
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-macos-${{ matrix.arch }}
+          path: dist/*.dmg
+          overwrite: true
+
   upload:
     if: github.event_name == 'push'
     permissions:
       contents: write
-    needs: [ build ]
+    needs: [ build, build-macos-swift ]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -504,7 +504,7 @@ class NetworkListView extends StatelessWidget {
         title: appLocalizations.options,
         items: [
           if (system.isDesktop) const TUNItem(),
-          if (system.isMacOS) const AutoSetSystemDnsItem(),
+          if (system.isWindows || system.isMacOS) const AutoSetSystemDnsItem(),
           const TunStackItem(),
           if (!system.isDesktop) ...[
             const RouteModeItem(),

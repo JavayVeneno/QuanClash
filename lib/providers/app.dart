@@ -31,6 +31,16 @@ class IsMaximized extends _$IsMaximized with AutoDisposeNotifierMixin {
   }
 }
 
+/// 当前选中的设置子页面，供左侧导航栏子菜单与设置主视图同步。
+@Riverpod(keepAlive: true)
+class CurrentSettingsSubPage extends _$CurrentSettingsSubPage
+    with AutoDisposeNotifierMixin<SettingsSubPage> {
+  @override
+  SettingsSubPage build() {
+    return SettingsSubPage.appearance;
+  }
+}
+
 /// 各节点最近一次节点质量探测结果（仅内存，不持久化）。
 ///
 /// 供仪表盘「风险指数」卡片与代理卡片的风险徽标展示；发起探测仍需用户在

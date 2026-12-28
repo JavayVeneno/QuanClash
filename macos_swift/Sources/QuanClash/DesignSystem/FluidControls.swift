@@ -259,42 +259,6 @@ struct FluidRefractiveLens: View {
                 lineWidth: 0.9
             )
         }
-        // 08 Glowing Spotlight Filament Bar
-        .overlay(alignment: spotlightEdge == .top ? .top : .leading) {
-            if spotlightEdge == .top {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                palette.accent.opacity(0.75),
-                                palette.isDark ? Color.white.opacity(0.88) : palette.accent,
-                                palette.accent.opacity(0.75)
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .frame(width: spotlightWidth, height: spotlightHeight)
-                    .shadow(color: palette.accent.opacity(palette.isDark ? 0.90 : 0.55), radius: 5, y: 1.5)
-                    .padding(.top, 1.5)
-            } else {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                palette.accent.opacity(0.78),
-                                palette.isDark ? Color.white.opacity(0.82) : palette.accent,
-                                palette.accent.opacity(0.78)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: spotlightHeight, height: spotlightWidth)
-                    .shadow(color: palette.accent.opacity(palette.isDark ? 0.88 : 0.50), radius: 5, x: 1.5)
-                    .padding(.leading, 2)
-            }
-        }
         .shadow(
             color: palette.isDark ? Color.black.opacity(0.42) : palette.accent.opacity(0.14),
             radius: palette.isDark ? 7 : 6,

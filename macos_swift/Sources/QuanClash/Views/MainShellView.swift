@@ -16,6 +16,9 @@ struct MainShellView: View {
                     .frame(width: 228)
                     .background(
                         ZStack(alignment: .topLeading) {
+                            if let dir = ProcessInfo.processInfo.environment["QUANCLASH_RENDER_PREVIEW_DIR"], !dir.isEmpty {
+                                (p.mode == .oled ? Color(hex: "#08090D") : (p.isDark ? Color(hex: "#141724") : Color(hex: "#F5F6FC")))
+                            }
                             VisualEffectBackdrop(
                                 material: .sidebar,
                                 blendingMode: .behindWindow,

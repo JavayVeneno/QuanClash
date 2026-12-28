@@ -121,9 +121,8 @@ class _TrackerInfoRowState extends State<TrackerInfoRow> {
     final trackerInfo = widget.trackerInfo;
     final quanX = context.quanX;
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
-    final hoverColor = isDark
-        ? DashboardPalette.primary.withValues(alpha: 0.16)
-        : const Color(0xFFF5F3FF);
+    final accent = DashboardPalette.accent(context);
+    final hoverColor = accent.withValues(alpha: isDark ? 0.16 : 0.08);
     final metadata = trackerInfo.metadata;
     final host = metadata.host;
     final ip = metadata.destinationIP;
@@ -622,10 +621,11 @@ class _Capsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = DashboardPalette.accent(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
       decoration: BoxDecoration(
-        color: DashboardPalette.primary.withValues(alpha: 0.10),
+        color: accent.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -633,7 +633,7 @@ class _Capsule extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: context.textTheme.labelSmall?.copyWith(
-          color: DashboardPalette.primary,
+          color: accent,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
         ),
@@ -742,13 +742,14 @@ class _ChainSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quanX = context.quanX;
+    final accent = DashboardPalette.accent(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
-        color: DashboardPalette.primary.withValues(alpha: 0.04),
+        color: accent.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: DashboardPalette.primary.withValues(alpha: 0.10),
+          color: accent.withValues(alpha: 0.10),
         ),
       ),
       child: Column(
@@ -792,16 +793,17 @@ class _ChainTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = DashboardPalette.accent(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: DashboardPalette.primary.withValues(alpha: 0.10),
+        color: accent.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,
         style: context.textTheme.labelSmall?.copyWith(
-          color: DashboardPalette.primary,
+          color: accent,
           fontWeight: FontWeight.w600,
         ),
       ),

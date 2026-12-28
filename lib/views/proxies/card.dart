@@ -193,14 +193,15 @@ class ProxyCard extends ConsumerWidget {
         ? manualProxyName == proxy.name
         : selected;
     final radius = BorderRadius.circular(14);
+    final accent = DashboardPalette.accent(context);
     final borderColor = selected
-        ? DashboardPalette.primary.withValues(alpha: 0.55)
+        ? accent.withValues(alpha: 0.55)
         : isDark
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.06);
     final background = selected
         ? Color.alphaBlend(
-            DashboardPalette.primary.withValues(alpha: 0.06),
+            accent.withValues(alpha: 0.06),
             DashboardPalette.surface(context),
           )
         : DashboardPalette.surface(context);
@@ -300,8 +301,8 @@ class _SelectedMark extends StatelessWidget {
       margin: const EdgeInsets.only(left: 6, top: 1),
       width: 15,
       height: 15,
-      decoration: const BoxDecoration(
-        color: DashboardPalette.primary,
+      decoration: BoxDecoration(
+        color: DashboardPalette.accent(context),
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.check, size: 10, color: Colors.white),
@@ -353,14 +354,15 @@ class ProxyRow extends ConsumerWidget {
         ? manualProxyName == proxy.name
         : selected;
     final radius = BorderRadius.circular(10);
+    final accent = DashboardPalette.accent(context);
     final background = selected
         ? Color.alphaBlend(
-            DashboardPalette.primary.withValues(alpha: 0.06),
+            accent.withValues(alpha: 0.06),
             DashboardPalette.surface(context),
           )
         : DashboardPalette.surface(context);
     final borderColor = selected
-        ? DashboardPalette.primary.withValues(alpha: 0.55)
+        ? accent.withValues(alpha: 0.55)
         : isDark
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.06);
@@ -382,10 +384,10 @@ class ProxyRow extends ConsumerWidget {
           child: Row(
             children: [
               if (showMark) ...[
-                const Icon(
+                Icon(
                   QuanXIcons.check,
                   size: 14,
-                  color: DashboardPalette.primary,
+                  color: accent,
                 ),
                 const SizedBox(width: 6),
               ],

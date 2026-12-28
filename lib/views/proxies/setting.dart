@@ -331,9 +331,9 @@ class ProxiesSettingDialog extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
                 child: Row(
                   children: [
-                    const DashboardIconTile(
+                    DashboardIconTile(
                       icon: QuanXIcons.slidersHorizontal,
-                      color: DashboardPalette.primary,
+                      color: DashboardPalette.accent(context),
                       size: 38,
                     ),
                     const SizedBox(width: 12),

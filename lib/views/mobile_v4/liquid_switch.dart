@@ -144,9 +144,7 @@ class _MobileV4LiquidSwitchState extends State<MobileV4LiquidSwitch>
   @override
   Widget build(BuildContext context) {
     final p = MobileV4Palette.of(context);
-    final onTrackColor = p.isDark
-        ? const Color(0xFF8C73FF)
-        : const Color(0xFF6C5CE7);
+    final onTrackColor = Theme.of(context).colorScheme.primary;
     final offTrackColor = p.isDark
         ? const Color(0x2BFFFFFF)
         : const Color(0xFFDAD9E5);

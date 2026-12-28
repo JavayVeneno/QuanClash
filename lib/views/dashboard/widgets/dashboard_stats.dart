@@ -155,7 +155,7 @@ class DashboardStats extends ConsumerWidget {
         Expanded(
           child: _StatCard(
             icon: QuanXIcons.waypoints,
-            color: DashboardPalette.primary,
+            color: DashboardPalette.accent(context),
             label: appLocalizations.dashboardAvailableNodes,
             value: '${nodeNames.length}',
             caption: '',
@@ -177,9 +177,12 @@ class DashboardStats extends ConsumerWidget {
             icon: QuanXIcons.router,
             iconWidget: activeChain == null
                 ? null
-                : const MobiusIcon(size: 18, color: DashboardPalette.primary),
+                : MobiusIcon(
+                    size: 18,
+                    color: DashboardPalette.accent(context),
+                  ),
             color: activeChain != null
-                ? DashboardPalette.primary
+                ? DashboardPalette.accent(context)
                 : DashboardPalette.green,
             label: activeChain != null
                 ? appLocalizations.proxyChainTitle

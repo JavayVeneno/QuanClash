@@ -108,7 +108,9 @@ class _PageSearchToolbarState extends State<PageSearchToolbar> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: DashboardPalette.primary.withValues(alpha: 0.35),
+                      color: DashboardPalette.accent(
+                        context,
+                      ).withValues(alpha: 0.35),
                     ),
                   ),
                 ),

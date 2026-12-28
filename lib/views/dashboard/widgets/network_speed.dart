@@ -59,7 +59,7 @@ class _NetworkSpeedState extends State<NetworkSpeed> {
                       Expanded(
                         child: DashboardCardTitle(
                           icon: QuanXIcons.gauge,
-                          color: DashboardPalette.primary,
+                          color: DashboardPalette.accent(context),
                           title: appLocalizations.networkSpeed,
                         ),
                       ),
@@ -75,7 +75,7 @@ class _NetworkSpeedState extends State<NetworkSpeed> {
                   Expanded(
                     child: LineChart(
                       gradient: true,
-                      color: DashboardPalette.primary,
+                      color: DashboardPalette.accent(context),
                       points: _getPoints(traffics),
                     ),
                   ),

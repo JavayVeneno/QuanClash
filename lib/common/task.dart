@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/common/dns_config.dart';
+import 'package:quanclash/common/webrtc_config.dart';
 import 'package:quanclash/database/database.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
@@ -253,6 +254,11 @@ Future<RealProfileResult> _makeRealProfileTask(
   if (data.proxyGroups.isNotEmpty) {
     rawConfig['proxy-groups'] = jsonDecode(jsonEncode(data.proxyGroups));
   }
+  rules = prependWebRtcProtectionRules(
+    rules,
+    mode: data.webRtcProtectionMode,
+    proxyTarget: data.webRtcProxyTarget,
+  );
   rawConfig['rules'] = rules;
   final effectiveDns = buildEffectiveDnsConfig(
     profileDns: rawConfig['dns'] as Map?,

@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/common/log_filter.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
@@ -68,10 +70,17 @@ class _LogsViewState extends ConsumerState<LogsView> {
     super.dispose();
   }
 
-  Future<void> _handleExport() async {
+  Future<void> _handleExport(List<Log> visibleLogs, bool isFiltered) async {
     final appLocalizations = context.appLocalizations;
     final res = await globalState.safeRun<bool>(() async {
-      return globalState.container.read(logsProvider.notifier).exportLogs();
+      if (!isFiltered) {
+        return globalState.container.read(logsProvider.notifier).exportLogs();
+      }
+      final logString = await encodeLogsTask(visibleLogs);
+      final tempFilePath = await appPath.tempFilePath;
+      final file = File(tempFilePath);
+      await file.safeWriteAsString(logString);
+      return await picker.saveFileWithPath(utils.logFile, tempFilePath) != null;
     }, title: appLocalizations.exportLogs);
     if (res != true) return;
     globalState.showMessage(
@@ -113,6 +122,9 @@ class _LogsViewState extends ConsumerState<LogsView> {
     final appLocalizations = context.appLocalizations;
     final surface = DashboardPalette.surface(context);
     final quanX = context.quanX;
+    final filter = ref.watch(logFilterProvider);
+    final filterNotifier = ref.read(logFilterProvider.notifier);
+    final configuredApps = ref.watch(appFlowAppsProvider);
     return CommonScaffold(
       hideAppBar: true,
       hideTitle: true,
@@ -121,6 +133,19 @@ class _LogsViewState extends ConsumerState<LogsView> {
       body: ValueListenableBuilder<LogsState>(
         valueListenable: _logsStateNotifier,
         builder: (context, state, _) {
+          final categoryCounts = countLogCategories(state.logs);
+          final appFlowApps = collectAppFlowAppNames(
+            logs: state.logs,
+            configuredAppNames: configuredApps.map((app) => app.name),
+          );
+          final appFlowAppCounts = countAppFlowApps(state.logs);
+          final filteredLogs = filterLogs(
+            logs: state.logs,
+            filter: filter,
+            query: state.query,
+          );
+          final isFiltered =
+              filter.hasActiveFilter || state.query.trim().isNotEmpty;
           return Column(
             children: [
               PageSearchToolbar(
@@ -129,7 +154,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
                 actions: [
                   IconButton(
                     tooltip: appLocalizations.exportLogs,
-                    onPressed: _handleExport,
+                    onPressed: () => _handleExport(filteredLogs, isFiltered),
                     icon: const Icon(QuanXIcons.save),
                   ),
                   IconButton(
@@ -143,10 +168,19 @@ class _LogsViewState extends ConsumerState<LogsView> {
                   ),
                 ],
               ),
+              _LogFilterBar(
+                filter: filter,
+                categoryCounts: categoryCounts,
+                appFlowApps: appFlowApps,
+                appFlowAppCounts: appFlowAppCounts,
+                onSelectCategory: filterNotifier.setCategory,
+                onSelectAppFlowApp: filterNotifier.setAppFlowApp,
+                onSelectLevel: filterNotifier.setLevel,
+              ),
               Divider(height: 1, color: quanX.separator),
               Expanded(
                 child: LogList(
-                  items: state.list,
+                  items: filteredLogs,
                   controller: _scrollController,
                   reverse: true,
                   autoScrollToEnd: state.autoScrollToEnd,
@@ -161,6 +195,239 @@ class _LogsViewState extends ConsumerState<LogsView> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _LogFilterBar extends StatelessWidget {
+  final LogFilterState filter;
+  final Map<LogCategory, int> categoryCounts;
+  final List<String> appFlowApps;
+  final Map<String, int> appFlowAppCounts;
+  final ValueChanged<LogCategory> onSelectCategory;
+  final ValueChanged<String?> onSelectAppFlowApp;
+  final ValueChanged<LogLevel?> onSelectLevel;
+
+  const _LogFilterBar({
+    required this.filter,
+    required this.categoryCounts,
+    required this.appFlowApps,
+    required this.appFlowAppCounts,
+    required this.onSelectCategory,
+    required this.onSelectAppFlowApp,
+    required this.onSelectLevel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final quanX = context.quanX;
+    final showAppFlowApps = filter.category == LogCategory.appFlow;
+    final totalAppFlowCount = categoryCounts[LogCategory.appFlow] ?? 0;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _LogFilterChip(
+                  key: const Key('log_tag_all'),
+                  label: l10n.logTagAll,
+                  count: categoryCounts[LogCategory.all] ?? 0,
+                  selected: filter.category == LogCategory.all,
+                  accent: DashboardPalette.accent(context),
+                  onTap: () => onSelectCategory(LogCategory.all),
+                ),
+                const SizedBox(width: 6),
+                _LogFilterChip(
+                  key: const Key('log_tag_appflow'),
+                  icon: QuanXIcons.split,
+                  label: l10n.logTagAppFlow,
+                  count: totalAppFlowCount,
+                  selected: filter.category == LogCategory.appFlow,
+                  accent: DashboardPalette.accent(context),
+                  onTap: () => onSelectCategory(LogCategory.appFlow),
+                ),
+                const SizedBox(width: 6),
+                _LogFilterChip(
+                  key: const Key('log_tag_core'),
+                  icon: QuanXIcons.cpu,
+                  label: l10n.logTagCore,
+                  count: categoryCounts[LogCategory.core] ?? 0,
+                  selected: filter.category == LogCategory.core,
+                  accent: DashboardPalette.blue,
+                  onTap: () => onSelectCategory(LogCategory.core),
+                ),
+                const SizedBox(width: 6),
+                _LogFilterChip(
+                  key: const Key('log_tag_app'),
+                  icon: QuanXIcons.monitor,
+                  label: l10n.logTagApp,
+                  count: categoryCounts[LogCategory.app] ?? 0,
+                  selected: filter.category == LogCategory.app,
+                  accent: quanX.textSecondary,
+                  onTap: () => onSelectCategory(LogCategory.app),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Container(
+                    width: 1,
+                    height: 16,
+                    color: quanX.separator,
+                  ),
+                ),
+                _LogFilterChip(
+                  key: const Key('log_level_all'),
+                  label: l10n.logFilterAllLevels,
+                  selected: filter.level == null,
+                  accent: quanX.textSecondary,
+                  compact: true,
+                  onTap: () => onSelectLevel(null),
+                ),
+                const SizedBox(width: 6),
+                for (final level in const [
+                  LogLevel.info,
+                  LogLevel.warning,
+                  LogLevel.error,
+                ]) ...[
+                  _LogFilterChip(
+                    key: Key('log_level_${level.name}'),
+                    label: level.name,
+                    selected: filter.level == level,
+                    accent: _levelColor(context, level),
+                    compact: true,
+                    onTap: () => onSelectLevel(level),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+          if (showAppFlowApps) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _LogFilterChip(
+                    key: const Key('log_appflow_app_all'),
+                    label: l10n.logFilterAllApps,
+                    count: totalAppFlowCount,
+                    selected: filter.appFlowApp == null,
+                    accent: DashboardPalette.accent(context),
+                    compact: true,
+                    onTap: () => onSelectAppFlowApp(null),
+                  ),
+                  for (final appName in appFlowApps) ...[
+                    const SizedBox(width: 6),
+                    _LogFilterChip(
+                      key: Key('log_appflow_app_$appName'),
+                      label: appName,
+                      count: appFlowAppCounts[appName.toLowerCase()] ?? 0,
+                      selected:
+                          filter.appFlowApp?.toLowerCase() ==
+                          appName.toLowerCase(),
+                      accent: DashboardPalette.accent(context),
+                      compact: true,
+                      onTap: () => onSelectAppFlowApp(appName),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LogFilterChip extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final int? count;
+  final bool selected;
+  final Color accent;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _LogFilterChip({
+    super.key,
+    this.icon,
+    required this.label,
+    this.count,
+    required this.selected,
+    required this.accent,
+    this.compact = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final quanX = context.quanX;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 9 : 10,
+            vertical: compact ? 4 : 5,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.14)
+                : quanX.surfaceElevated,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected
+                  ? accent.withValues(alpha: 0.36)
+                  : quanX.separator,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: compact ? 11.5 : 12.5,
+                  color: selected ? accent : quanX.textTertiary,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: compact ? 11 : 11.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? accent : quanX.textSecondary,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 5),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'JetBrainsMono',
+                    color: selected
+                        ? accent.withValues(alpha: 0.85)
+                        : quanX.textTertiary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -266,12 +533,14 @@ class _LogRowState extends State<LogRow> {
     final log = widget.log;
     final quanX = context.quanX;
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
-    final hoverColor = isDark
-        ? DashboardPalette.primary.withValues(alpha: 0.16)
-        : const Color(0xFFF5F3FF);
+    final accent = DashboardPalette.accent(context);
+    final hoverColor = accent.withValues(alpha: isDark ? 0.16 : 0.08);
     final levelColor = _levelColor(context, log.logLevel);
-    final payloadColor =
-        log.logLevel.color(context) ?? quanX.textPrimary;
+    final payloadColor = log.logLevel.color(context) ?? quanX.textPrimary;
+    final appFlowApp = extractAppFlowAppName(log.payload);
+    final displayPayload = appFlowApp != null
+        ? stripAppFlowLogPrefix(log.payload)
+        : log.payload;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -291,10 +560,14 @@ class _LogRowState extends State<LogRow> {
             child: Row(
               children: [
                 _LevelPill(label: log.logLevel.name, color: levelColor),
+                if (appFlowApp != null) ...[
+                  const SizedBox(width: 8),
+                  _AppTagPill(label: appFlowApp),
+                ],
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    log.payload,
+                    displayPayload,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.textTheme.bodyMedium?.copyWith(
@@ -341,6 +614,48 @@ class _LogRowState extends State<LogRow> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AppTagPill extends StatelessWidget {
+  final String label;
+
+  const _AppTagPill({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = DashboardPalette.accent(context);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 140),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            QuanXIcons.split,
+            size: 10,
+            color: accent,
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.labelSmall?.copyWith(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -479,13 +794,15 @@ class _LogDetailModal extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: DashboardPalette.primary.withValues(alpha: 0.10),
+                      color: DashboardPalette.accent(
+                        context,
+                      ).withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       log.logLevel.name.toUpperCase(),
                       style: context.textTheme.labelSmall?.copyWith(
-                        color: DashboardPalette.primary,
+                        color: DashboardPalette.accent(context),
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
                       ),

@@ -184,6 +184,12 @@ _NetworkProps _$NetworkPropsFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(_$DnsSafetyModeEnumMap, json['dnsSafetyMode']) ??
           DnsSafetyMode.compatible,
       dnsProxyTarget: json['dnsProxyTarget'] as String? ?? '',
+      webRtcProtectionMode:
+          $enumDecodeNullable(
+            _$WebRtcProtectionModeEnumMap,
+            json['webRtcProtectionMode'],
+          ) ??
+          WebRtcProtectionMode.off,
       autoSpeedTest: json['autoSpeedTest'] as bool? ?? false,
     );
 
@@ -196,6 +202,8 @@ Map<String, dynamic> _$NetworkPropsToJson(_NetworkProps instance) =>
       'appendSystemDns': instance.appendSystemDns,
       'dnsSafetyMode': _$DnsSafetyModeEnumMap[instance.dnsSafetyMode]!,
       'dnsProxyTarget': instance.dnsProxyTarget,
+      'webRtcProtectionMode':
+          _$WebRtcProtectionModeEnumMap[instance.webRtcProtectionMode]!,
       'autoSpeedTest': instance.autoSpeedTest,
     };
 
@@ -208,6 +216,12 @@ const _$DnsSafetyModeEnumMap = {
   DnsSafetyMode.compatible: 'compatible',
   DnsSafetyMode.proxyOnly: 'proxyOnly',
   DnsSafetyMode.custom: 'custom',
+};
+
+const _$WebRtcProtectionModeEnumMap = {
+  WebRtcProtectionMode.off: 'off',
+  WebRtcProtectionMode.proxy: 'proxy',
+  WebRtcProtectionMode.block: 'block',
 };
 
 _ProxiesStyleProps _$ProxiesStylePropsFromJson(Map<String, dynamic> json) =>
@@ -289,6 +303,7 @@ _ThemeProps _$ThemePropsFromJson(Map<String, dynamic> json) => _ThemeProps(
       ) ??
       DynamicSchemeVariant.content,
   pureBlack: json['pureBlack'] as bool? ?? false,
+  spatialDepth: json['spatialDepth'] as bool? ?? true,
   textScale: json['textScale'] == null
       ? const TextScale()
       : TextScale.fromJson(json['textScale'] as Map<String, dynamic>),
@@ -301,6 +316,7 @@ Map<String, dynamic> _$ThemePropsToJson(_ThemeProps instance) =>
       'themeMode': _$ThemeModeEnumMap[instance.themeMode]!,
       'schemeVariant': _$DynamicSchemeVariantEnumMap[instance.schemeVariant]!,
       'pureBlack': instance.pureBlack,
+      'spatialDepth': instance.spatialDepth,
       'textScale': instance.textScale,
     };
 

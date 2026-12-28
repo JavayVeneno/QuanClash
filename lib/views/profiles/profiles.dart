@@ -835,7 +835,7 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
               children: [
                 _Badge(
                   label: l10n.profileNew,
-                  color: DashboardPalette.primary,
+                  color: DashboardPalette.accent(context),
                 ),
               ],
             ),
@@ -886,7 +886,7 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
                     _Badge(
                       label: typeLabel,
                       color: isUrl
-                          ? DashboardPalette.primary
+                          ? DashboardPalette.accent(context)
                           : DashboardPalette.blue,
                     ),
                     _Badge(
@@ -976,13 +976,13 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          color: DashboardPalette.primary.withValues(alpha: 0.08),
+          color: DashboardPalette.accent(context).withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(13),
         ),
-        child: const Icon(
+        child: Icon(
           QuanXIcons.fileText,
           size: 24,
-          color: DashboardPalette.primary,
+          color: DashboardPalette.accent(context),
         ),
       );
       final info = Column(
@@ -1216,7 +1216,7 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
     final tiles = <Widget>[
       _StatTile(
         icon: QuanXIcons.globe,
-        color: DashboardPalette.primary,
+        color: DashboardPalette.accent(context),
         label: l10n.profileNodeCount,
         value: data.nodeCount?.toString() ?? '—',
       ),
@@ -1713,7 +1713,7 @@ class _ProfileEditFormState extends State<_ProfileEditForm> {
               FilledButton(
                 onPressed: _saving ? null : _handleSave,
                 style: FilledButton.styleFrom(
-                  backgroundColor: DashboardPalette.primary,
+                  backgroundColor: DashboardPalette.accent(context),
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1758,7 +1758,7 @@ class _ProfileEditFormState extends State<_ProfileEditForm> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(
-          color: DashboardPalette.primary.withValues(alpha: 0.55),
+          color: DashboardPalette.accent(context).withValues(alpha: 0.55),
         ),
       ),
     );
@@ -1864,8 +1864,10 @@ class _RemainingRing extends StatelessWidget {
               value: value,
               strokeWidth: 7,
               strokeCap: StrokeCap.round,
-              backgroundColor: DashboardPalette.primary.withValues(alpha: 0.10),
-              color: DashboardPalette.primary,
+              backgroundColor: DashboardPalette.accent(
+                context,
+              ).withValues(alpha: 0.10),
+              color: DashboardPalette.accent(context),
             ),
           ),
           Column(
@@ -1933,13 +1935,14 @@ class _UsageOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quanX = context.quanX;
+    final accent = DashboardPalette.accent(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: DashboardPalette.primary.withValues(alpha: 0.045),
+        color: accent.withValues(alpha: 0.045),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: DashboardPalette.primary.withValues(alpha: 0.10),
+          color: accent.withValues(alpha: 0.10),
         ),
       ),
       child: Column(
@@ -1961,7 +1964,7 @@ class _UsageOverview extends StatelessWidget {
                 style: context.textTheme.labelSmall?.copyWith(
                   fontFamily: 'JetBrainsMono',
                   fontWeight: FontWeight.w600,
-                  color: DashboardPalette.primary,
+                  color: accent,
                 ),
               ),
             ],
@@ -1972,8 +1975,8 @@ class _UsageOverview extends StatelessWidget {
             child: LinearProgressIndicator(
               value: (usedPercent / 100).clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: DashboardPalette.primary.withValues(alpha: 0.10),
-              color: DashboardPalette.primary,
+              backgroundColor: accent.withValues(alpha: 0.10),
+              color: accent,
             ),
           ),
           const SizedBox(height: 7),
@@ -2151,7 +2154,7 @@ class _SourceStrip extends StatelessWidget {
         children: [
           DashboardIconTile(
             icon: icon,
-            color: DashboardPalette.primary,
+            color: DashboardPalette.accent(context),
             size: 26,
           ),
           const SizedBox(width: 8),
@@ -2217,11 +2220,12 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quanX = context.quanX;
+    final accent = DashboardPalette.accent(context);
     final (background, foreground) = switch (kind) {
-      _ActionKind.primary => (DashboardPalette.primary, Colors.white),
+      _ActionKind.primary => (accent, Colors.white),
       _ActionKind.soft => (
-        DashboardPalette.primary.withValues(alpha: 0.10),
-        DashboardPalette.primary,
+        accent.withValues(alpha: 0.10),
+        accent,
       ),
       _ActionKind.ghost => (quanX.surfaceElevated, quanX.textSecondary),
     };

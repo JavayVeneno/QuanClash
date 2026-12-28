@@ -239,6 +239,21 @@ enum DnsSafetyMode {
   custom,
 }
 
+/// Client-level WebRTC leak protection policy.
+enum WebRtcProtectionMode {
+  /// Do not intercept or alter WebRTC STUN/TURN traffic.
+  off,
+
+  /// Route WebRTC STUN/TURN traffic through the active proxy node/group.
+  proxy,
+
+  /// Strictly block WebRTC STUN/TURN probes so zero public IP leaks occur.
+  block,
+}
+
+/// Desktop Settings sub-menu sections aligned with the macOS native client.
+enum SettingsSubPage { appearance, network, core, sync, about }
+
 enum ActionMethod {
   message,
   initClash,

@@ -20,7 +20,12 @@ on:
       version:
         description: 'Release version label for DMG filename (without leading v)'
         required: false
-        default: '0.1.0'
+        default: '0.1.1'
+      render_previews:
+        description: 'Render mocked SwiftUI preview PNGs on arm64'
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   build-native-macos:
@@ -66,14 +71,33 @@ jobs:
         working-directory: macos_swift
         run: swift test
 
+      - name: Render Mocked Preview PNGs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.render_previews == true && matrix.arch == 'arm64' }}
+        working-directory: macos_swift
+        env:
+          QUANCLASH_RENDER_PREVIEW_DIR: ${{ github.workspace }}/macos_swift/preview-out
+        run: |
+          mkdir -p "$QUANCLASH_RENDER_PREVIEW_DIR"
+          swift test --filter PreviewSnapshotTests
+
+      - name: Upload Preview Frames
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.render_previews == true && matrix.arch == 'arm64' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-preview-frames
+          path: macos_swift/preview-out/*.png
+          overwrite: true
+
       - name: Build & Package QuanClash.app
+        env:
+          APP_VERSION: ${{ inputs.version || '0.1.1' }}
         run: |
           chmod +x macos_swift/scripts/package_app.sh
-          macos_swift/scripts/package_app.sh release
+          APP_VERSION="${APP_VERSION}" macos_swift/scripts/package_app.sh release
 
       - name: Create DMG
         env:
-          APP_VERSION: ${{ inputs.version || '0.1.0' }}
+          APP_VERSION: ${{ inputs.version || '0.1.1' }}
         run: |
           mkdir -p dist
           DMG_NAME="QuanClash-${APP_VERSION}-macos-${{ matrix.arch }}.dmg"

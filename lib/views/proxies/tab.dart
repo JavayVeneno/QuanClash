@@ -198,12 +198,14 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 indicator: BoxDecoration(
-                  color: DashboardPalette.primary.withValues(alpha: 0.12),
+                  color: DashboardPalette.accent(
+                    context,
+                  ).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicatorPadding: EdgeInsets.zero,
-                labelColor: DashboardPalette.primary,
+                labelColor: DashboardPalette.accent(context),
                 unselectedLabelColor: quanX.textSecondary,
                 labelStyle: const TextStyle(
                   fontSize: 13,
@@ -755,9 +757,10 @@ class _SectionNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quanX = context.quanX;
+    final accent = DashboardPalette.accent(context);
     return Material(
       color: selected
-          ? DashboardPalette.primary.withValues(alpha: 0.10)
+          ? accent.withValues(alpha: 0.10)
           : Colors.transparent,
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
@@ -773,9 +776,7 @@ class _SectionNavItem extends StatelessWidget {
             style: context.textTheme.labelSmall?.copyWith(
               fontSize: 9.5,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected
-                  ? DashboardPalette.primary
-                  : quanX.textTertiary,
+              color: selected ? accent : quanX.textTertiary,
             ),
           ),
         ),
@@ -868,19 +869,19 @@ class _ProxySectionHeader extends StatelessWidget {
   final bool expanded;
   final VoidCallback? onToggle;
 
-  (IconData, Color) get _icon {
+  (IconData, Color) _icon(BuildContext context) {
     return switch (section.id) {
       'recent' => (QuanXIcons.clock, DashboardPalette.blue),
       'frequent' => (QuanXIcons.star, DashboardPalette.orange),
       'provider-info' => (QuanXIcons.info, DashboardPalette.purple),
-      _ => (QuanXIcons.globe, DashboardPalette.primary),
+      _ => (QuanXIcons.globe, DashboardPalette.accent(context)),
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final quanX = context.quanX;
-    final (icon, color) = _icon;
+    final (icon, color) = _icon(context);
     final flag = section.flag;
     final title = section.title ?? '';
     return Padding(

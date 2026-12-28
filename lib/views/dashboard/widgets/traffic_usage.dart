@@ -64,7 +64,7 @@ class TrafficUsage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    const primaryColor = DashboardPalette.primary;
+    final primaryColor = DashboardPalette.accent(context);
     const secondaryColor = DashboardPalette.blue;
     return SizedBox(
       height: getWidgetHeight(2),
@@ -130,7 +130,7 @@ class TrafficUsage extends StatelessWidget {
                   const SizedBox(height: 8),
                   _buildTrafficDataItem(
                     context,
-                    const Icon(
+                    Icon(
                       QuanXIcons.arrowUp,
                       color: primaryColor,
                       size: 14,
