@@ -437,9 +437,9 @@ class _NodeQualityDialogState extends ConsumerState<NodeQualityDialog> {
       padding: const EdgeInsets.fromLTRB(20, 18, 12, 16),
       child: Row(
         children: [
-          const DashboardIconTile(
+          DashboardIconTile(
             icon: QuanXIcons.shield,
-            color: DashboardPalette.primary,
+            color: DashboardPalette.accent(context),
             size: 38,
           ),
           const SizedBox(width: 12),
@@ -481,7 +481,7 @@ class _NodeQualityDialogState extends ConsumerState<NodeQualityDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: DashboardPalette.primary.withValues(alpha: 0.06),
+        color: DashboardPalette.accent(context).withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
@@ -560,7 +560,7 @@ class _NodeQualityDialogState extends ConsumerState<NodeQualityDialog> {
             key: const ValueKey('node-quality-run'),
             onPressed: _loading || !_available ? null : _run,
             style: FilledButton.styleFrom(
-              backgroundColor: DashboardPalette.primary,
+              backgroundColor: DashboardPalette.accent(context),
               foregroundColor: Colors.white,
               minimumSize: const Size(0, 38),
               padding: const EdgeInsets.symmetric(horizontal: 18),

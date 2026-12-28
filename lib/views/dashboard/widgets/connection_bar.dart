@@ -135,7 +135,7 @@ class ConnectionHeroSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final quanX = context.quanX;
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
-    const primary = DashboardPalette.primary;
+    final primary = DashboardPalette.accent(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -202,7 +202,7 @@ class ConnectionHeroSurface extends StatelessWidget {
             height: 88,
             child: CustomPaint(
               painter: _HeroNetworkPainter(
-                color: DashboardPalette.primary,
+                color: DashboardPalette.accent(context),
                 guideColor: quanX.textTertiary,
               ),
             ),
@@ -369,7 +369,9 @@ class _ActionButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 38),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        backgroundColor: isStart ? quanX.accent : DashboardPalette.primary,
+        backgroundColor: isStart
+            ? quanX.accent
+            : DashboardPalette.accent(context),
         foregroundColor: isStart ? quanX.onAccent : Colors.white,
         shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(QuanXRadius.control)),

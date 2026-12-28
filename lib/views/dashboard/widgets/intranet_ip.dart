@@ -22,7 +22,7 @@ class IntranetIP extends StatelessWidget {
           children: [
             DashboardCardTitle(
               icon: QuanXIcons.monitorSmartphone,
-              color: DashboardPalette.primary,
+              color: DashboardPalette.accent(context),
               title: appLocalizations.intranetIP,
             ),
             const Spacer(),

@@ -8,6 +8,110 @@ import 'package:quanclash/models/clash_config.dart';
 
 const systemDnsNameserver = 'system://';
 
+/// Overseas IP-literal encrypted resolvers used when strict proxy-only mode
+/// strips all domestic public DNS resolvers from `nameserver` and no
+/// non-domestic `fallback` resolvers remain.
+const proxyOnlyFallbackResolvers = [
+  'https://1.1.1.1/dns-query',
+  'https://8.8.8.8/dns-query',
+];
+
+const _domesticPublicDnsHosts = {
+  'alidns.com',
+  'doh.pub',
+  'dot.pub',
+  'dns.pub',
+  'dnspod.cn',
+  'doh.360.cn',
+  'dot.360.cn',
+  'dns.360.cn',
+  'onedns.net',
+  'dns.rubyfish.cn',
+  'dns.tuna.tsinghua.edu.cn',
+  'dns.ustc.edu.cn',
+};
+
+const _domesticPublicDnsIps = {
+  // AliDNS
+  '223.5.5.5',
+  '223.6.6.6',
+  '2400:3200::1',
+  '2400:3200:baba::1',
+  // Tencent DNSPod
+  '119.29.29.29',
+  '119.28.28.28',
+  '1.12.12.12',
+  '120.53.53.53',
+  '2402:4e00::',
+  '2402:4e00:1::',
+  // 114DNS
+  '114.114.114.114',
+  '114.114.115.115',
+  '114.114.114.119',
+  '114.114.115.119',
+  '114.114.114.110',
+  '114.114.115.110',
+  // Baidu Public DNS
+  '180.76.76.76',
+  '2400:da00::6666',
+  // ByteDance / Volcengine TrafficRoute
+  '180.184.1.1',
+  '180.184.2.2',
+  // CNNIC SDNS
+  '1.2.4.8',
+  '210.2.4.8',
+  // 360 Public DNS
+  '101.226.4.6',
+  '218.30.118.6',
+  '123.125.81.6',
+  '140.207.198.6',
+  // OneDNS
+  '117.50.10.10',
+  '117.50.20.20',
+  '117.50.11.11',
+  '117.50.22.22',
+  '52.80.66.66',
+  '52.80.52.52',
+  // USTC
+  '202.38.64.1',
+  '202.141.162.123',
+  '202.141.176.93',
+};
+
+/// Whether [raw] points to a known mainland China public DNS resolver.
+///
+/// Routing ordinary DNS queries through a proxy to a domestic public DNS server
+/// still causes that domestic server to query authoritative DNS from mainland
+/// China egress IPs, triggering DNS leak alerts. Bootstrap resolvers
+/// (`default-nameserver`, `proxy-server-nameserver`) are unaffected because
+/// they only resolve proxy or resolver hostnames directly.
+bool isDomesticPublicDnsResolver(String raw) {
+  final uri = _serverUri(raw);
+  if (uri == null || !_isOrdinaryResolver(uri)) {
+    return false;
+  }
+  final rawHost = uri.host.trim().toLowerCase();
+  if (rawHost.isEmpty) {
+    return false;
+  }
+  final ip = InternetAddress.tryParse(rawHost);
+  if (ip != null) {
+    final canonical = InternetAddress.fromRawAddress(
+      ip.rawAddress,
+    ).address.toLowerCase();
+    return _domesticPublicDnsIps.contains(canonical);
+  }
+  final host = rawHost.endsWith('.')
+      ? rawHost.substring(0, rawHost.length - 1)
+      : rawHost;
+  for (final suffix in _domesticPublicDnsHosts) {
+    if (host == suffix || host.endsWith('.$suffix')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Returns [raw] as an IP literal host, or null when it is not one.
 ///
 /// Accepts a bare address (`8.8.8.8`) and a resolver URI (`udp://8.8.8.8`).
@@ -374,8 +478,110 @@ void _applyProxyOnly(
       _checkBootstrap('proxy-server-nameserver-policy', servers, errors);
     }
   }
+  if (errors.isEmpty) {
+    _replaceDomesticResolversInProxyOnly(dns, target, warnings);
+  }
   warnings.add('dns-explicit-bootstrap-direct');
   warnings.add('configuration-only-not-a-leak-test');
+}
+
+void _replaceDomesticResolversInProxyOnly(
+  Map<String, dynamic> dns,
+  String target,
+  List<String> warnings,
+) {
+  var replaced = false;
+
+  final rawNameservers = List<String>.from(dns['nameserver'] as List);
+  final nonDomesticNameservers = [
+    for (final value in rawNameservers)
+      if (!isDomesticPublicDnsResolver(value)) value,
+  ];
+  if (nonDomesticNameservers.length != rawNameservers.length) {
+    replaced = true;
+  }
+
+  List<String>? nonDomesticFallbacks;
+  if (dns.containsKey('fallback')) {
+    final rawFallbacks = List<String>.from(dns['fallback'] as List);
+    nonDomesticFallbacks = [
+      for (final value in rawFallbacks)
+        if (!isDomesticPublicDnsResolver(value)) value,
+    ];
+    if (nonDomesticFallbacks.length != rawFallbacks.length) {
+      replaced = true;
+    }
+  }
+
+  if (nonDomesticNameservers.isEmpty) {
+    if (nonDomesticFallbacks != null && nonDomesticFallbacks.isNotEmpty) {
+      dns['nameserver'] = nonDomesticFallbacks;
+      dns.remove('fallback');
+    } else {
+      final pinErrors = <String>[];
+      dns['nameserver'] = [
+        for (final value in proxyOnlyFallbackResolvers)
+          _pinServer('nameserver', value, target, pinErrors),
+      ];
+      if (dns.containsKey('fallback') &&
+          (nonDomesticFallbacks == null || nonDomesticFallbacks.isEmpty)) {
+        dns.remove('fallback');
+      }
+    }
+  } else {
+    dns['nameserver'] = nonDomesticNameservers;
+    if (nonDomesticFallbacks != null) {
+      if (nonDomesticFallbacks.isEmpty &&
+          (dns['fallback'] as List).isNotEmpty) {
+        dns.remove('fallback');
+      } else {
+        dns['fallback'] = nonDomesticFallbacks;
+      }
+    }
+  }
+
+  if (dns.containsKey('direct-nameserver')) {
+    final rawDirect = List<String>.from(dns['direct-nameserver'] as List);
+    final nonDomesticDirect = [
+      for (final value in rawDirect)
+        if (!isDomesticPublicDnsResolver(value)) value,
+    ];
+    if (nonDomesticDirect.length != rawDirect.length) {
+      replaced = true;
+      if (nonDomesticDirect.isEmpty) {
+        dns.remove('direct-nameserver');
+      } else {
+        dns['direct-nameserver'] = nonDomesticDirect;
+      }
+    }
+  }
+
+  final policy = dns['nameserver-policy'];
+  if (policy is Map) {
+    final filteredPolicy = <Object?, List<String>>{};
+    var policyChanged = false;
+    for (final entry in policy.entries) {
+      final rawValues = List<String>.from(entry.value as List);
+      final kept = [
+        for (final value in rawValues)
+          if (!isDomesticPublicDnsResolver(value)) value,
+      ];
+      if (kept.length != rawValues.length) {
+        policyChanged = true;
+      }
+      if (kept.isNotEmpty || rawValues.isEmpty) {
+        filteredPolicy[entry.key] = kept;
+      }
+    }
+    if (policyChanged) {
+      replaced = true;
+      dns['nameserver-policy'] = filteredPolicy;
+    }
+  }
+
+  if (replaced) {
+    warnings.add('dns-domestic-resolvers-replaced');
+  }
 }
 
 String _pinServer(

@@ -136,25 +136,33 @@ extension GlassContextExtension on BuildContext {
 
   /// 纯黑模式(由主题作用域注入,默认关闭)。
   bool get glassPlain => GlassScope.of(this)?.plain ?? false;
+
+  /// 3D 景深效果(由主题作用域注入,默认开启)。
+  bool get glassSpatialDepth => GlassScope.of(this)?.spatialDepth ?? true;
 }
 
-/// 让纯黑模式能关闭氛围色斑,同时不影响其他玻璃表现。
+/// 让纯黑模式与 3D 景深状态能跨页面共享。
 class GlassScope extends InheritedWidget {
-  const GlassScope({super.key, required this.plain, required super.child});
+  const GlassScope({
+    super.key,
+    required this.plain,
+    this.spatialDepth = true,
+    required super.child,
+  });
 
   final bool plain;
+  final bool spatialDepth;
 
   static GlassScope? of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<GlassScope>();
   }
 
   @override
-  bool updateShouldNotify(GlassScope oldWidget) => plain != oldWidget.plain;
+  bool updateShouldNotify(GlassScope oldWidget) =>
+      plain != oldWidget.plain || spatialDepth != oldWidget.spatialDepth;
 }
 
-/// 应用背景:设计稿的纯色底(浅色为浅灰,深色为近黑)。
-///
-/// 之前这里是渐变 + 柔光色斑,为了让整体更接近设计稿,改为纯色底。
+/// 应用全局空间背景：开启 3D 景深时叠加细腻的强调色环境柔光。
 class GlassBackdrop extends StatelessWidget {
   const GlassBackdrop({super.key, this.child});
 
@@ -163,10 +171,54 @@ class GlassBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final spatialDepth = context.glassSpatialDepth && !context.glassPlain;
+    final accent = colorScheme.primary;
+    final primaryOpacity = spatialDepth
+        ? (isDark ? 0.20 : 0.13)
+        : (isDark ? 0.06 : 0.035);
+    final secondaryOpacity = spatialDepth
+        ? (isDark ? 0.13 : 0.08)
+        : (isDark ? 0.03 : 0.015);
+
     return Stack(
       fit: StackFit.expand,
       children: [
         ColoredBox(color: colorScheme.surface),
+        if (!context.glassPlain)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.72, -0.84),
+                    radius: 1.15,
+                    colors: [
+                      accent.withValues(alpha: primaryOpacity),
+                      accent.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (!context.glassPlain)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.78, 0.76),
+                    radius: 1.05,
+                    colors: [
+                      accent.withValues(alpha: secondaryOpacity),
+                      accent.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ?child,
       ],
     );

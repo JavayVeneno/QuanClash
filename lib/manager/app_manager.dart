@@ -6,6 +6,7 @@ import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
+import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -183,6 +184,7 @@ class _AppTopNavContainerState extends ConsumerState<AppTopNavContainer> {
         ref.read(sideWidthProvider.notifier).value = targetWidth;
       }
     });
+    final currentSettingsSubPage = ref.watch(currentSettingsSubPageProvider);
     // 根结构保持 Row + 固定槽位，最大化切换时只替换槽位内容，
     // 避免把带 GlobalKey 的页面子树在 Column/Row 之间重新挂载。
     return Row(
@@ -191,8 +193,13 @@ class _AppTopNavContainerState extends ConsumerState<AppTopNavContainer> {
           _SideNavBar(
             items: navigationItems,
             currentIndex: currentIndex,
+            currentSettingsSubPage: currentSettingsSubPage,
             onSelected: (index) {
               _handleToPage(navigationItems[index].label);
+            },
+            onSelectSettingsSubPage: (subPage) {
+              ref.read(currentSettingsSubPageProvider.notifier).value = subPage;
+              _handleToPage(PageLabel.settings);
             },
           )
         else
@@ -219,21 +226,41 @@ class _AppTopNavContainerState extends ConsumerState<AppTopNavContainer> {
   }
 }
 
-const _sideNavWidth = 208.0;
+const _sideNavWidth = 216.0;
 
-/// 导航选中态使用设计稿的靛蓝，避免跟随动态取色偏离设计令牌。
-const _navAccent = Color(0xFF6C5CE7);
-
-class _SideNavBar extends StatelessWidget {
+class _SideNavBar extends StatefulWidget {
   final List<NavigationItem> items;
   final int currentIndex;
+  final SettingsSubPage currentSettingsSubPage;
   final ValueChanged<int> onSelected;
+  final ValueChanged<SettingsSubPage> onSelectSettingsSubPage;
 
   const _SideNavBar({
     required this.items,
     required this.currentIndex,
+    required this.currentSettingsSubPage,
     required this.onSelected,
+    required this.onSelectSettingsSubPage,
   });
+
+  @override
+  State<_SideNavBar> createState() => _SideNavBarState();
+}
+
+class _SideNavBarState extends State<_SideNavBar> {
+  bool _settingsExpanded = true;
+
+  @override
+  void didUpdateWidget(covariant _SideNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final isSettingsActive =
+        widget.currentIndex >= 0 &&
+        widget.currentIndex < widget.items.length &&
+        widget.items[widget.currentIndex].label == PageLabel.settings;
+    if (isSettingsActive && !_settingsExpanded) {
+      _settingsExpanded = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -276,11 +303,22 @@ class _SideNavBar extends StatelessWidget {
     };
   }
 
+  List<(SettingsSubPage, String)> _settingsSubItems(BuildContext context) {
+    final l10n = context.appLocalizations;
+    return [
+      (SettingsSubPage.appearance, l10n.settingsSubAppearance),
+      (SettingsSubPage.network, l10n.settingsSubNetwork),
+      (SettingsSubPage.core, l10n.settingsSubCore),
+      (SettingsSubPage.sync, l10n.settingsSubSync),
+      (SettingsSubPage.about, l10n.settingsSubAbout),
+    ];
+  }
+
   List<Widget> _buildItems(BuildContext context) {
     final children = <Widget>[];
     String? currentSection;
-    for (int i = 0; i < items.length; i++) {
-      final item = items[i];
+    for (int i = 0; i < widget.items.length; i++) {
+      final item = widget.items[i];
       final section = _sectionOf(context, item.label);
       if (section != currentSection) {
         if (currentSection != null) {
@@ -301,16 +339,73 @@ class _SideNavBar extends StatelessWidget {
         );
         currentSection = section;
       }
-      children.add(
-        _SideNavItem(
-          icon: item.icon,
-          label: Intl.message(item.label.name),
-          selected: i == currentIndex,
-          onPressed: () {
-            onSelected(i);
-          },
-        ),
-      );
+      final isSelected = i == widget.currentIndex;
+      if (item.label == PageLabel.settings) {
+        children.add(
+          _SideNavItem(
+            icon: item.icon,
+            label: Intl.message(item.label.name),
+            selected: isSelected,
+            trailing: AnimatedRotation(
+              turns: _settingsExpanded ? 0.0 : -0.25,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                QuanXIcons.chevronDown,
+                size: 14,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : context.quanX.textTertiary,
+              ),
+            ),
+            onPressed: () {
+              if (isSelected) {
+                setState(() => _settingsExpanded = !_settingsExpanded);
+              } else {
+                setState(() => _settingsExpanded = true);
+                widget.onSelected(i);
+              }
+            },
+          ),
+        );
+        children.add(
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 200),
+            sizeCurve: Curves.easeOutCubic,
+            crossFadeState: _settingsExpanded
+                ? CrossFadeState.showFirst
+                : CrossFadeState.showSecond,
+            firstChild: Padding(
+              padding: const EdgeInsets.only(left: 16, top: 2, bottom: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (subPage, subLabel) in _settingsSubItems(context))
+                    _SideNavSubItem(
+                      key: ValueKey('side-settings-${subPage.name}'),
+                      label: subLabel,
+                      selected:
+                          isSelected && widget.currentSettingsSubPage == subPage,
+                      onPressed: () => widget.onSelectSettingsSubPage(subPage),
+                    ),
+                ],
+              ),
+            ),
+            secondChild: const SizedBox.shrink(),
+          ),
+        );
+      } else {
+        children.add(
+          _SideNavItem(
+            icon: item.icon,
+            label: Intl.message(item.label.name),
+            selected: isSelected,
+            onPressed: () {
+              widget.onSelected(i);
+            },
+          ),
+        );
+      }
     }
     return children;
   }
@@ -344,6 +439,7 @@ class _SideNavItem extends StatelessWidget {
   final Widget icon;
   final String label;
   final bool selected;
+  final Widget? trailing;
   final VoidCallback onPressed;
 
   const _SideNavItem({
@@ -351,20 +447,18 @@ class _SideNavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onPressed,
+    this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final foreground = selected
-        ? _navAccent
-        : colorScheme.onSurfaceVariant;
+    final accent = colorScheme.primary;
+    final foreground = selected ? accent : colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected
-            ? _navAccent.withValues(alpha: 0.10)
-            : Colors.transparent,
+        color: selected ? accent.withValues(alpha: 0.10) : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onPressed,
@@ -392,6 +486,77 @@ class _SideNavItem extends StatelessWidget {
                       ),
                     ),
                   ),
+                  ?trailing,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideNavSubItem extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  const _SideNavSubItem({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    final accent = colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: selected ? accent.withValues(alpha: 0.10) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          hoverColor: colorScheme.onSurface.withValues(alpha: 0.05),
+          child: SizedBox(
+            height: 34,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected
+                            ? accent
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.45),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -415,105 +580,16 @@ class _TopNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = context.glass;
-    return Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: glass.tintStrong,
-            border: Border(
-              bottom: BorderSide(color: glass.divider),
-            ),
+    return LiquidGlassTopNavBar(
+      items: [
+        for (final item in items)
+          LiquidNavTabItem(
+            icon: item.icon,
+            label: Intl.message(item.label.name),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (int i = 0; i < items.length; i++)
-                  _TopNavItem(
-                    icon: items[i].icon,
-                    label: Intl.message(items[i].label.name),
-                    selected: i == currentIndex,
-                    onPressed: () {
-                      onSelected(i);
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-  }
-}
-
-class _TopNavItem extends StatelessWidget {
-  final Widget icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  const _TopNavItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(right: 2),
-      child: Tooltip(
-        message: label,
-        waitDuration: const Duration(milliseconds: 400),
-        child: Material(
-          color: selected
-              ? _navAccent.withValues(alpha: 0.15)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: colorScheme.onSurface.opacity10,
-            child: SizedBox(
-              width: 112,
-              height: 30,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    IconTheme(
-                      data: IconThemeData(
-                        size: 16,
-                        color: selected
-                            ? _navAccent
-                            : context.quanX.textSecondary,
-                      ),
-                      child: icon,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.bodySmall?.copyWith(
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: selected
-                              ? _navAccent
-                              : context.quanX.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      ],
+      currentIndex: currentIndex,
+      onSelected: onSelected,
     );
   }
 }

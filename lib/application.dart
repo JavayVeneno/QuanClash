@@ -194,6 +194,7 @@ class ApplicationState extends ConsumerState<Application> {
             return AppEnvManager(
               child: GlassScope(
                 plain: themeProps.pureBlack,
+                spatialDepth: themeProps.spatialDepth,
                 child: GlassBackdrop(
                   child: _buildApp(
                     child: _buildPlatformState(

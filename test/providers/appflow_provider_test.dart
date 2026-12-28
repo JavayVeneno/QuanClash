@@ -277,7 +277,7 @@ void main() {
       expect(afterRootExit.rootAlive, isFalse);
       expect(afterRootExit.managedProcessCount, 2);
 
-      // Unmanaged child failure -> transitions to partial coverage.
+      // Unmanaged child failure -> transitions to partial coverage and retains events.
       when(() => backend.getAllNativeSessions()).thenAnswer(
         (_) async => [
           AppFlowNativeSnapshot(
@@ -289,7 +289,20 @@ void main() {
             proxiedTcpCount: 45,
             failedChildCount: 1,
             uncoveredUdpCount: 2,
-            coverageNote: 'child_unsupported_arch',
+            coverageNote: 'vswhere.exe:child_unsupported_arch',
+            recentEvents: const [
+              AppFlowDiagnosticEvent(
+                seq: 1,
+                level: 'info',
+                message: 'child_enrolled pid=8001 image=worker.exe mode=remote',
+              ),
+              AppFlowDiagnosticEvent(
+                seq: 2,
+                level: 'warning',
+                message:
+                    'child_unmanaged pid=8002 image=vswhere.exe reason=child_unsupported_arch (non-x64)',
+              ),
+            ],
           ),
         ],
       );
@@ -299,6 +312,20 @@ void main() {
       expect(afterPartial.status, AppFlowSessionStatus.partial);
       expect(afterPartial.failedChildCount, 1);
       expect(afterPartial.uncoveredUdpCount, 2);
+      expect(afterPartial.recentEvents.length, 3);
+      expect(
+        afterPartial.recentEvents.any(
+          (e) =>
+              e.isUnmanagedChild &&
+              e.image == 'vswhere.exe' &&
+              e.reason == 'child_unsupported_arch',
+        ),
+        isTrue,
+      );
+      expect(
+        afterPartial.recentEvents.any((e) => e.isUncoveredUdp),
+        isTrue,
+      );
 
       // Target deleted on profile reload -> fails session & stops native tree.
       when(() => backend.getListeners()).thenAnswer(

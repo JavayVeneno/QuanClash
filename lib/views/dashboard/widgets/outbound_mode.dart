@@ -106,11 +106,16 @@ class OutboundModeV2 extends StatelessWidget {
     globalState.container.read(setupActionProvider.notifier).changeMode(mode);
   }
 
-  Color _getTextColor() => DashboardPalette.primary;
+  IconData _iconOf(Mode mode) => switch (mode) {
+    Mode.rule => QuanXIcons.split,
+    Mode.global => QuanXIcons.globe,
+    Mode.direct => QuanXIcons.arrowRightLeft,
+  };
 
   @override
   Widget build(BuildContext context) {
     final height = getWidgetHeight(1) + 16.ap;
+    final accent = DashboardPalette.accent(context);
     return SizedBox(
       height: height,
       child: DashboardCard(
@@ -120,76 +125,40 @@ class OutboundModeV2 extends StatelessWidget {
             final mode = ref.watch(
               patchClashConfigProvider.select((state) => state.mode),
             );
-            final thumbColor = DashboardPalette.surface(context);
             return LayoutBuilder(
               builder: (_, constraints) {
                 return Column(
                   mainAxisSize: MainAxisSize.max,
                   children: [
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        constraints: const BoxConstraints.expand(),
-                        child: CommonTabBar<Mode>(
-                          children: Map.fromEntries(
-                            Mode.values.map(
-                              (item) => MapEntry(
-                                item,
-                                Container(
-                                  clipBehavior: Clip.antiAlias,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(),
-                                  height: height - 8.ap - 26,
-                                  padding: const EdgeInsets.all(4),
-                                  child: Text(
-                                    Intl.message(item.name),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.adjustSize(1)
-                                        .copyWith(
-                                          color: item == mode
-                                              ? _getTextColor()
-                                              : null,
-                                        ),
-                                  ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Center(
+                          child: LiquidSlidingSegment<Mode>(
+                            value: mode,
+                            expand: true,
+                            height: (height - 8.ap - 24).clamp(36.0, 48.0),
+                            accentColor: accent,
+                            items: [
+                              for (final item in Mode.values)
+                                LiquidSegmentItem<Mode>(
+                                  value: item,
+                                  label: Intl.message(item.name),
+                                  icon: _iconOf(item),
                                 ),
-                              ),
-                            ),
+                            ],
+                            onChanged: _handleChangeMode,
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 0),
-                          groupValue: mode,
-                          onValueChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            _handleChangeMode(value);
-                          },
-                          thumbColor: thumbColor,
-                          backgroundColor:
-                              Theme.brightnessOf(context) == Brightness.dark
-                              ? const Color(0xFF2A2A30)
-                              : const Color(0xFFF2F2F7),
                         ),
                       ),
                     ),
                     Container(
-                      color: DashboardPalette.primary.withValues(alpha: 0.15),
+                      color: accent.withValues(alpha: 0.15),
                       height: 8.ap,
                       width: constraints.maxWidth,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      // child: Row(
-                      //   children: [
-                      //     Container(
-                      //       width: (constraints.maxWidth - 32) / 3,
-                      //       height: 3,
-                      //       decoration: BoxDecoration(
-                      //         color: _getTextColor(context, mode),
-                      //         borderRadius: BorderRadius.circular(2),
-                      //       ),
-                      //     ),
-                      //   ],
-                      // ),
                     ),
                   ],
                 );

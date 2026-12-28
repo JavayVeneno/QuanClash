@@ -534,18 +534,16 @@ ColorScheme genColorScheme(
       (state) => VM2(state.primaryColor, state.schemeVariant),
     ),
   );
-  if (color == null && (ignoreConfig == true || vm2.a == null)) {
-    // 全局默认使用设计稿的靛蓝主色，不再跟随动态取色。
-    return ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6C5CE7),
-      brightness: brightness,
-      dynamicSchemeVariant: vm2.b,
-    );
-  }
-  return ColorScheme.fromSeed(
-    seedColor: color ?? Color(vm2.a!),
+  final seedColor = (color == null && (ignoreConfig == true || vm2.a == null))
+      ? const Color(defaultPrimaryColor)
+      : (color ?? Color(vm2.a!));
+  final scheme = ColorScheme.fromSeed(
+    seedColor: seedColor,
     brightness: brightness,
     dynamicSchemeVariant: vm2.b,
+  );
+  return scheme.copyWith(
+    primary: tuneAccentForBrightness(seedColor, brightness),
   );
 }
 

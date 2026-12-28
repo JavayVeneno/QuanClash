@@ -312,8 +312,10 @@ class GlobalState {
         );
       });
     };
-    container.read(systemActionProvider.notifier).updateTray();
-    if (!container.read(appSettingProvider).silentLaunch) {
+    if (!uiPreviewMode) {
+      container.read(systemActionProvider.notifier).updateTray();
+    }
+    if (uiPreviewMode || !container.read(appSettingProvider).silentLaunch) {
       window?.show();
     } else {
       window?.hide();

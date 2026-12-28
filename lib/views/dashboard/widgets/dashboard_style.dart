@@ -7,6 +7,10 @@ class DashboardPalette {
   const DashboardPalette._();
 
   static const primary = Color(0xFF6C5CE7);
+
+  /// 动态全局强调色：随设置页主题强调色实时联动。
+  static Color accent(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
   static const blue = Color(0xFF007AFF);
   static const green = Color(0xFF34C759);
   static const orange = Color(0xFFFF9500);
@@ -109,27 +113,54 @@ class DashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.brightnessOf(context) == Brightness.dark;
+    final spatialDepth = context.glassSpatialDepth;
+    final accent = DashboardPalette.accent(context);
     final radius = BorderRadius.circular(20);
     return Container(
       decoration: BoxDecoration(
         borderRadius: radius,
         border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : Colors.black.withValues(alpha: 0.06),
+          color: spatialDepth
+              ? (isDark
+                    ? Colors.white.withValues(alpha: 0.13)
+                    : Colors.white.withValues(alpha: 0.85))
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.06)),
+          width: spatialDepth ? 1.0 : 0.8,
         ),
-        boxShadow: isDark
-            ? null
-            : [
+        boxShadow: spatialDepth
+            ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.42)
+                      : accent.withValues(alpha: 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 7),
                 ),
-              ],
+                if (!isDark)
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+              ]
+            : (isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]),
       ),
       child: Material(
-        color: DashboardPalette.surface(context),
+        color: spatialDepth
+            ? DashboardPalette.surface(context).withValues(
+                alpha: isDark ? 0.88 : 0.90,
+              )
+            : DashboardPalette.surface(context),
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(

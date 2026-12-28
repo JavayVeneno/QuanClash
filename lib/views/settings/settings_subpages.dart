@@ -9,6 +9,7 @@ import 'package:quanclash/state.dart';
 import 'package:quanclash/views/backup_and_restore.dart';
 import 'package:quanclash/views/hotkey.dart';
 import 'package:quanclash/views/settings/settings_style.dart';
+import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +32,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
       children: [
         SettingsSectionLabel(label: l10n.behavior),
         SettingsRow(
-          icon: QuanXIcons.circlePlay,
           title: l10n.minimizeOnExit,
           subtitle: l10n.minimizeOnExitDesc,
           trailing: SettingsSwitch(
@@ -42,7 +42,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
           ),
         ),
         SettingsRow(
-          icon: QuanXIcons.refreshCw,
           title: l10n.autoCloseConnections,
           subtitle: l10n.autoCloseConnectionsDesc,
           trailing: SettingsSwitch(
@@ -53,7 +52,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
           ),
         ),
         SettingsRow(
-          icon: QuanXIcons.shield,
           title: l10n.onlyStatisticsProxy,
           subtitle: l10n.onlyStatisticsProxyDesc,
           trailing: SettingsSwitch(
@@ -64,7 +62,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
           ),
         ),
         SettingsRow(
-          icon: QuanXIcons.activity,
           title: l10n.tabAnimation,
           subtitle: l10n.tabAnimationDesc,
           trailing: SettingsSwitch(
@@ -77,7 +74,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
         SettingsSectionLabel(label: l10n.startup),
         if (system.isDesktop) ...[
           SettingsRow(
-            icon: QuanXIcons.circlePlay,
             title: l10n.autoLaunch,
             subtitle: l10n.autoLaunchDesc,
             trailing: SettingsSwitch(
@@ -88,7 +84,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
             ),
           ),
           SettingsRow(
-            icon: QuanXIcons.minimize2,
             title: l10n.silentLaunch,
             subtitle: l10n.silentLaunchDesc,
             trailing: SettingsSwitch(
@@ -100,7 +95,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
           ),
         ],
         SettingsRow(
-          icon: QuanXIcons.play,
           title: l10n.autoRun,
           subtitle: l10n.autoRunDesc,
           trailing: SettingsSwitch(
@@ -112,7 +106,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
         ),
         SettingsSectionLabel(label: l10n.other),
         SettingsRow(
-          icon: QuanXIcons.fileText,
           title: l10n.logcat,
           subtitle: l10n.logcatDesc,
           trailing: SettingsSwitch(
@@ -124,7 +117,6 @@ class ApplicationSettingsPage extends ConsumerWidget {
         ),
         if (system.isAndroid)
           SettingsRow(
-            icon: QuanXIcons.siren,
             title: l10n.crashlytics,
             subtitle: l10n.crashlyticsTip,
             trailing: SettingsSwitch(
@@ -135,9 +127,9 @@ class ApplicationSettingsPage extends ConsumerWidget {
             ),
           ),
         SettingsRow(
-          icon: QuanXIcons.cloudDownload,
           title: l10n.autoCheckUpdate,
           subtitle: l10n.autoCheckUpdateDesc,
+          showDivider: false,
           trailing: SettingsSwitch(
             value: setting.autoCheckUpdate,
             onChanged: (value) {
@@ -182,7 +174,6 @@ class HotkeySettingsPage extends ConsumerWidget {
               );
               final hasKey = hotKeyAction.key != null;
               return SettingsRow(
-                icon: QuanXIcons.keyboard,
                 title: Intl.message('action_${action.name}'),
                 subtitle: hasKey
                     ? _subtitle(context, hotKeyAction)
@@ -194,7 +185,6 @@ class HotkeySettingsPage extends ConsumerWidget {
                 },
                 trailing: SettingsGhostButton(
                   label: l10n.edit,
-                  icon: QuanXIcons.pencil,
                   onPressed: () {
                     globalState.showCommonDialog(
                       child: HotKeyRecorder(hotKeyAction: hotKeyAction),
@@ -352,28 +342,23 @@ class _BackupSettingsPageState extends ConsumerState<BackupSettingsPage> {
       children: [
         SettingsSectionLabel(label: l10n.settingsBackupLocal),
         SettingsRow(
-          icon: QuanXIcons.database,
           title: l10n.settingsBackupNow,
           subtitle: l10n.backupAndRestoreDesc,
           trailing: SettingsGhostButton(
             label: l10n.backup,
-            icon: QuanXIcons.save,
             onPressed: isLoading ? null : _backupOnLocal,
           ),
         ),
         SettingsRow(
-          icon: QuanXIcons.fileText,
           title: l10n.settingsImportFile,
           subtitle: l10n.restoreStrategy,
           trailing: SettingsGhostButton(
             label: l10n.restore,
-            icon: QuanXIcons.rotateCcw,
             onPressed: isLoading ? null : _restoreOnLocal,
           ),
         ),
         SettingsSectionLabel(label: l10n.settingsBackupRemote),
         SettingsRow(
-          icon: QuanXIcons.cloudSync,
           title: dav?.user ?? l10n.settingsNoDav,
           subtitle: dav == null
               ? l10n.pleaseBindWebDAV
@@ -411,45 +396,46 @@ class _BackupSettingsPageState extends ConsumerState<BackupSettingsPage> {
         ),
         if (dav != null) ...[
           SettingsRow(
-            icon: QuanXIcons.upload,
             title: l10n.settingsSyncDav,
             subtitle: l10n.backup,
             trailing: SettingsGhostButton(
               label: l10n.sync,
-              icon: QuanXIcons.cloudSync,
               onPressed: isLoading ? null : _backupOnWebDAV,
             ),
           ),
           SettingsRow(
-            icon: QuanXIcons.cloudDownload,
             title: l10n.settingsRestoreDav,
             subtitle: l10n.restore,
             trailing: SettingsGhostButton(
               label: l10n.restore,
-              icon: QuanXIcons.rotateCcw,
               onPressed: isLoading ? null : _restoreOnWebDAV,
             ),
           ),
         ],
         SettingsSectionLabel(label: l10n.restoreStrategy),
         SettingsRow(
-          icon: QuanXIcons.slidersHorizontal,
           title: l10n.restoreStrategy,
           subtitle: l10n.restoreStrategyDesc,
-          trailing: SettingsSelect<RestoreStrategy>(
-            value: restoreStrategy,
-            options: [
-              for (final strategy in RestoreStrategy.values)
-                SettingsSelectOption(
-                  strategy,
-                  Intl.message('restoreStrategy_${strategy.name}'),
-                ),
-            ],
-            onChanged: (value) {
-              ref
-                  .read(appSettingProvider.notifier)
-                  .update((state) => state.copyWith(restoreStrategy: value));
-            },
+          showDivider: false,
+          trailing: SizedBox(
+            width: 210,
+            child: LiquidSlidingSegment<RestoreStrategy>(
+              value: restoreStrategy,
+              expand: true,
+              height: 34,
+              items: [
+                for (final strategy in RestoreStrategy.values)
+                  LiquidSegmentItem(
+                    value: strategy,
+                    label: Intl.message('restoreStrategy_${strategy.name}'),
+                  ),
+              ],
+              onChanged: (value) {
+                ref
+                    .read(appSettingProvider.notifier)
+                    .update((state) => state.copyWith(restoreStrategy: value));
+              },
+            ),
           ),
         ),
       ],

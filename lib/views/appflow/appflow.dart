@@ -118,6 +118,26 @@ class _AppFlowViewState extends ConsumerState<AppFlowView> {
     globalState.showNotifier(context.appLocalizations.appFlowPathCopied);
   }
 
+  void _openAppLogs(String appName) {
+    ref.read(logFilterProvider.notifier).focusAppFlowApp(appName);
+    if (!ref.read(appSettingProvider).openLogs) {
+      ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(openLogs: true));
+    }
+    ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.logs);
+  }
+
+  Future<void> _openCoverageDetailsDialog(AppFlowApp app) async {
+    await globalState.showCommonDialog<void>(
+      context: context,
+      child: _AppFlowCoverageDetailsDialog(
+        app: app,
+        onOpenAppLogs: () => _openAppLogs(app.name),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final qx = context.quanX;
@@ -496,6 +516,7 @@ class _AppFlowViewState extends ConsumerState<AppFlowView> {
       session: session,
       nodeBg: nodeBg,
       nodeBorder: nodeBorder,
+      onOpenDetails: () => _openCoverageDetailsDialog(selectedApp),
     );
 
     return Container(
@@ -923,6 +944,7 @@ class _AppFlowViewState extends ConsumerState<AppFlowView> {
     required AppFlowSessionState? session,
     required Color nodeBg,
     required Color nodeBorder,
+    required VoidCallback onOpenDetails,
   }) {
     if (session == null) return const [];
     final items = <Widget>[];
@@ -966,11 +988,12 @@ class _AppFlowViewState extends ConsumerState<AppFlowView> {
       final uncovered = session.uncoveredUdpCount + session.failedChildCount;
       if (uncovered > 0) {
         items.add(
-          pill(
-            l10n.appFlowMetricUncovered(uncovered),
-            fg: qx.warning,
-            bg: qx.warning.withValues(alpha: 0.14),
-            border: qx.warning.withValues(alpha: 0.30),
+          _InteractiveUncoveredPill(
+            key: const Key('appflow_uncovered_pill'),
+            label: l10n.appFlowMetricUncovered(uncovered),
+            tooltip: l10n.appFlowViewDetails,
+            warningColor: qx.warning,
+            onTap: onOpenDetails,
           ),
         );
       }
@@ -2835,6 +2858,631 @@ class _AppFlowEgressDelay extends ConsumerWidget {
                   ),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+class _InteractiveUncoveredPill extends StatefulWidget {
+  final String label;
+  final String tooltip;
+  final Color warningColor;
+  final VoidCallback onTap;
+
+  const _InteractiveUncoveredPill({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.warningColor,
+    required this.onTap,
+  });
+
+  @override
+  State<_InteractiveUncoveredPill> createState() =>
+      _InteractiveUncoveredPillState();
+}
+
+class _InteractiveUncoveredPillState extends State<_InteractiveUncoveredPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(6),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: widget.warningColor.withValues(
+                  alpha: _hovered ? 0.24 : 0.14,
+                ),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: widget.warningColor.withValues(
+                    alpha: _hovered ? 0.55 : 0.32,
+                  ),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.label,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: widget.warningColor,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Icon(
+                    QuanXIcons.chevronRight,
+                    size: 11,
+                    color: widget.warningColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _CoverageDetailsTab { issues, all }
+
+class _AppFlowCoverageDetailsDialog extends ConsumerStatefulWidget {
+  final AppFlowApp app;
+  final VoidCallback onOpenAppLogs;
+
+  const _AppFlowCoverageDetailsDialog({
+    required this.app,
+    required this.onOpenAppLogs,
+  });
+
+  @override
+  ConsumerState<_AppFlowCoverageDetailsDialog> createState() =>
+      _AppFlowCoverageDetailsDialogState();
+}
+
+class _AppFlowCoverageDetailsDialogState
+    extends ConsumerState<_AppFlowCoverageDetailsDialog> {
+  _CoverageDetailsTab _tab = _CoverageDetailsTab.issues;
+
+  String _explainReason(AppLocalizations l10n, String? reason) {
+    return switch (reason) {
+      'child_unsupported_arch' => l10n.appFlowDetailsReasonUnsupportedArch,
+      'child_access_denied' => l10n.appFlowDetailsReasonAccessDenied,
+      'child_pid_mismatch' => l10n.appFlowDetailsReasonPidMismatch,
+      _ => l10n.appFlowDetailsReasonHookFailed,
+    };
+  }
+
+  String _buildDiagnosticSummary(AppFlowSessionState session) {
+    final buffer = StringBuffer()
+      ..writeln('AppFlow Coverage Details')
+      ..writeln('App: ${widget.app.name}')
+      ..writeln('Executable: ${widget.app.executablePath}')
+      ..writeln('Root PID: ${session.rootPid}')
+      ..writeln('Managed processes: ${session.managedProcessCount}')
+      ..writeln('Proxied TCP: ${session.proxiedTcpCount}')
+      ..writeln('Blocked/unmanaged children: ${session.failedChildCount}')
+      ..writeln('Uncovered UDP/QUIC: ${session.uncoveredUdpCount}');
+    if (session.coverageNote.isNotEmpty) {
+      buffer.writeln('Latest note: ${session.coverageNote}');
+    }
+    if (session.recentEvents.isNotEmpty) {
+      buffer.writeln('Events:');
+      for (final ev in session.recentEvents) {
+        buffer.writeln('  [${ev.level}] ${ev.message}');
+      }
+    }
+    return buffer.toString().trimRight();
+  }
+
+  ({String? image, String? reason}) _parseCoverageNote(String note) {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) {
+      return (image: null, reason: null);
+    }
+    final colon = trimmed.lastIndexOf(':');
+    if (colon <= 0 || colon >= trimmed.length - 1) {
+      return (image: null, reason: trimmed);
+    }
+    return (
+      image: trimmed.substring(0, colon),
+      reason: trimmed.substring(colon + 1),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final qx = context.quanX;
+    final session =
+        ref.watch(
+          appFlowSessionsProvider.select((map) => map[widget.app.id]),
+        ) ??
+        AppFlowSessionState(appId: widget.app.id);
+    final allEvents = session.recentEvents.reversed.toList();
+    final issueEvents = allEvents.where((ev) => ev.isIssue).toList();
+    final effectiveTab = _tab == _CoverageDetailsTab.issues &&
+            issueEvents.isEmpty &&
+            allEvents.isNotEmpty
+        ? _CoverageDetailsTab.all
+        : _tab;
+    final visibleEvents = effectiveTab == _CoverageDetailsTab.issues
+        ? issueEvents
+        : allEvents;
+    final exeName = p.windows.basename(widget.app.executablePath);
+    final parsedNote = _parseCoverageNote(session.coverageNote);
+
+    return QuanXDialog(
+      icon: QuanXIcons.triangleAlert,
+      color: qx.warning,
+      title: l10n.appFlowDetailsTitle,
+      subtitle: '${widget.app.name} · $exeName',
+      maxWidth: 600,
+      maxHeight: 640,
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () {
+            Clipboard.setData(
+              ClipboardData(text: _buildDiagnosticSummary(session)),
+            );
+            globalState.showNotifier(l10n.appFlowDetailsCopied);
+          },
+          icon: const Icon(QuanXIcons.copy, size: 14),
+          label: Text(l10n.appFlowDetailsCopy),
+        ),
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            widget.onOpenAppLogs();
+          },
+          style: FilledButton.styleFrom(
+            backgroundColor: qx.accent,
+            foregroundColor: qx.onAccent,
+          ),
+          icon: const Icon(QuanXIcons.scrollText, size: 14),
+          label: Text(l10n.appFlowDetailsOpenLogs),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.appFlowDetailsClose),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (session.failedChildCount > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: qx.info.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: qx.info.withValues(alpha: 0.22),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        QuanXIcons.shield,
+                        size: 15,
+                        color: qx.info,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.appFlowDetailsFailClosedBanner,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: qx.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: _DetailsStatTile(
+                    label: l10n.appFlowDetailsStatUnmanaged,
+                    value: '${session.failedChildCount}',
+                    valueColor: session.failedChildCount > 0
+                        ? qx.warning
+                        : qx.textPrimary,
+                    qx: qx,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DetailsStatTile(
+                    label: l10n.appFlowDetailsStatUdp,
+                    value: '${session.uncoveredUdpCount}',
+                    valueColor: session.uncoveredUdpCount > 0
+                        ? qx.warning
+                        : qx.textPrimary,
+                    qx: qx,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DetailsStatTile(
+                    label: l10n.appFlowDetailsStatManaged,
+                    value: '${session.managedProcessCount}',
+                    valueColor: qx.textPrimary,
+                    qx: qx,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _DetailsStatTile(
+                    label: l10n.appFlowDetailsStatProxied,
+                    value: '${session.proxiedTcpCount}',
+                    valueColor: qx.success,
+                    qx: qx,
+                  ),
+                ),
+              ],
+            ),
+            if (session.coverageNote.isNotEmpty && issueEvents.isEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: qx.warning.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: qx.warning.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          l10n.appFlowDetailsLatestNote,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: qx.warning,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (parsedNote.reason != null)
+                          _CodeBadge(
+                            text: parsedNote.reason!,
+                            color: qx.warning,
+                          ),
+                      ],
+                    ),
+                    if (parsedNote.image != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        parsedNote.image!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: FontFamily.jetBrainsMono.value,
+                          color: qx.textPrimary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(
+                      _explainReason(l10n, parsedNote.reason),
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: qx.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _DetailsTabPill(
+                  label: l10n.appFlowDetailsTabIssues(issueEvents.length),
+                  selected: effectiveTab == _CoverageDetailsTab.issues,
+                  color: qx.warning,
+                  qx: qx,
+                  onTap: () =>
+                      setState(() => _tab = _CoverageDetailsTab.issues),
+                ),
+                const SizedBox(width: 8),
+                _DetailsTabPill(
+                  label: l10n.appFlowDetailsTabAll(allEvents.length),
+                  selected: effectiveTab == _CoverageDetailsTab.all,
+                  color: qx.accent,
+                  qx: qx,
+                  onTap: () => setState(() => _tab = _CoverageDetailsTab.all),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (visibleEvents.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: qx.surfaceElevated,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: qx.separator),
+                ),
+                child: Text(
+                  l10n.appFlowDetailsEmpty,
+                  style: TextStyle(fontSize: 12.5, color: qx.textTertiary),
+                ),
+              )
+            else
+              for (var i = 0; i < visibleEvents.length; i++) ...[
+                _DetailsEventCard(
+                  event: visibleEvents[i],
+                  explanation: visibleEvents[i].isUnmanagedChild
+                      ? _explainReason(l10n, visibleEvents[i].reason)
+                      : visibleEvents[i].isUncoveredUdp
+                      ? l10n.appFlowDetailsReasonUdpUncovered
+                      : visibleEvents[i].isEnrolledChild
+                      ? l10n.appFlowDetailsEnrolled
+                      : null,
+                  qx: qx,
+                ),
+                if (i < visibleEvents.length - 1) const SizedBox(height: 8),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailsStatTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color valueColor;
+  final QuanXColors qx;
+
+  const _DetailsStatTile({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+    required this.qx,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: qx.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: qx.separator),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10.5, color: qx.textTertiary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              fontFamily: FontFamily.jetBrainsMono.value,
+              color: valueColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailsTabPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color color;
+  final QuanXColors qx;
+  final VoidCallback onTap;
+
+  const _DetailsTabPill({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.qx,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? color.withValues(alpha: 0.14)
+                : qx.surfaceElevated,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? color.withValues(alpha: 0.35) : qx.separator,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? color : qx.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CodeBadge extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _CodeBadge({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          fontFamily: FontFamily.jetBrainsMono.value,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailsEventCard extends StatelessWidget {
+  final AppFlowEventRecord event;
+  final String? explanation;
+  final QuanXColors qx;
+
+  const _DetailsEventCard({
+    required this.event,
+    required this.explanation,
+    required this.qx,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = event.isIssue
+        ? (event.level == 'error' ? qx.danger : qx.warning)
+        : event.isEnrolledChild
+        ? qx.success
+        : qx.info;
+    final image = event.image;
+    final pid = event.pid;
+    final reason = event.reason;
+    final mode = event.mode;
+    final win32 = event.win32Error;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: qx.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: event.isIssue
+              ? accent.withValues(alpha: 0.28)
+              : qx.separator,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              if (image != null)
+                Text(
+                  image,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: FontFamily.jetBrainsMono.value,
+                    color: qx.textPrimary,
+                  ),
+                ),
+              if (pid != null)
+                _CodeBadge(text: 'PID $pid', color: qx.textSecondary),
+              if (reason != null) _CodeBadge(text: reason, color: accent),
+              if (mode != null) _CodeBadge(text: mode, color: accent),
+              if (win32 != null)
+                _CodeBadge(text: 'Win32 $win32', color: qx.textTertiary),
+            ],
+          ),
+          if (explanation != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              explanation!,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: qx.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          SelectionArea(
+            child: Text(
+              event.message,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.35,
+                fontFamily: FontFamily.jetBrainsMono.value,
+                color: qx.textTertiary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

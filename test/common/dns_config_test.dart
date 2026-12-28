@@ -883,7 +883,9 @@ void main() {
       final profileDns = repairDnsBootstrap({
         'enable': true,
         'default-nameserver': ['system', '223.5.5.5'],
-        'nameserver': ['https://doh.pub/dns-query#skip-cert-verify=true'],
+        'nameserver': [
+          'https://cloudflare-dns.com/dns-query#skip-cert-verify=true',
+        ],
       });
       final result = buildEffectiveDnsConfig(
         profileDns: profileDns,
@@ -896,8 +898,205 @@ void main() {
       );
       expect(result.errors, isEmpty);
       expect(result.config['nameserver'], [
-        'https://doh.pub/dns-query#node&skip-cert-verify=true',
+        'https://cloudflare-dns.com/dns-query#node&skip-cert-verify=true',
       ]);
+    });
+  });
+
+  group('Domestic DNS leak prevention in proxy-only mode', () {
+    test('identifies known mainland China public DNS resolvers', () {
+      for (final domestic in [
+        'https://doh.pub/dns-query',
+        'https://sm2.doh.pub/dns-query#node',
+        'https://dns.alidns.com:443/dns-query',
+        'tls://dns.alidns.com./dns-query',
+        'https://doh.360.cn/dns-query',
+        '223.5.5.5',
+        'https://223.5.5.5/dns-query#skip-cert-verify=true',
+        '119.29.29.29',
+        'https://1.12.12.12/dns-query',
+        '114.114.114.114',
+        '180.76.76.76',
+        '180.184.1.1',
+        '1.2.4.8',
+        '2400:3200::1',
+        'https://[2400:3200:0:0:0:0:0:1]/dns-query',
+        '2402:4e00::',
+      ]) {
+        expect(isDomesticPublicDnsResolver(domestic), isTrue, reason: domestic);
+      }
+
+      for (final nonDomestic in [
+        '1.1.1.1',
+        'tls://8.8.4.4#PROXY',
+        'https://cloudflare-dns.com/dns-query',
+        'https://dns.google/dns-query',
+        'https://notalidns.com/dns-query',
+        '10.0.0.1',
+        'https://108.62.161.127:2096/dns-query/token',
+        'rcode://success',
+        'system://',
+      ]) {
+        expect(
+          isDomesticPublicDnsResolver(nonDomestic),
+          isFalse,
+          reason: nonDomestic,
+        );
+      }
+    });
+
+    test('default patch DNS promotes overseas fallback in proxy-only mode', () {
+      final defaultDns = const Dns().copyWith(
+        proxyServerNameserver: ['223.5.5.5'],
+      );
+      final result = buildEffectiveDnsConfig(
+        profileDns: null,
+        patchDns: defaultDns,
+        overrideDns: false,
+        appendSystemDns: false,
+        safetyMode: DnsSafetyMode.proxyOnly,
+        proxyTarget: 'PROXY',
+        proxyConfig: _proxyConfig,
+      );
+      expect(result.errors, isEmpty);
+      expect(result.warnings, contains('dns-domestic-resolvers-replaced'));
+      expect(result.config['nameserver'], [
+        'tls://8.8.4.4#PROXY',
+        'tls://1.1.1.1#PROXY',
+      ]);
+      expect(result.config.containsKey('fallback'), isFalse);
+      expect(result.config['nameserver-policy'], {
+        '+.internal.crop.com': ['udp://10.0.0.1#PROXY'],
+      });
+      expect(result.config['default-nameserver'], ['223.5.5.5']);
+      expect(result.config['proxy-server-nameserver'], ['223.5.5.5']);
+
+      final again = buildEffectiveDnsConfig(
+        profileDns: result.config,
+        patchDns: defaultDns,
+        overrideDns: false,
+        appendSystemDns: false,
+        safetyMode: DnsSafetyMode.proxyOnly,
+        proxyTarget: 'PROXY',
+        proxyConfig: _proxyConfig,
+      );
+      expect(again.errors, isEmpty);
+      expect(again.config['nameserver'], result.config['nameserver']);
+      expect(
+        again.config['nameserver-policy'],
+        result.config['nameserver-policy'],
+      );
+    });
+
+    test('mixed subscription nameservers keep only non-domestic resolvers', () {
+      final profileDns = repairDnsBootstrap({
+        'enable': true,
+        'default-nameserver': ['system', '223.5.5.5'],
+        'nameserver': [
+          'https://doh.pub/dns-query',
+          'https://cloudflare-dns.com/dns-query#skip-cert-verify=true',
+          'https://223.5.5.5/dns-query#skip-cert-verify=true',
+        ],
+        'fallback': ['https://dns.alidns.com/dns-query', 'tls://9.9.9.9'],
+      });
+      final result = buildEffectiveDnsConfig(
+        profileDns: profileDns,
+        patchDns: _patchDns,
+        overrideDns: false,
+        appendSystemDns: false,
+        safetyMode: DnsSafetyMode.proxyOnly,
+        proxyTarget: 'node',
+        proxyConfig: _proxyConfig,
+      );
+      expect(result.errors, isEmpty);
+      expect(result.warnings, contains('dns-domestic-resolvers-replaced'));
+      expect(result.config['nameserver'], [
+        'https://cloudflare-dns.com/dns-query#node&skip-cert-verify=true',
+      ]);
+      expect(result.config['fallback'], ['tls://9.9.9.9#node']);
+      expect(result.config['proxy-server-nameserver'], [
+        'https://223.5.5.5/dns-query#skip-cert-verify=true',
+      ]);
+    });
+
+    test(
+      'domestic-only subscription falls back to overseas IP-literal DoH',
+      () {
+        final profileDns = repairDnsBootstrap({
+          'enable': true,
+          'default-nameserver': ['system', '223.5.5.5'],
+          'nameserver': [
+            'https://doh.pub/dns-query',
+            'https://dns.alidns.com/dns-query',
+          ],
+          'fallback': ['https://223.5.5.5/dns-query'],
+          'direct-nameserver': ['119.29.29.29'],
+          'nameserver-policy': {
+            'geosite:cn': ['https://doh.pub/dns-query'],
+            '+.blocked': ['rcode://success'],
+          },
+        });
+        final result = buildEffectiveDnsConfig(
+          profileDns: profileDns,
+          patchDns: _patchDns,
+          overrideDns: false,
+          appendSystemDns: false,
+          safetyMode: DnsSafetyMode.proxyOnly,
+          proxyTarget: 'node',
+          proxyConfig: _proxyConfig,
+        );
+        expect(result.errors, isEmpty);
+        expect(result.warnings, contains('dns-domestic-resolvers-replaced'));
+        expect(result.config['nameserver'], [
+          'https://1.1.1.1/dns-query#node',
+          'https://8.8.8.8/dns-query#node',
+        ]);
+        expect(result.config.containsKey('fallback'), isFalse);
+        expect(result.config.containsKey('direct-nameserver'), isFalse);
+        expect(result.config['nameserver-policy'], {
+          '+.blocked': ['rcode://success'],
+        });
+        expect(result.config['default-nameserver'], ['223.5.5.5']);
+        expect(result.config['proxy-server-nameserver'], [
+          'https://223.5.5.5/dns-query',
+        ]);
+      },
+    );
+
+    test('still rejects invalid domestic resolver fragments before filtering', () {
+      final result = _buildDns(
+        profileDns: {
+          'enable': true,
+          'nameserver': ['https://doh.pub/dns-query#DIRECT'],
+        },
+        patchDns: _patchDns,
+        overrideDns: false,
+        appendSystemDns: false,
+        safetyMode: DnsSafetyMode.proxyOnly,
+        proxyTarget: 'PROXY',
+      );
+      expect(result.errors, contains('dns-nameserver-direct-path'));
+    });
+
+    test('compatible mode keeps domestic resolvers untouched', () {
+      final result = buildEffectiveDnsConfig(
+        profileDns: null,
+        patchDns: const Dns(),
+        overrideDns: false,
+        appendSystemDns: false,
+        safetyMode: DnsSafetyMode.compatible,
+        proxyTarget: 'PROXY',
+        proxyConfig: _proxyConfig,
+      );
+      expect(result.errors, isEmpty);
+      expect(result.config['nameserver'], [
+        'https://doh.pub/dns-query',
+        'https://dns.alidns.com/dns-query',
+      ]);
+      expect(
+        result.warnings,
+        isNot(contains('dns-domestic-resolvers-replaced')),
+      );
     });
   });
 }

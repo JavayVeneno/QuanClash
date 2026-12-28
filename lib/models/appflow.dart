@@ -135,6 +135,67 @@ class AppFlowTargetOption {
   int get hashCode => Object.hash(name, kind, subtitle, delay);
 }
 
+class AppFlowEventRecord {
+  final int seq;
+  final String level;
+  final String message;
+
+  const AppFlowEventRecord({
+    required this.seq,
+    required this.level,
+    required this.message,
+  });
+
+  bool get isUnmanagedChild => message.startsWith('child_unmanaged ');
+
+  bool get isEnrolledChild => message.startsWith('child_enrolled ');
+
+  bool get isUncoveredUdp => message.startsWith('uncovered UDP/QUIC');
+
+  bool get isIssue =>
+      isUnmanagedChild ||
+      isUncoveredUdp ||
+      level == 'warning' ||
+      level == 'error';
+
+  int? get pid {
+    final raw = _field('pid');
+    return raw == null ? null : int.tryParse(raw);
+  }
+
+  String? get image {
+    final match = RegExp(
+      r'(?:^|\s)image=(.+?)(?=\s+(?:stage|reason|mode|win32)=|$)',
+    ).firstMatch(message);
+    final value = match?.group(1)?.trim();
+    return (value == null || value.isEmpty) ? null : value;
+  }
+
+  String? get reason => _field('reason');
+
+  String? get stage => _field('stage');
+
+  String? get mode => _field('mode');
+
+  String? get win32Error => _field('win32');
+
+  String? _field(String key) {
+    final match = RegExp('(?:^|\\s)$key=([^\\s]+)').firstMatch(message);
+    return match?.group(1);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AppFlowEventRecord &&
+        other.seq == seq &&
+        other.level == level &&
+        other.message == message;
+  }
+
+  @override
+  int get hashCode => Object.hash(seq, level, message);
+}
+
 class AppFlowSessionState {
   final String appId;
   final String sessionId;
@@ -154,6 +215,7 @@ class AppFlowSessionState {
   final String errorCode;
   final String errorMessage;
   final int configEpoch;
+  final List<AppFlowEventRecord> recentEvents;
 
   const AppFlowSessionState({
     required this.appId,
@@ -174,6 +236,7 @@ class AppFlowSessionState {
     this.errorCode = '',
     this.errorMessage = '',
     this.configEpoch = 0,
+    this.recentEvents = const [],
   });
 
   bool get isRunning =>
@@ -207,6 +270,7 @@ class AppFlowSessionState {
     String? errorCode,
     String? errorMessage,
     int? configEpoch,
+    List<AppFlowEventRecord>? recentEvents,
   }) {
     return AppFlowSessionState(
       appId: appId ?? this.appId,
@@ -229,6 +293,7 @@ class AppFlowSessionState {
       errorCode: errorCode ?? this.errorCode,
       errorMessage: errorMessage ?? this.errorMessage,
       configEpoch: configEpoch ?? this.configEpoch,
+      recentEvents: recentEvents ?? this.recentEvents,
     );
   }
 }

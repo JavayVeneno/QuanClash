@@ -77,9 +77,47 @@ class QuanXColors {
   final Color warning;
   final Color danger;
 
+  QuanXColors copyWith({Color? accent}) {
+    if (accent == null || accent == this.accent) {
+      return this;
+    }
+    return QuanXColors(
+      background: background,
+      surface: surface,
+      surfaceElevated: surfaceElevated,
+      surfaceSunken: surfaceSunken,
+      separator: separator,
+      textPrimary: textPrimary,
+      textSecondary: textSecondary,
+      textTertiary: textTertiary,
+      accent: accent,
+      onAccent: onAccent,
+      info: info,
+      success: success,
+      warning: warning,
+      danger: danger,
+    );
+  }
+
   static QuanXColors of(Brightness brightness) {
     return brightness == Brightness.dark ? dark : light;
   }
+}
+
+/// Tunes a user-selected accent seed color so it remains crisp and legible
+/// across light and dark surfaces without losing its chosen hue.
+Color tuneAccentForBrightness(Color seed, Brightness brightness) {
+  final hsl = HSLColor.fromColor(seed);
+  if (brightness == Brightness.dark) {
+    final lightness = hsl.lightness.clamp(0.56, 0.72);
+    final saturation = hsl.saturation.clamp(0.45, 0.92);
+    return hsl
+        .withLightness(lightness)
+        .withSaturation(saturation)
+        .toColor();
+  }
+  final lightness = hsl.lightness.clamp(0.36, 0.64);
+  return hsl.withLightness(lightness).toColor();
 }
 
 class QuanXRadius {
@@ -92,7 +130,8 @@ class QuanXRadius {
 
 extension QuanXColorsContextExtension on BuildContext {
   QuanXColors get quanX {
-    return QuanXColors.of(Theme.of(this).colorScheme.brightness);
+    final scheme = Theme.of(this).colorScheme;
+    return QuanXColors.of(scheme.brightness).copyWith(accent: scheme.primary);
   }
 
   bool get isQuanXDark {

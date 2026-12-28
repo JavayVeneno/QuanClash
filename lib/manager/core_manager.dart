@@ -45,6 +45,29 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         ref.read(setupActionProvider.notifier).updateConfigDebounce();
       }
     });
+    ref.listenManual(
+      networkSettingProvider.select(
+        (state) => (
+          state.autoSetSystemDns,
+          state.appendSystemDns,
+          state.dnsSafetyMode,
+          state.dnsProxyTarget,
+          state.webRtcProtectionMode,
+        ),
+      ),
+      (prev, next) {
+        if (prev == null || prev == next) {
+          return;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ref.read(initProvider)) {
+            ref
+                .read(setupActionProvider.notifier)
+                .applyProfileDebounce(force: true);
+          }
+        });
+      },
+    );
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (
       prev,
       next,

@@ -343,8 +343,11 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     required PatchClashConfig realPatchConfig,
     required bool overrideDns,
     required bool appendSystemDns,
-      @Default(DnsSafetyMode.compatible) DnsSafetyMode dnsSafetyMode,
-      @Default('') String dnsProxyTarget,
+    @Default(DnsSafetyMode.compatible) DnsSafetyMode dnsSafetyMode,
+    @Default('') String dnsProxyTarget,
+    @Default(WebRtcProtectionMode.off)
+    WebRtcProtectionMode webRtcProtectionMode,
+    @Default('') String webRtcProxyTarget,
     required List<ProxyGroup> proxyGroups,
     required List<Rule> rules,
     required List<Rule> addedRules,

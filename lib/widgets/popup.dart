@@ -203,22 +203,38 @@ class CommonPopupMenu extends StatelessWidget {
   const CommonPopupMenu({
     super.key,
     required this.items,
-    this.minWidth = 200,
-    this.minItemVerticalPadding = 16,
-    this.fontSize = 15,
+    this.minWidth = 186,
+    this.minItemVerticalPadding = 9,
+    this.fontSize = 13,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      radius: 16,
-      blurSigma: 20,
-      child: IntrinsicWidth(
-        child: _CommonPopupMenuItems(
-          items: items,
-          minWidth: minWidth,
-          minItemVerticalPadding: minItemVerticalPadding,
-          fontSize: fontSize,
+    final isDark = Theme.brightnessOf(context) == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
+            blurRadius: 26,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: GlassPanel(
+        radius: 14,
+        blurSigma: 24,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: IntrinsicWidth(
+            child: _CommonPopupMenuItems(
+              items: items,
+              minWidth: minWidth,
+              minItemVerticalPadding: minItemVerticalPadding,
+              fontSize: fontSize,
+            ),
+          ),
         ),
       ),
     );
@@ -261,21 +277,11 @@ class _CommonPopupMenuItemsState extends State<_CommonPopupMenuItems> {
             });
           }
         : item.onPressed;
-    final disabled = onPressed == null;
-    final color = item.danger
-        ? context.colorScheme.onError
-        : context.colorScheme.onSurface;
-    final foregroundColor = disabled ? color.opacity30 : color;
-    final backgroundColor = item.danger
-        ? context.colorScheme.error.opacity80
-        : Colors.transparent;
-    return TextButton(
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.zero,
-        shape: LinearBorder.none,
-        foregroundColor: foregroundColor,
-        backgroundColor: backgroundColor,
-      ),
+    return _LiquidGlassPopupRow(
+      item: item,
+      minWidth: widget.minWidth,
+      verticalPadding: widget.minItemVerticalPadding,
+      fontSize: widget.fontSize,
       onPressed: onPressed != null
           ? () {
               if (item.subItems.isEmpty) {
@@ -284,48 +290,17 @@ class _CommonPopupMenuItemsState extends State<_CommonPopupMenuItems> {
               onPressed();
             }
           : null,
-      child: Container(
-        constraints: BoxConstraints(minWidth: widget.minWidth),
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 64,
-          top: widget.minItemVerticalPadding,
-          bottom: widget.minItemVerticalPadding,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            if (item.icon != null) ...[
-              Icon(
-                item.icon,
-                size: widget.fontSize + 4,
-                color: foregroundColor,
-              ),
-              const SizedBox(width: 16),
-            ],
-            Flexible(
-              child: Text(
-                item.label,
-                style: context.textTheme.bodyMedium?.copyWith(
-                  color: foregroundColor,
-                  fontSize: widget.fontSize,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildItems(List<PopupMenuItemData> items) {
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in items.asMap().entries) ...[
           _popupMenuItem(context, item: item.value, index: item.key),
-          if (item.value != items.last) const Divider(height: 0),
+          if (item.value != items.last) const SizedBox(height: 2),
         ],
       ],
     );
@@ -388,6 +363,93 @@ class _CommonPopupMenuItemsState extends State<_CommonPopupMenuItems> {
           ? CrossSlideState.showSecond
           : CrossSlideState.showFirst,
       duration: const Duration(milliseconds: 250),
+    );
+  }
+}
+
+class _LiquidGlassPopupRow extends StatefulWidget {
+  const _LiquidGlassPopupRow({
+    required this.item,
+    required this.minWidth,
+    required this.verticalPadding,
+    required this.fontSize,
+    required this.onPressed,
+  });
+
+  final PopupMenuItemData item;
+  final double minWidth;
+  final double verticalPadding;
+  final double fontSize;
+  final VoidCallback? onPressed;
+
+  @override
+  State<_LiquidGlassPopupRow> createState() => _LiquidGlassPopupRowState();
+}
+
+class _LiquidGlassPopupRowState extends State<_LiquidGlassPopupRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final disabled = widget.onPressed == null;
+    final accent = context.colorScheme.primary;
+    final quanX = context.quanX;
+    final baseText = item.danger ? quanX.danger : quanX.textPrimary;
+    final baseIcon = item.danger
+        ? quanX.danger
+        : (_hovered ? accent : quanX.textSecondary);
+    final textColor = disabled ? baseText.withValues(alpha: 0.35) : baseText;
+    final iconColor = disabled ? baseIcon.withValues(alpha: 0.35) : baseIcon;
+    final hoverFill = item.danger
+        ? quanX.danger.withValues(alpha: 0.12)
+        : accent.withValues(alpha: 0.10);
+
+    return MouseRegion(
+      cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          constraints: BoxConstraints(minWidth: widget.minWidth),
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: widget.verticalPadding,
+          ),
+          decoration: BoxDecoration(
+            color: _hovered && !disabled ? hoverFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              if (item.icon != null) ...[
+                Icon(
+                  item.icon,
+                  size: 15.5,
+                  color: iconColor,
+                ),
+                const SizedBox(width: 10),
+              ],
+              Flexible(
+                child: Text(
+                  item.label,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    color: _hovered && !disabled && !item.danger
+                        ? accent
+                        : textColor,
+                    fontSize: widget.fontSize,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

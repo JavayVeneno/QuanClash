@@ -177,6 +177,8 @@ abstract class NetworkProps with _$NetworkProps {
     @Default(false) bool appendSystemDns,
     @Default(DnsSafetyMode.compatible) DnsSafetyMode dnsSafetyMode,
     @Default('') String dnsProxyTarget,
+    @Default(WebRtcProtectionMode.off)
+    WebRtcProtectionMode webRtcProtectionMode,
     @Default(false) bool autoSpeedTest,
   }) = _NetworkProps;
 
@@ -218,6 +220,7 @@ abstract class ThemeProps with _$ThemeProps {
     @Default(ThemeMode.dark) ThemeMode themeMode,
     @Default(DynamicSchemeVariant.content) DynamicSchemeVariant schemeVariant,
     @Default(false) bool pureBlack,
+    @Default(true) bool spatialDepth,
     @Default(TextScale()) TextScale textScale,
   }) = _ThemeProps;
 

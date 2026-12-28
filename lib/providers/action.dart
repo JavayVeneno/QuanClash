@@ -338,6 +338,27 @@ class SetupAction extends _$SetupAction {
       rawConfig = chainResult.config;
     }
     final directory = await appPath.profilesPath;
+    final profile = ref.read(currentProfileProvider);
+    final selectedMap = profile?.id == profileId
+        ? profile!.selectedMap
+        : ref.read(profilesProvider).getProfile(profileId)?.selectedMap ??
+              const <String, String>{};
+    final preferredGroup = profile?.id == profileId
+        ? profile?.currentGroupName
+        : null;
+    final webRtcMode = networkProps.webRtcProtectionMode;
+    final explicitTarget = networkProps.dnsProxyTarget.trim();
+    final webRtcTarget =
+        webRtcMode == WebRtcProtectionMode.proxy &&
+            realPatchConfig.mode != Mode.direct
+        ? (explicitTarget.isNotEmpty
+              ? explicitTarget
+              : resolveAutoDnsProxyTarget(
+                  rawConfig,
+                  selectedMap: selectedMap,
+                  preferredGroup: preferredGroup,
+                ))
+        : '';
     Future<RealProfileResult> build({
       required DnsSafetyMode safetyMode,
       required String proxyTarget,
@@ -364,20 +385,14 @@ class SetupAction extends _$SetupAction {
           appendSystemDns: appendSystemDnsOverride ?? appendSystemDns,
           dnsSafetyMode: safetyMode,
           dnsProxyTarget: proxyTarget,
+          webRtcProtectionMode: webRtcMode,
+          webRtcProxyTarget: webRtcTarget,
           addedRules: addedRules,
           defaultUA: defaultUA,
         ),
       );
     }
 
-    final profile = ref.read(currentProfileProvider);
-    final selectedMap = profile?.id == profileId
-        ? profile!.selectedMap
-        : ref.read(profilesProvider).getProfile(profileId)?.selectedMap ??
-              const <String, String>{};
-    final preferredGroup = profile?.id == profileId
-        ? profile?.currentGroupName
-        : null;
     // DNS leak protection: when enabled, pin resolvers to the concrete proxy
     // the config would actually use. This keeps ordinary queries on the proxy
     // path even when TUN is off. Dynamic/provider-backed nodes cannot be
@@ -391,7 +406,6 @@ class SetupAction extends _$SetupAction {
             preferredGroup: preferredGroup,
           )
         : '';
-    final explicitTarget = networkProps.dnsProxyTarget.trim();
     final configuredMode = networkProps.dnsSafetyMode;
     final shouldAutoPin =
         autoTarget.isNotEmpty &&

@@ -2,6 +2,7 @@ import 'package:quanclash/common/common.dart';
 import 'package:quanclash/l10n/l10n.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
+import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -137,11 +138,11 @@ class _ThemeSettingsBody extends ConsumerWidget {
             Expanded(child: _ModalLabel(label: l10n.settingsTextScale)),
             Text(
               '${(textScale.scale * 100).round()}%',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'JetBrainsMono',
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: SettingsPalette.primary,
+                color: SettingsPalette.accent(context),
               ),
             ),
           ],
@@ -159,22 +160,22 @@ class _ThemeSettingsBody extends ConsumerWidget {
                 );
           },
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '小',
-                style: TextStyle(
+                l10n.settingsTextScaleSmall,
+                style: const TextStyle(
                   fontSize: 10,
                   fontFamily: 'JetBrainsMono',
                   color: SettingsPalette.textQuaternary,
                 ),
               ),
               Text(
-                '大',
-                style: TextStyle(
+                l10n.settingsTextScaleLarge,
+                style: const TextStyle(
                   fontSize: 10,
                   fontFamily: 'JetBrainsMono',
                   color: SettingsPalette.textQuaternary,
@@ -197,50 +198,16 @@ class _ThemeModeSegmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    final items = [
-      (ThemeMode.system, l10n.auto),
-      (ThemeMode.light, l10n.light),
-      (ThemeMode.dark, l10n.dark),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: SettingsPalette.isDark(context)
-            ? const Color(0xFF26262E)
-            : const Color(0xFFF7F7FA),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          for (final (mode, label) in items)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(mode),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: value == mode
-                        ? SettingsPalette.soft(context)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: value == mode
-                          ? SettingsPalette.primary
-                          : SettingsPalette.text3(context),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return LiquidSlidingSegment<ThemeMode>(
+      value: value,
+      expand: true,
+      height: 36,
+      items: [
+        LiquidSegmentItem(value: ThemeMode.system, label: l10n.auto),
+        LiquidSegmentItem(value: ThemeMode.light, label: l10n.light),
+        LiquidSegmentItem(value: ThemeMode.dark, label: l10n.dark),
+      ],
+      onChanged: onChanged,
     );
   }
 }
@@ -275,7 +242,7 @@ class _ColorSwatch extends StatelessWidget {
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: SettingsPalette.primary.withValues(alpha: 0.5),
+                    color: color.withValues(alpha: 0.55),
                     blurRadius: 0,
                     spreadRadius: 2,
                   ),

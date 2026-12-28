@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'card.dart';
 import 'input.dart';
+import 'liquid_controls.dart';
 import 'scaffold.dart';
 import 'sheet.dart';
 import 'subpage_scope.dart';
@@ -301,28 +302,16 @@ class ListItem<T> extends StatelessWidget {
     );
   }
 
-  /// 设置页子页面里把普通图标放进浅紫底座，和主设置页的图标样式保持一致。
+  /// 设置页二级以下子页面去掉冗余前缀图标，保持 macOS 风格简洁排版。
   Widget? _decorateLeading(
     BuildContext context,
     bool inSubpage,
     Widget? leading,
   ) {
-    if (!inSubpage || leading is! Icon) {
-      return leading;
+    if (inSubpage) {
+      return null;
     }
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: IconTheme.merge(
-        data: IconThemeData(color: scheme.onPrimaryContainer, size: 16),
-        child: Center(child: leading),
-      ),
-    );
+    return leading;
   }
 
   @override
@@ -515,7 +504,7 @@ class CommonSwitch extends StatelessWidget {
     if (system.isAndroid) {
       return MobileV4LiquidSwitch(value: value, onChanged: onChanged);
     }
-    return Switch(value: value, onChanged: onChanged);
+    return LiquidGlassSwitch(value: value, onChanged: onChanged);
   }
 }
 

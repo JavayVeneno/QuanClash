@@ -118,6 +118,65 @@ abstract class _$IsMaximized extends $Notifier<bool> {
   }
 }
 
+/// 当前选中的设置子页面，供左侧导航栏子菜单与设置主视图同步。
+
+@ProviderFor(CurrentSettingsSubPage)
+final currentSettingsSubPageProvider = CurrentSettingsSubPageProvider._();
+
+/// 当前选中的设置子页面，供左侧导航栏子菜单与设置主视图同步。
+final class CurrentSettingsSubPageProvider
+    extends $NotifierProvider<CurrentSettingsSubPage, SettingsSubPage> {
+  /// 当前选中的设置子页面，供左侧导航栏子菜单与设置主视图同步。
+  CurrentSettingsSubPageProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'currentSettingsSubPageProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$currentSettingsSubPageHash();
+
+  @$internal
+  @override
+  CurrentSettingsSubPage create() => CurrentSettingsSubPage();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SettingsSubPage value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SettingsSubPage>(value),
+    );
+  }
+}
+
+String _$currentSettingsSubPageHash() =>
+    r'e3ba9c472cadbfbea251face2510797af54d1649';
+
+/// 当前选中的设置子页面，供左侧导航栏子菜单与设置主视图同步。
+
+abstract class _$CurrentSettingsSubPage extends $Notifier<SettingsSubPage> {
+  SettingsSubPage build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<SettingsSubPage, SettingsSubPage>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<SettingsSubPage, SettingsSubPage>,
+              SettingsSubPage,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}
+
 /// 各节点最近一次节点质量探测结果（仅内存，不持久化）。
 ///
 /// 供仪表盘「风险指数」卡片与代理卡片的风险徽标展示；发起探测仍需用户在

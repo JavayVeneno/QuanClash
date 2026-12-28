@@ -34,6 +34,9 @@ struct WindowConfigurator: NSViewRepresentable {
     }
 
     private func configure(_ window: NSWindow, coordinator: Coordinator) {
+        if let dir = ProcessInfo.processInfo.environment["QUANCLASH_RENDER_PREVIEW_DIR"], !dir.isEmpty {
+            return
+        }
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none

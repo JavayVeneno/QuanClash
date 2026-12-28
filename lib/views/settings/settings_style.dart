@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -23,6 +24,10 @@ class SettingsPalette {
   static const darkBorder = Color(0xFF2A2A32);
   static const darkField = Color(0xFF26262E);
 
+  /// 动态全局强调色：跟随主题强调色实时联动。
+  static Color accent(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
+
   static bool isDark(BuildContext context) =>
       Theme.brightnessOf(context) == Brightness.dark;
 
@@ -32,14 +37,16 @@ class SettingsPalette {
   static Color pageBackground(BuildContext context) =>
       isDark(context) ? darkBackground : background;
 
-  static Color pageGradientTop(BuildContext context) =>
-      isDark(context) ? const Color(0xFF17131F) : backgroundTop;
+  static Color pageGradientTop(BuildContext context) => Color.alphaBlend(
+    accent(context).withValues(alpha: isDark(context) ? 0.12 : 0.06),
+    pageBackground(context),
+  );
 
   static Color borderColor(BuildContext context) =>
       isDark(context) ? darkBorder : border;
 
   static Color soft(BuildContext context) =>
-      isDark(context) ? primary.withValues(alpha: 0.18) : primarySoft;
+      accent(context).withValues(alpha: isDark(context) ? 0.18 : 0.10);
 
   static Color fieldColor(BuildContext context) =>
       isDark(context) ? darkField : field;
@@ -87,11 +94,12 @@ class SettingsSubpageTheme extends StatelessWidget {
         ? const Color(0xFF3A3A42)
         : const Color(0xFFE5E5EA);
 
+    final accent = SettingsPalette.accent(context);
     return Theme(
       data: theme.copyWith(
         colorScheme: theme.colorScheme.copyWith(
           primaryContainer: soft,
-          onPrimaryContainer: SettingsPalette.primary,
+          onPrimaryContainer: accent,
         ),
         dividerTheme: DividerThemeData(
           color: border,
@@ -107,7 +115,7 @@ class SettingsSubpageTheme extends StatelessWidget {
           tileColor: Colors.transparent,
           textColor: text1,
           iconColor: text2,
-          selectedColor: SettingsPalette.primary,
+          selectedColor: accent,
           selectedTileColor: soft,
           titleTextStyle: TextStyle(
             fontSize: 13.5,
@@ -131,7 +139,7 @@ class SettingsSubpageTheme extends StatelessWidget {
           thumbColor: const WidgetStatePropertyAll(Colors.white),
           trackColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return SettingsPalette.primary;
+              return accent;
             }
             return inactiveTrack;
           }),
@@ -161,7 +169,7 @@ class SettingsIconTile extends StatelessWidget {
       child: Icon(
         icon,
         size: size * 0.5,
-        color: SettingsPalette.primary,
+        color: SettingsPalette.accent(context),
       ),
     );
   }
@@ -189,21 +197,23 @@ class SettingsSectionLabel extends StatelessWidget {
   }
 }
 
-/// 64px 设置行：浅紫图标底座 + 标题/说明 + 右侧控件。
+/// 设置行：可选前缀图标 + 标题/说明 + 右侧控件（默认无图标，保持 macOS 级极简清爽）。
 class SettingsRow extends StatefulWidget {
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final bool showDivider;
 
   const SettingsRow({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.showDivider = true,
   });
 
   @override
@@ -228,21 +238,27 @@ class _SettingsRowState extends State<SettingsRow> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             constraints: const BoxConstraints(
-              minHeight: SettingsPalette.rowHeight,
+              minHeight: 56,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
             decoration: BoxDecoration(
               color: _hovered
                   ? SettingsPalette.hover(context)
                   : Colors.transparent,
-              border: Border(
-                bottom: BorderSide(color: SettingsPalette.borderColor(context)),
-              ),
+              border: widget.showDivider
+                  ? Border(
+                      bottom: BorderSide(
+                        color: SettingsPalette.borderColor(context),
+                      ),
+                    )
+                  : null,
             ),
             child: Row(
               children: [
-                SettingsIconTile(icon: widget.icon),
-                const SizedBox(width: 14),
+                if (widget.icon != null) ...[
+                  SettingsIconTile(icon: widget.icon!),
+                  const SizedBox(width: 14),
+                ],
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -263,10 +279,10 @@ class _SettingsRowState extends State<SettingsRow> {
                         const SizedBox(height: 2),
                         Text(
                           widget.subtitle!,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 11.5,
                             color: SettingsPalette.text3(context),
                           ),
                         ),
@@ -283,6 +299,190 @@ class _SettingsRowState extends State<SettingsRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// VisionOS / macOS 风格光学晶透卡片：支持 3D 景深光学描边、悬停微浮起与鼠标跟随高光。
+class SpatialCrystalCard extends StatefulWidget {
+  final Widget child;
+  final double borderRadius;
+  final Color? selectedAccent;
+  final bool hoverFloat;
+  final VoidCallback? onTap;
+
+  const SpatialCrystalCard({
+    super.key,
+    required this.child,
+    this.borderRadius = 20,
+    this.selectedAccent,
+    this.hoverFloat = false,
+    this.onTap,
+  });
+
+  @override
+  State<SpatialCrystalCard> createState() => _SpatialCrystalCardState();
+}
+
+class _SpatialCrystalCardState extends State<SpatialCrystalCard> {
+  bool _hovered = false;
+  Offset? _hoverPos;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = SettingsPalette.isDark(context);
+    final accent = SettingsPalette.accent(context);
+    final rimTint = widget.selectedAccent ?? accent;
+    final useDepth = context.glassSpatialDepth;
+    final radius = BorderRadius.circular(widget.borderRadius);
+
+    final bgGradient = useDepth
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    const Color(0xFF232738).withValues(alpha: 0.78),
+                    const Color(0xFF141622).withValues(alpha: 0.90),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: 0.88),
+                    const Color(0xFFF8F9FF).withValues(alpha: 0.76),
+                  ],
+          )
+        : null;
+
+    final borderColor = widget.selectedAccent != null
+        ? widget.selectedAccent!.withValues(alpha: isDark ? 0.78 : 0.65)
+        : (useDepth
+              ? (isDark
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.92))
+              : SettingsPalette.borderColor(context));
+
+    final card = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      transform: Matrix4.translationValues(
+        0,
+        (widget.hoverFloat && _hovered) ? (useDepth ? -2.5 : -1.0) : 0,
+        0,
+      ),
+      decoration: BoxDecoration(
+        color: useDepth ? null : SettingsPalette.surface(context),
+        gradient: bgGradient,
+        borderRadius: radius,
+        border: Border.all(
+          color: borderColor,
+          width: widget.selectedAccent != null ? 1.4 : (useDepth ? 1.05 : 0.8),
+        ),
+        boxShadow: [
+          if (widget.selectedAccent != null)
+            BoxShadow(
+              color: widget.selectedAccent!.withValues(
+                alpha: isDark ? 0.28 : 0.18,
+              ),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            )
+          else if (useDepth)
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.44)
+                  : rimTint.withValues(alpha: _hovered ? 0.14 : 0.08),
+              blurRadius: _hovered ? 22 : 16,
+              offset: Offset(0, _hovered ? 10 : 7),
+            )
+          else
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.26 : 0.045),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              if (useDepth)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.center,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            rimTint.withValues(alpha: isDark ? 0.10 : 0.045),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (useDepth && widget.hoverFloat && _hoverPos != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(
+                            ((_hoverPos!.dx /
+                                        constraints.maxWidth.clamp(1, 9999)) *
+                                    2) -
+                                1,
+                            ((_hoverPos!.dy /
+                                        constraints.maxHeight.clamp(1, 9999)) *
+                                    2) -
+                                1,
+                          ),
+                          radius: 0.85,
+                          colors: [
+                            Colors.white.withValues(
+                              alpha: isDark ? 0.09 : 0.52,
+                            ),
+                            Colors.white.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              widget.child,
+            ],
+          );
+        },
+      ),
+    );
+
+    if (!widget.hoverFloat && widget.onTap == null) {
+      return card;
+    }
+
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onHover: (e) {
+        if (widget.hoverFloat && useDepth) {
+          setState(() => _hoverPos = e.localPosition);
+        }
+      },
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _hoverPos = null;
+      }),
+      child: widget.onTap != null
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap,
+              child: card,
+            )
+          : card,
     );
   }
 }
@@ -324,42 +524,10 @@ class SettingsSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onChanged == null ? null : () => onChanged!(!value),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 44,
-        height: 26,
-        decoration: BoxDecoration(
-          color: value
-              ? SettingsPalette.primary
-              : (SettingsPalette.isDark(context)
-                    ? const Color(0xFF3A3A42)
-                    : const Color(0xFFE5E5EA)),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            width: 22,
-            height: 22,
-            margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 5,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return LiquidGlassSwitch(
+      value: value,
+      onChanged: onChanged,
+      activeColor: SettingsPalette.accent(context),
     );
   }
 }
@@ -440,16 +608,16 @@ class SettingsSelect<T> extends StatelessWidget {
                           ? FontWeight.w600
                           : FontWeight.w500,
                       color: option.value == value
-                          ? SettingsPalette.primary
+                          ? SettingsPalette.accent(context)
                           : SettingsPalette.text2(context),
                     ),
                   ),
                 ),
                 if (option.value == value)
-                  const Icon(
+                  Icon(
                     QuanXIcons.check,
                     size: 13,
-                    color: SettingsPalette.primary,
+                    color: SettingsPalette.accent(context),
                   ),
               ],
             ),
@@ -524,6 +692,7 @@ class SettingsGhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = SettingsPalette.accent(context);
     return Opacity(
       opacity: onPressed == null ? 0.5 : 1,
       child: Material(
@@ -533,7 +702,7 @@ class SettingsGhostButton extends StatelessWidget {
           side: BorderSide(
             color: soft
                 ? Colors.transparent
-                : const Color(0xFFE4DCFF),
+                : accent.withValues(alpha: 0.28),
           ),
         ),
         child: InkWell(
@@ -545,15 +714,15 @@ class SettingsGhostButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 13, color: SettingsPalette.primary),
+                  Icon(icon, size: 13, color: accent),
                   const SizedBox(width: 5),
                 ],
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: SettingsPalette.primary,
+                    color: accent,
                   ),
                 ),
               ],
@@ -628,10 +797,10 @@ class SettingsOptionRow extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
+                Icon(
                   QuanXIcons.check,
                   size: 18,
-                  color: SettingsPalette.primary,
+                  color: SettingsPalette.accent(context),
                 ),
             ],
           ),
@@ -660,12 +829,12 @@ class SettingsPageHeader extends StatelessWidget {
       children: [
         Text(
           eyebrow.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'JetBrainsMono',
             fontSize: 9,
             fontWeight: FontWeight.w600,
             letterSpacing: 2.2,
-            color: SettingsPalette.primary,
+            color: SettingsPalette.accent(context),
           ),
         ),
         const SizedBox(height: 6),
@@ -826,17 +995,18 @@ class SettingsSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = SettingsPalette.accent(context);
     return SliderTheme(
       data: SliderThemeData(
         trackHeight: 6,
-        activeTrackColor: SettingsPalette.primary,
+        activeTrackColor: accent,
         inactiveTrackColor: SettingsPalette.isDark(context)
             ? const Color(0xFF33333C)
             : const Color(0xFFF1F1F5),
         thumbColor: Colors.white,
-        overlayColor: SettingsPalette.primary.withValues(alpha: 0.10),
+        overlayColor: accent.withValues(alpha: 0.10),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-        thumbShape: const _RingThumbShape(),
+        thumbShape: _RingThumbShape(accentColor: accent),
         trackShape: const RoundedRectSliderTrackShape(),
       ),
       child: Slider(
@@ -850,7 +1020,9 @@ class SettingsSlider extends StatelessWidget {
 }
 
 class _RingThumbShape extends SliderComponentShape {
-  const _RingThumbShape();
+  final Color accentColor;
+
+  const _RingThumbShape({required this.accentColor});
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(18, 18);
@@ -878,7 +1050,7 @@ class _RingThumbShape extends SliderComponentShape {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = SettingsPalette.primary,
+        ..color = accentColor,
     );
   }
 }
