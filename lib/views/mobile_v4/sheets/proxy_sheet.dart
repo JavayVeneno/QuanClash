@@ -8,6 +8,7 @@ import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/views/proxies/card.dart';
 import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/views/proxies/grouping.dart';
+import 'package:quanclash/views/proxies/node_quality.dart';
 import 'package:quanclash/views/proxies/node_share.dart';
 import 'package:quanclash/views/proxies/providers.dart';
 import 'package:flutter/material.dart';
@@ -709,6 +710,7 @@ class _ProxyRow extends ConsumerWidget {
     required this.onTap,
     required this.onInspectQuality,
     required this.onOpenMenu,
+  });
 
   final Group group;
   final Proxy proxy;
