@@ -1508,6 +1508,36 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage("カスタムアクセントカラー"),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("適用"),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("リセット"),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("共有リンクをコピー"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("ノード名をコピー"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage("ノード設定をコピー (YAML)"),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("共有リンクをコピーしました"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("ノード名をコピーしました"),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("クリップボードが空です"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage("貼り付けてインポート"),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "有効なノードリンクまたは Clash YAML が見つかりません",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "インポート先の有効なプロファイルがありません",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("ノードをインポートしました"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("ノードを共有"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("共有リンク"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "このノードの詳細設定を取得できません",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "内容が長すぎるため QR コードを生成できません。テキストをコピーしてください",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "このプロトコルは標準の共有リンクに未対応のため、YAML を表示しています",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("遅延を測定"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "ノード YAML 設定をコピーしました",
+    ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage("外観・ネットワーク・コア・データ"),
     "settingsDns": MessageLookupByLibrary.simpleMessage("DNS 設定"),
     "settingsEditDav": MessageLookupByLibrary.simpleMessage("編集"),

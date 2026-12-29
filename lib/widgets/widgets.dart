@@ -30,6 +30,7 @@ export 'page_toolbar.dart';
 export 'palette.dart';
 export 'pop_scope.dart';
 export 'popup.dart';
+export 'qr_code.dart';
 export 'scaffold.dart';
 export 'scroll.dart';
 export 'setting.dart';

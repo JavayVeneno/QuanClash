@@ -1886,6 +1886,44 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage(
       "Сбросить",
     ),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Копировать ссылку"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Копировать имя узла"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
+      "Копировать конфиг (YAML)",
+    ),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("Ссылка скопирована"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage(
+      "Имя узла скопировано",
+    ),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("Буфер обмена пуст"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
+      "Вставить и импортировать узел",
+    ),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "В буфере не найдена ссылка узла или конфиг Clash YAML",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "Нет активного профиля для импорта",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage(
+      "Импортированы узлы",
+    ),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("Поделиться узлом"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Ссылка"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "Конфигурация узла недоступна",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "Данные слишком длинные для QR-кода — скопируйте текст напрямую",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "Для этого протокола нет стандартной ссылки, показан Clash YAML",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Проверить задержку"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "YAML-конфиг скопирован",
+    ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage(
       "Внешний вид, сеть, ядро и данные",
     ),

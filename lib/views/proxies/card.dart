@@ -6,6 +6,7 @@ import 'package:quanclash/state.dart';
 import 'package:quanclash/views/dashboard/widgets/dashboard_style.dart';
 import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/views/proxies/node_quality.dart';
+import 'package:quanclash/views/proxies/node_share.dart';
 import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,59 +232,82 @@ class ProxyCard extends ConsumerWidget {
         delayText,
       ],
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(color: borderColor),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.035),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Material(
-        color: background,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            _changeProxy(ref);
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildProxyNameText(context, ref)),
-                        if (showMark) const _SelectedMark(),
-                      ],
-                    ),
-                    if (type == ProxyCardType.expand) ...[
-                      const SizedBox(height: 3),
-                      SizedBox(
-                        height: measure.bodySmallHeight,
-                        child: _ProxyDesc(proxy: proxy),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) {
+        showDesktopNodeContextMenu(
+          context: context,
+          ref: ref,
+          proxy: proxy,
+          groupName: groupName,
+          globalPosition: details.globalPosition,
+          testUrl: testUrl,
+        );
+      },
+      onLongPressStart: (details) {
+        showDesktopNodeContextMenu(
+          context: context,
+          ref: ref,
+          proxy: proxy,
+          groupName: groupName,
+          globalPosition: details.globalPosition,
+          testUrl: testUrl,
+        );
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: borderColor),
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.035),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: Material(
+          color: background,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              _changeProxy(ref);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _buildProxyNameText(context, ref)),
+                          if (showMark) const _SelectedMark(),
+                        ],
                       ),
+                      if (type == ProxyCardType.expand) ...[
+                        const SizedBox(height: 3),
+                        SizedBox(
+                          height: measure.bodySmallHeight,
+                          child: _ProxyDesc(proxy: proxy),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                SizedBox(
-                  height: measure.labelSmallHeight + 2,
-                  child: bottomRow,
-                ),
-              ],
+                  ),
+                  SizedBox(
+                    height: measure.labelSmallHeight + 2,
+                    child: bottomRow,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -366,57 +390,80 @@ class ProxyRow extends ConsumerWidget {
         : isDark
         ? Colors.white.withValues(alpha: 0.06)
         : Colors.black.withValues(alpha: 0.06);
-    return Material(
-      color: background,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: () {
-          changeProxyForNode(ref, groupName, proxy, groupType);
-        },
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) {
+        showDesktopNodeContextMenu(
+          context: context,
+          ref: ref,
+          proxy: proxy,
+          groupName: groupName,
+          globalPosition: details.globalPosition,
+          testUrl: testUrl,
+        );
+      },
+      onLongPressStart: (details) {
+        showDesktopNodeContextMenu(
+          context: context,
+          ref: ref,
+          proxy: proxy,
+          groupName: groupName,
+          globalPosition: details.globalPosition,
+          testUrl: testUrl,
+        );
+      },
+      child: Material(
+        color: background,
         borderRadius: radius,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            children: [
-              if (showMark) ...[
-                Icon(
-                  QuanXIcons.check,
-                  size: 14,
-                  color: accent,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: EmojiText(
-                  proxy.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: quanX.textPrimary,
+        child: InkWell(
+          onTap: () {
+            changeProxyForNode(ref, groupName, proxy, groupType);
+          },
+          borderRadius: radius,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                if (showMark) ...[
+                  Icon(
+                    QuanXIcons.check,
+                    size: 14,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: EmojiText(
+                    proxy.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: quanX.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                proxy.type,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: quanX.textTertiary,
+                const SizedBox(width: 8),
+                Text(
+                  proxy.type,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: quanX.textTertiary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              ProxyRiskBadge(proxyName: proxy.name),
-              ProxyQualityButton(proxyName: proxy.name, size: 15),
-              const SizedBox(width: 2),
-              _ProxyRowDelay(proxy: proxy, testUrl: testUrl),
-            ],
+                const SizedBox(width: 8),
+                ProxyRiskBadge(proxyName: proxy.name),
+                ProxyQualityButton(proxyName: proxy.name, size: 15),
+                const SizedBox(width: 2),
+                _ProxyRowDelay(proxy: proxy, testUrl: testUrl),
+              ],
+            ),
           ),
         ),
       ),
