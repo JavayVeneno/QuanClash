@@ -257,11 +257,15 @@ Future<void> showDesktopNodeContextMenu({
         children: [
           Icon(icon, size: 15, color: quanX.textSecondary),
           const SizedBox(width: 10),
-          Text(
-            label,
-            style: context.textTheme.bodyMedium?.copyWith(
-              fontSize: 13,
-              color: quanX.textPrimary,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                color: quanX.textPrimary,
+              ),
             ),
           ),
         ],
@@ -298,6 +302,7 @@ Future<void> showDesktopNodeContextMenu({
   final selected = await showMenu<_NodeMenuAction>(
     context: context,
     position: position,
+    constraints: const BoxConstraints(minWidth: 210, maxWidth: 320),
     elevation: 10,
     color: isDark ? const Color(0xFF1E1E26) : Colors.white,
     shape: RoundedRectangleBorder(
