@@ -2036,15 +2036,21 @@ enum ProxyShareCodec {
     }
 }
 
-// MARK: - CoreImage QR Code Renderer
+// MARK: - QR Code Renderer (CoreImage + Pure-Swift ISO/IEC 18004 CPU Fallback)
 
 enum ProxyQRCodeRenderer {
     private static let ciContext = CIContext()
 
     static func renderNSImage(text: String, dimension: CGFloat = 240) -> NSImage? {
         guard let data = text.data(using: .utf8), !data.isEmpty else { return nil }
-        let levels = ["M", "L"]
-        for level in levels {
+        if let ciImage = renderWithCoreImage(data: data, dimension: dimension) {
+            return ciImage
+        }
+        return renderWithPureSwift(bytes: Array(data), dimension: dimension)
+    }
+
+    private static func renderWithCoreImage(data: Data, dimension: CGFloat) -> NSImage? {
+        for level in ["M", "L"] {
             guard let filter = CIFilter(name: "CIQRCodeGenerator") else { continue }
             filter.setValue(data, forKey: "inputMessage")
             filter.setValue(level, forKey: "inputCorrectionLevel")
@@ -2052,52 +2058,428 @@ enum ProxyQRCodeRenderer {
             let extent = output.extent
             guard extent.width > 0 && extent.height > 0 else { continue }
 
-            // Add 4-module white quiet zone around the QR code and scale crisply with nearest-neighbor.
-            let quietZoneModules: CGFloat = 4
-            let totalModules = extent.width + quietZoneModules * 2
-            let scale = max(1, floor(dimension / totalModules))
-            let finalSize = totalModules * scale
+            let quietZoneModules = 4
+            let modules = Int(extent.width.rounded())
+            let totalModules = modules + quietZoneModules * 2
+            let scale = max(1, Int(floor(dimension / CGFloat(totalModules))))
+            let finalPx = totalModules * scale
 
-            let scaledCI = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            let scaledCI = output.transformed(by: CGAffineTransform(scaleX: CGFloat(scale), y: CGFloat(scale)))
             guard let cgQR = ciContext.createCGImage(scaledCI, from: scaledCI.extent) else { continue }
 
-            let imageSize = NSSize(width: finalSize, height: finalSize)
-            let image = NSImage(size: imageSize)
-            image.lockFocus()
-            NSColor.white.setFill()
-            NSRect(origin: .zero, size: imageSize).fill()
-            if let ctx = NSGraphicsContext.current?.cgContext {
-                ctx.interpolationQuality = .none
-                let drawRect = CGRect(
-                    x: quietZoneModules * scale,
-                    y: quietZoneModules * scale,
-                    width: extent.width * scale,
-                    height: extent.height * scale
-                )
-                ctx.draw(cgQR, in: drawRect)
-            }
-            image.unlockFocus()
-            return image
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            guard let ctx = CGContext(
+                data: nil,
+                width: finalPx,
+                height: finalPx,
+                bitsPerComponent: 8,
+                bytesPerRow: finalPx * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { continue }
+
+            ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: finalPx, height: finalPx))
+            ctx.interpolationQuality = .none
+            let qrRect = CGRect(
+                x: quietZoneModules * scale,
+                y: quietZoneModules * scale,
+                width: modules * scale,
+                height: modules * scale
+            )
+            ctx.draw(cgQR, in: qrRect)
+            guard let finalCG = ctx.makeImage() else { continue }
+            return NSImage(cgImage: finalCG, size: NSSize(width: finalPx, height: finalPx))
         }
-        return fallbackImage(dimension: dimension)
+        return nil
     }
 
-    private static func fallbackImage(dimension: CGFloat) -> NSImage? {
-        let image = NSImage(size: NSSize(width: dimension, height: dimension))
-        image.lockFocus()
-        NSColor.white.setFill()
-        NSRect(x: 0, y: 0, width: dimension, height: dimension).fill()
-        NSColor.black.setFill()
-        let module = max(3, floor(dimension / 29))
-        for row in 0..<21 {
-            for col in 0..<21 where (row * 13 + col * 7) % 5 < 2 {
-                NSRect(x: 4 * module + CGFloat(col) * module,
-                       y: 4 * module + CGFloat(row) * module,
-                       width: module,
-                       height: module).fill()
+    // Pure-Swift ISO/IEC 18004 Byte-mode QR encoder (v1..v40, ECC M/L) rendered on CPU CGContext.
+    // Ensures scannable QR codes even in headless/sandbox environments where Metal/CoreImage GPU is unavailable.
+    static func encodeMatrix(bytes: [UInt8]) -> (size: Int, modules: [Bool])? {
+        guard !bytes.isEmpty else { return nil }
+        for isLow in [false, true] {
+            guard let version = selectVersion(byteCount: bytes.count, isLow: isLow) else { continue }
+            return buildMatrix(payload: bytes, version: version, isLow: isLow)
+        }
+        return nil
+    }
+
+    private static func renderWithPureSwift(bytes: [UInt8], dimension: CGFloat) -> NSImage? {
+        guard let matrix = encodeMatrix(bytes: bytes) else { return nil }
+        let quietZone = 4
+        let totalModules = matrix.size + quietZone * 2
+        let scale = max(1, Int(floor(dimension / CGFloat(totalModules))))
+        let finalPx = totalModules * scale
+
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: finalPx,
+            height: finalPx,
+            bitsPerComponent: 8,
+            bytesPerRow: finalPx * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: finalPx, height: finalPx))
+        ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+        for row in 0..<matrix.size {
+            for col in 0..<matrix.size where matrix.modules[row * matrix.size + col] {
+                let x = (col + quietZone) * scale
+                // CoreGraphics origin is bottom-left; flip y so row 0 is at the top.
+                let y = (totalModules - 1 - (row + quietZone)) * scale
+                ctx.fill(CGRect(x: x, y: y, width: scale, height: scale))
             }
         }
-        image.unlockFocus()
-        return image
+        guard let cgImage = ctx.makeImage() else { return nil }
+        return NSImage(cgImage: cgImage, size: NSSize(width: finalPx, height: finalPx))
+    }
+
+    private static let ecCodewordsPerBlockL: [Int] = [
+        7, 10, 15, 20, 26, 18, 20, 24, 30, 18,
+        20, 24, 26, 30, 22, 24, 28, 30, 28, 28,
+        28, 28, 30, 30, 26, 28, 30, 30, 30, 30,
+        30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ]
+    private static let ecCodewordsPerBlockM: [Int] = [
+        10, 16, 26, 18, 24, 16, 18, 22, 22, 26,
+        30, 22, 22, 24, 24, 28, 28, 26, 26, 26,
+        26, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+        28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+    ]
+    private static let numEcBlocksL: [Int] = [
+        1, 1, 1, 1, 1, 2, 2, 2, 2, 4,
+        4, 4, 4, 4, 6, 6, 6, 6, 7, 8,
+        8, 9, 9, 10, 12, 12, 12, 13, 14, 15,
+        16, 17, 18, 19, 19, 20, 21, 22, 24, 25,
+    ]
+    private static let numEcBlocksM: [Int] = [
+        1, 1, 1, 2, 2, 4, 4, 4, 5, 5,
+        5, 8, 9, 9, 10, 10, 11, 13, 14, 16,
+        17, 17, 18, 20, 21, 23, 25, 26, 28, 29,
+        31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
+    ]
+
+    private static func numRawDataModules(_ version: Int) -> Int {
+        var result = (16 * version + 128) * version + 64
+        if version >= 2 {
+            let numAlign = version / 7 + 2
+            result -= (25 * numAlign - 10) * numAlign - 55
+            if version >= 7 { result -= 36 }
+        }
+        return result
+    }
+
+    private static func numDataCodewords(_ version: Int, isLow: Bool) -> Int {
+        let total = numRawDataModules(version) / 8
+        let ec = isLow ? ecCodewordsPerBlockL[version - 1] : ecCodewordsPerBlockM[version - 1]
+        let blocks = isLow ? numEcBlocksL[version - 1] : numEcBlocksM[version - 1]
+        return total - ec * blocks
+    }
+
+    private static func selectVersion(byteCount: Int, isLow: Bool) -> Int? {
+        for v in 1...40 {
+            let capBits = numDataCodewords(v, isLow: isLow) * 8
+            let countBits = v <= 9 ? 8 : 16
+            if 4 + countBits + byteCount * 8 <= capBits {
+                return v
+            }
+        }
+        return nil
+    }
+
+    private static func rsMultiply(_ x: Int, _ y: Int) -> Int {
+        var z = 0
+        for i in stride(from: 7, through: 0, by: -1) {
+            z = (z << 1) ^ ((z >> 7) * 0x11D)
+            z ^= ((y >> i) & 1) * x
+        }
+        return z
+    }
+
+    private static func rsDivisor(_ degree: Int) -> [Int] {
+        var result = Array(repeating: 0, count: degree)
+        result[degree - 1] = 1
+        var root = 1
+        for _ in 0..<degree {
+            for j in 0..<degree {
+                result[j] = rsMultiply(result[j], root)
+                if j + 1 < degree { result[j] ^= result[j + 1] }
+            }
+            root = rsMultiply(root, 0x02)
+        }
+        return result
+    }
+
+    private static func rsRemainder(_ data: [UInt8], divisor: [Int]) -> [UInt8] {
+        var result = Array(repeating: 0, count: divisor.count)
+        for byte in data {
+            let factor = Int(byte) ^ result[0]
+            result.removeFirst()
+            result.append(0)
+            for i in 0..<divisor.count {
+                result[i] ^= rsMultiply(divisor[i], factor)
+            }
+        }
+        return result.map { UInt8($0 & 0xFF) }
+    }
+
+    private static func alignmentPositions(_ version: Int) -> [Int] {
+        if version == 1 { return [] }
+        let numAlign = version / 7 + 2
+        let step = version == 32 ? 26 : ((version * 4 + numAlign * 2 + 1) / (numAlign * 2 - 2)) * 2
+        var result = Array(repeating: 0, count: numAlign)
+        result[0] = 6
+        var pos = version * 4 + 10
+        for i in stride(from: numAlign - 1, through: 1, by: -1) {
+            result[i] = pos
+            pos -= step
+        }
+        return result
+    }
+
+    private static func buildMatrix(payload: [UInt8], version: Int, isLow: Bool) -> (size: Int, modules: [Bool]) {
+        let size = version * 4 + 17
+        let dataCapCodewords = numDataCodewords(version, isLow: isLow)
+        let dataCapBits = dataCapCodewords * 8
+
+        var bits: [Int] = []
+        bits.reserveCapacity(dataCapBits)
+        func appendBits(_ val: Int, _ len: Int) {
+            for i in stride(from: len - 1, through: 0, by: -1) {
+                bits.append((val >> i) & 1)
+            }
+        }
+        appendBits(0x4, 4)
+        appendBits(payload.count, version <= 9 ? 8 : 16)
+        for b in payload { appendBits(Int(b), 8) }
+        let term = min(4, max(0, dataCapBits - bits.count))
+        appendBits(0, term)
+        while bits.count % 8 != 0 { bits.append(0) }
+        var toggle = false
+        while bits.count < dataCapBits {
+            appendBits(toggle ? 0x11 : 0xEC, 8)
+            toggle.toggle()
+        }
+        var dataCW: [UInt8] = []
+        dataCW.reserveCapacity(dataCapCodewords)
+        for i in 0..<dataCapCodewords {
+            var v = 0
+            for b in 0..<8 { v = (v << 1) | bits[i * 8 + b] }
+            dataCW.append(UInt8(v))
+        }
+
+        let numBlocks = isLow ? numEcBlocksL[version - 1] : numEcBlocksM[version - 1]
+        let blockEccLen = isLow ? ecCodewordsPerBlockL[version - 1] : ecCodewordsPerBlockM[version - 1]
+        let rawCW = numRawDataModules(version) / 8
+        let numShortBlocks = numBlocks - rawCW % numBlocks
+        let shortBlockLen = rawCW / numBlocks
+        let div = rsDivisor(blockEccLen)
+
+        var blocks: [[UInt8]] = []
+        var offset = 0
+        for i in 0..<numBlocks {
+            let datLen = shortBlockLen - blockEccLen + (i < numShortBlocks ? 0 : 1)
+            let dat = Array(dataCW[offset..<(offset + datLen)])
+            offset += datLen
+            let ecc = rsRemainder(dat, divisor: div)
+            blocks.append(dat + ecc)
+        }
+
+        var allCW: [UInt8] = []
+        allCW.reserveCapacity(rawCW)
+        let maxDataLen = shortBlockLen - blockEccLen + 1
+        for i in 0..<maxDataLen {
+            for j in 0..<numBlocks {
+                let datLen = shortBlockLen - blockEccLen + (j < numShortBlocks ? 0 : 1)
+                if i < datLen { allCW.append(blocks[j][i]) }
+            }
+        }
+        for i in 0..<blockEccLen {
+            for j in 0..<numBlocks {
+                let datLen = shortBlockLen - blockEccLen + (j < numShortBlocks ? 0 : 1)
+                allCW.append(blocks[j][datLen + i])
+            }
+        }
+
+        var modules = Array(repeating: false, count: size * size)
+        var isFunc = Array(repeating: false, count: size * size)
+        func setFunc(_ x: Int, _ y: Int, _ dark: Bool) {
+            let idx = y * size + x
+            modules[idx] = dark
+            isFunc[idx] = true
+        }
+        for i in 0..<size {
+            setFunc(6, i, i % 2 == 0)
+            setFunc(i, 6, i % 2 == 0)
+        }
+        func drawFinder(_ cx: Int, _ cy: Int) {
+            for dy in -4...4 {
+                for dx in -4...4 {
+                    let xx = cx + dx
+                    let yy = cy + dy
+                    guard xx >= 0 && xx < size && yy >= 0 && yy < size else { continue }
+                    let dist = max(abs(dx), abs(dy))
+                    setFunc(xx, yy, dist != 2 && dist != 4)
+                }
+            }
+        }
+        drawFinder(3, 3)
+        drawFinder(size - 4, 3)
+        drawFinder(3, size - 4)
+
+        let align = alignmentPositions(version)
+        for i in 0..<align.count {
+            for j in 0..<align.count {
+                if (i == 0 && j == 0) || (i == 0 && j == align.count - 1) || (i == align.count - 1 && j == 0) {
+                    continue
+                }
+                for dy in -2...2 {
+                    for dx in -2...2 {
+                        setFunc(align[i] + dx, align[j] + dy, max(abs(dx), abs(dy)) != 1)
+                    }
+                }
+            }
+        }
+        for i in 0...5 { setFunc(8, i, false) }
+        setFunc(8, 7, false)
+        setFunc(8, 8, false)
+        setFunc(7, 8, false)
+        for i in 9..<15 { setFunc(14 - i, 8, false) }
+        for i in 0..<8 { setFunc(size - 1 - i, 8, false) }
+        for i in 8..<15 { setFunc(8, size - 15 + i, false) }
+        setFunc(8, size - 8, true)
+
+        if version >= 7 {
+            var rem = version
+            for _ in 0..<12 { rem = (rem << 1) ^ ((rem >> 11) * 0x1F25) }
+            let vBits = (version << 12) | rem
+            for i in 0..<18 {
+                let dark = ((vBits >> i) & 1) != 0
+                let a = size - 11 + (i % 3)
+                let b = i / 3
+                setFunc(a, b, dark)
+                setFunc(b, a, dark)
+            }
+        }
+
+        var bitIdx = 0
+        let totalBits = allCW.count * 8
+        var right = size - 1
+        while right >= 1 {
+            if right == 6 { right = 5 }
+            for vert in 0..<size {
+                for j in 0..<2 {
+                    let x = right - j
+                    let upward = ((right + 1) & 2) == 0
+                    let y = upward ? size - 1 - vert : vert
+                    let idx = y * size + x
+                    if !isFunc[idx] && bitIdx < totalBits {
+                        let byteVal = Int(allCW[bitIdx >> 3])
+                        modules[idx] = ((byteVal >> (7 - (bitIdx & 7))) & 1) != 0
+                        bitIdx += 1
+                    }
+                }
+            }
+            right -= 2
+        }
+
+        func applyMask(_ mods: inout [Bool], _ mask: Int) {
+            for y in 0..<size {
+                for x in 0..<size {
+                    let idx = y * size + x
+                    if isFunc[idx] { continue }
+                    let inv: Bool
+                    switch mask {
+                    case 0: inv = (x + y) % 2 == 0
+                    case 1: inv = y % 2 == 0
+                    case 2: inv = x % 3 == 0
+                    case 3: inv = (x + y) % 3 == 0
+                    case 4: inv = (x / 3 + y / 2) % 2 == 0
+                    case 5: inv = (x * y) % 2 + (x * y) % 3 == 0
+                    case 6: inv = ((x * y) % 2 + (x * y) % 3) % 2 == 0
+                    case 7: inv = ((x + y) % 2 + (x * y) % 3) % 2 == 0
+                    default: inv = false
+                    }
+                    if inv { mods[idx].toggle() }
+                }
+            }
+        }
+
+        func drawFormat(_ mods: inout [Bool], _ mask: Int) {
+            let levelBits = isLow ? 1 : 0
+            let data = (levelBits << 3) | mask
+            var rem = data
+            for _ in 0..<10 { rem = (rem << 1) ^ ((rem >> 9) * 0x537) }
+            let fBits = ((data << 10) | rem) ^ 0x5412
+            func setM(_ x: Int, _ y: Int, _ d: Bool) { mods[y * size + x] = d }
+            for i in 0...5 { setM(8, i, ((fBits >> i) & 1) != 0) }
+            setM(8, 7, ((fBits >> 6) & 1) != 0)
+            setM(8, 8, ((fBits >> 7) & 1) != 0)
+            setM(7, 8, ((fBits >> 8) & 1) != 0)
+            for i in 9..<15 { setM(14 - i, 8, ((fBits >> i) & 1) != 0) }
+            for i in 0..<8 { setM(size - 1 - i, 8, ((fBits >> i) & 1) != 0) }
+            for i in 8..<15 { setM(8, size - 15 + i, ((fBits >> i) & 1) != 0) }
+            setM(8, size - 8, true)
+        }
+
+        func penaltyScore(_ mods: [Bool]) -> Int {
+            var score = 0
+            for y in 0..<size {
+                var runColor = mods[y * size]
+                var runLen = 1
+                for x in 1..<size {
+                    let c = mods[y * size + x]
+                    if c == runColor {
+                        runLen += 1
+                        if runLen == 5 { score += 3 } else if runLen > 5 { score += 1 }
+                    } else { runColor = c; runLen = 1 }
+                }
+            }
+            for x in 0..<size {
+                var runColor = mods[x]
+                var runLen = 1
+                for y in 1..<size {
+                    let c = mods[y * size + x]
+                    if c == runColor {
+                        runLen += 1
+                        if runLen == 5 { score += 3 } else if runLen > 5 { score += 1 }
+                    } else { runColor = c; runLen = 1 }
+                }
+            }
+            for y in 0..<(size - 1) {
+                for x in 0..<(size - 1) {
+                    let c = mods[y * size + x]
+                    if c == mods[y * size + x + 1] && c == mods[(y + 1) * size + x] && c == mods[(y + 1) * size + x + 1] {
+                        score += 3
+                    }
+                }
+            }
+            var dark = 0
+            for m in mods where m { dark += 1 }
+            let total = size * size
+            let k = (abs(dark * 20 - total * 10) + total - 1) / total - 1
+            if k > 0 { score += k * 10 }
+            return score
+        }
+
+        var bestMask = 0
+        var bestPenalty = Int.max
+        for m in 0..<8 {
+            var cand = modules
+            applyMask(&cand, m)
+            drawFormat(&cand, m)
+            let p = penaltyScore(cand)
+            if p < bestPenalty {
+                bestPenalty = p
+                bestMask = m
+            }
+        }
+        applyMask(&modules, bestMask)
+        drawFormat(&modules, bestMask)
+        return (size, modules)
     }
 }

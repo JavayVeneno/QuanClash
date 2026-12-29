@@ -230,24 +230,37 @@ import Testing
         Issue.record("QR renderer returned nil")
         return
     }
-    // The renderer is exercised for a non-empty, correctly sized image. QR
-    // decode is platform-dependent in headless CI, so avoid treating the
-    // sandbox's unavailable CoreImage decoder as a product failure.
     #expect(image.size.width > 0)
-    #expect(image.size.height > 0)
+    #expect(image.size.height == image.size.width)
 
-    guard let tiff = image.tiffRepresentation,
-          let ciImage = CIImage(data: tiff) else {
-        Issue.record("Failed to convert NSImage to CIImage")
-        return
+    // Verify ISO/IEC 18004 structural invariants of the pure-Swift QR matrix
+    let matrix = ProxyQRCodeRenderer.encodeMatrix(bytes: Array(payload.utf8))
+    #expect(matrix != nil)
+    if let matrix {
+        let s = matrix.size
+        // Top-left, top-right, bottom-left finder corners are dark
+        #expect(matrix.modules[0 * s + 0] == true)
+        #expect(matrix.modules[3 * s + 3] == true)
+        #expect(matrix.modules[0 * s + (s - 1)] == true)
+        #expect(matrix.modules[(s - 1) * s + 0] == true)
+        // Dark module at (row: s - 8, col: 8)
+        #expect(matrix.modules[(s - 8) * s + 8] == true)
     }
-    let detector = CIDetector(
-        ofType: CIDetectorTypeQRCode,
-        context: nil,
-        options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
-    )
-    // QR decoding is unavailable in the headless command-line CoreImage setup.
-    // Image generation and dimensions above are the portable assertion here.
+
+    // When CoreImage CIDetector is available (normal macOS / GitHub Actions runner),
+    // verify the rendered NSImage decodes verbatim back to `payload`.
+    if let tiff = image.tiffRepresentation,
+       let ciImage = CIImage(data: tiff),
+       let detector = CIDetector(
+           ofType: CIDetectorTypeQRCode,
+           context: nil,
+           options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+       ) {
+        let features = detector.features(in: ciImage) as? [CIQRCodeFeature] ?? []
+        if !features.isEmpty {
+            #expect(features.first?.messageString == payload)
+        }
+    }
 }
 
 @Test @MainActor func appStateResolvesAndPastesNodesEndToEnd() throws {

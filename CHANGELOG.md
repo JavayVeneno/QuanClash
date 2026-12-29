@@ -8,6 +8,7 @@ records the changes made in this fork.
 
 ### Added
 
+- **Proxy Node Context Menu & Sharing (macOS, Windows & Android):** Right-click any proxy node card or list row on macOS and Windows (or long-press / right-click on Android Mobile v4) to share nodes via scannable QR code, standard share URI (`vless://`, `vmess://`, `ss://`, `ssr://`, `trojan://`, `hysteria2://`, `hysteria://`, `tuic://`, `anytls://`, `socks5://`, `http(s)://`, `wireguard://`), or Clash YAML, copy node name/link/config, and paste-import nodes directly from the clipboard into the active profile.
 - **Built-in WebRTC leak protection (Windows & Android):** Stop real-IP leaks from browsers without installing extensions, with three modes (`Off`, `Proxy Only`, `Strict Block`) in Network settings.
 - **Redesigned Windows Settings & Customization:** Sub-menu sidebar layout aligned with macOS, visual Light / Dark / OLED theme cards, 5 preset accent spheres plus a custom color picker, 3D depth toggle, live Windows taskbar & in-app icon tinting synced to your accent color, and smooth sliding switches and segmented controls.
 - **Narrow-window Floating Bottom Bar (Windows):** Adaptive bottom navigation pill when the desktop window is resized narrow.

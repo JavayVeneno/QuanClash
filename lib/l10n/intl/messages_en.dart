@@ -1795,6 +1795,40 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("Apply"),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("Reset"),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Copy share link"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Copy node name"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
+      "Copy node config (YAML)",
+    ),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("Share link copied"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("Node name copied"),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("Clipboard is empty"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
+      "Paste & import node",
+    ),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "No valid node link or Clash YAML config found in clipboard",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "No active profile to import into",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("Imported node(s)"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("Share node"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Share link"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "Node configuration is unavailable",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "Payload is too long for a QR code; copy the text directly",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "This protocol has no standard share URI; showing Clash YAML instead",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Test latency"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "Node YAML config copied",
+    ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage(
       "Appearance, network, core and data",
     ),

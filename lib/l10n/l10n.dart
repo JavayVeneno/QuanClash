@@ -8488,6 +8488,186 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Share node`
+  String get nodeShare {
+    return Intl.message(
+      'Share node',
+      name: 'nodeShare',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share link`
+  String get nodeShareLink {
+    return Intl.message(
+      'Share link',
+      name: 'nodeShareLink',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clash YAML`
+  String get nodeShareYaml {
+    return Intl.message(
+      'Clash YAML',
+      name: 'nodeShareYaml',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy share link`
+  String get nodeCopyLink {
+    return Intl.message(
+      'Copy share link',
+      name: 'nodeCopyLink',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy node config (YAML)`
+  String get nodeCopyYaml {
+    return Intl.message(
+      'Copy node config (YAML)',
+      name: 'nodeCopyYaml',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy node name`
+  String get nodeCopyName {
+    return Intl.message(
+      'Copy node name',
+      name: 'nodeCopyName',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paste & import node`
+  String get nodePasteImport {
+    return Intl.message(
+      'Paste & import node',
+      name: 'nodePasteImport',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share link copied`
+  String get nodeLinkCopied {
+    return Intl.message(
+      'Share link copied',
+      name: 'nodeLinkCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Node YAML config copied`
+  String get nodeYamlCopied {
+    return Intl.message(
+      'Node YAML config copied',
+      name: 'nodeYamlCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Node name copied`
+  String get nodeNameCopied {
+    return Intl.message(
+      'Node name copied',
+      name: 'nodeNameCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This protocol has no standard share URI; showing Clash YAML instead`
+  String get nodeShareUnsupportedUri {
+    return Intl.message(
+      'This protocol has no standard share URI; showing Clash YAML instead',
+      name: 'nodeShareUnsupportedUri',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Node configuration is unavailable`
+  String get nodeShareNotAvailable {
+    return Intl.message(
+      'Node configuration is unavailable',
+      name: 'nodeShareNotAvailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payload is too long for a QR code; copy the text directly`
+  String get nodeShareQrTooLong {
+    return Intl.message(
+      'Payload is too long for a QR code; copy the text directly',
+      name: 'nodeShareQrTooLong',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clipboard is empty`
+  String get nodePasteEmpty {
+    return Intl.message(
+      'Clipboard is empty',
+      name: 'nodePasteEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No valid node link or Clash YAML config found in clipboard`
+  String get nodePasteInvalid {
+    return Intl.message(
+      'No valid node link or Clash YAML config found in clipboard',
+      name: 'nodePasteInvalid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Imported node(s)`
+  String get nodePasteSuccess {
+    return Intl.message(
+      'Imported node(s)',
+      name: 'nodePasteSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No active profile to import into`
+  String get nodePasteNoProfile {
+    return Intl.message(
+      'No active profile to import into',
+      name: 'nodePasteNoProfile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test latency`
+  String get nodeTestDelay {
+    return Intl.message(
+      'Test latency',
+      name: 'nodeTestDelay',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
