@@ -53,7 +53,7 @@ import Testing
         to: outURL.appendingPathComponent("macos_chains.png")
     )
 
-    // 3. 3D Stacked Subscriptions
+    // 3. Frosted Folder Subscriptions (Light, Dark, OLED)
     state.currentPage = .profiles
     try renderWindow(
         MainShellView(state: state, onToggleMenuPopover: {}),
@@ -61,6 +61,58 @@ import Testing
         isDark: false,
         drawTrafficLights: true,
         to: outURL.appendingPathComponent("macos_profiles.png")
+    )
+
+    state.themeMode = .dark
+    state.accentPreset = .indigo
+    try renderWindow(
+        MainShellView(state: state, onToggleMenuPopover: {}),
+        size: NSSize(width: 1220, height: 760),
+        isDark: true,
+        drawTrafficLights: true,
+        to: outURL.appendingPathComponent("macos_profiles_dark.png")
+    )
+
+    state.themeMode = .oled
+    state.accentPreset = .rose
+    try renderWindow(
+        MainShellView(state: state, onToggleMenuPopover: {}),
+        size: NSSize(width: 1220, height: 760),
+        isDark: true,
+        drawTrafficLights: true,
+        to: outURL.appendingPathComponent("macos_profiles_oled.png")
+    )
+
+    // Popped-Out Zoomed Profile Edit Card preview (Light, Indigo)
+    state.themeMode = .light
+    state.accentPreset = .indigo
+    try renderWindow(
+        ProfilesView(state: state, initialPopoutProfileId: state.activeProfileId)
+            .background(SpatialAmbientCanvas(palette: state.palette)),
+        size: NSSize(width: 992, height: 708),
+        isDark: false,
+        drawTrafficLights: false,
+        to: outURL.appendingPathComponent("macos_profiles_edit_popout.png")
+    )
+
+    // Fanned + Hovered Middle Card Draw ("选卡被抽取的感觉") preview
+    try renderWindow(
+        ProfilesView(state: state, initialPreviewHoverSlot: 1)
+            .background(SpatialAmbientCanvas(palette: state.palette)),
+        size: NSSize(width: 992, height: 708),
+        isDark: false,
+        drawTrafficLights: false,
+        to: outURL.appendingPathComponent("macos_profiles_hover_draw.png")
+    )
+
+    // Fanned + Hovered Back Card Draw ("左后卡被抽取") preview
+    try renderWindow(
+        ProfilesView(state: state, initialPreviewHoverSlot: 0)
+            .background(SpatialAmbientCanvas(palette: state.palette)),
+        size: NSSize(width: 992, height: 708),
+        isDark: false,
+        drawTrafficLights: false,
+        to: outURL.appendingPathComponent("macos_profiles_hover_back.png")
     )
 
     // 4. Settings — Light + Indigo
@@ -118,6 +170,174 @@ import Testing
         drawTrafficLights: false,
         to: outURL.appendingPathComponent("macos_menubar.png")
     )
+}
+
+@MainActor
+@Test func heroFrostedFolderHitTestingIsPixelAccurate() {
+    let palette = ThemePalette(
+        mode: .light,
+        accent: Color(hex: "#6C5CE7"),
+        accentHex: "#6C5CE7",
+        spatialDepth: true
+    )
+    let cards: [FolderProfileCardItem] = [
+        FolderProfileCardItem(
+            id: "cy2",
+            profileId: UUID(),
+            title: "cy2",
+            rightTag: "剩 78.3% · 187 天",
+            leftSubline: "sub",
+            progressFraction: 0.22,
+            isActive: false,
+            isFront: false,
+            isUpdating: false,
+            tone: ProfileCardTone.tone(at: 1, palette: palette, isActive: false)
+        ),
+        FolderProfileCardItem(
+            id: "fslgy",
+            profileId: UUID(),
+            title: "fslgy",
+            rightTag: "远程订阅 · 30 节点",
+            leftSubline: "sub",
+            progressFraction: nil,
+            isActive: false,
+            isFront: false,
+            isUpdating: false,
+            tone: ProfileCardTone.tone(at: 2, palette: palette, isActive: false)
+        ),
+        FolderProfileCardItem(
+            id: "cy",
+            profileId: UUID(),
+            title: "cy",
+            rightTag: "剩 77.9% · 187 天",
+            leftSubline: "446 GB / 1.97 TB",
+            progressFraction: 0.22,
+            isActive: true,
+            isFront: true,
+            isUpdating: false,
+            tone: ProfileCardTone.tone(at: 0, palette: palette, isActive: true)
+        ),
+    ]
+
+    let fRect = CGRect(x: 88, y: 132, width: 540, height: 319)
+    let sheetSize = HeroFrostedFolderCanvas.sheetSize(for: fRect)
+
+    // 1. Verify exact forward <-> inverse transform round-trip across all fanned cards
+    let fannedPoses = HeroFrostedFolderCanvas.computePoses(
+        cards: cards,
+        in: fRect,
+        fanProgress: 1.0,
+        hoverPulls: HoverPullVector.target(cards: cards, hoveredCardId: "fslgy"),
+        draggedCardId: nil,
+        poppedCardId: nil,
+        dragPullOffset: .zero
+    )
+    for pose in fannedPoses {
+        let localSample = CGPoint(x: 42.5, y: 27.25)
+        let canvasPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+            localSample,
+            for: pose,
+            sheetSize: sheetSize,
+            in: fRect
+        )
+        let recovered = HeroFrostedFolderCanvas.inverseTransformPoint(
+            canvasPt,
+            for: pose,
+            sheetSize: sheetSize,
+            in: fRect
+        )
+        #expect(abs(recovered.x - localSample.x) < 1e-4)
+        #expect(abs(recovered.y - localSample.y) < 1e-4)
+    }
+
+    // 2. Resting state (fanProgress = 0): top strip hits cy2, middle strip hits fslgy, front body hits cy
+    let restingPoses = HeroFrostedFolderCanvas.computePoses(
+        cards: cards,
+        in: fRect,
+        fanProgress: 0.0,
+        hoverPulls: .zero,
+        draggedCardId: nil,
+        poppedCardId: nil,
+        dragPullOffset: .zero
+    )
+    let restCy2Pt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: sheetSize.width * 0.25, y: 14),
+        for: restingPoses[0],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    let restFslgyPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: sheetSize.width * 0.25, y: 14),
+        for: restingPoses[1],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    let restCyPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: sheetSize.width * 0.50, y: 36),
+        for: restingPoses[2],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: restCy2Pt, cards: cards, in: fRect, fanProgress: 0, hoverPulls: .zero)?.id == "cy2")
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: restFslgyPt, cards: cards, in: fRect, fanProgress: 0, hoverPulls: .zero)?.id == "fslgy")
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: restCyPt, cards: cards, in: fRect, fanProgress: 0, hoverPulls: .zero)?.id == "cy")
+
+    // 3. Fanned state (fanProgress = 1): left rotated wing of cy2 (even far down near pocket lip!),
+    //    middle exposed wing of fslgy, and front card cy all hit their exact card!
+    let baseFannedPoses = HeroFrostedFolderCanvas.computePoses(
+        cards: cards,
+        in: fRect,
+        fanProgress: 1.0,
+        hoverPulls: .zero,
+        draggedCardId: nil,
+        poppedCardId: nil,
+        dragPullOffset: .zero
+    )
+    let cy2LeftWingLowPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: 24, y: 95),
+        for: baseFannedPoses[0],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    let fslgyExposedPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: 32, y: 36),
+        for: baseFannedPoses[1],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    let cyFrontPt = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: sheetSize.width * 0.52, y: 40),
+        for: baseFannedPoses[2],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: cy2LeftWingLowPt, cards: cards, in: fRect, fanProgress: 1, hoverPulls: .zero)?.id == "cy2")
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: fslgyExposedPt, cards: cards, in: fRect, fanProgress: 1, hoverPulls: .zero)?.id == "fslgy")
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: cyFrontPt, cards: cards, in: fRect, fanProgress: 1, hoverPulls: .zero)?.id == "cy")
+
+    // 4. Hovered & Drawn-Out Tip of cy2 hits cy2 (and stays within canvas topHeadroom > 0!)
+    let pullsCy2 = HoverPullVector.target(cards: cards, hoveredCardId: "cy2")
+    let drawnCy2Poses = HeroFrostedFolderCanvas.computePoses(
+        cards: cards,
+        in: fRect,
+        fanProgress: 1.0,
+        hoverPulls: pullsCy2,
+        draggedCardId: nil,
+        poppedCardId: nil,
+        dragPullOffset: .zero
+    )
+    let drawnTip = HeroFrostedFolderCanvas.forwardTransformPoint(
+        CGPoint(x: 40, y: 12),
+        for: drawnCy2Poses[0],
+        sheetSize: sheetSize,
+        in: fRect
+    )
+    #expect(drawnTip.y > 0)
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: drawnTip, cards: cards, in: fRect, fanProgress: 1, hoverPulls: pullsCy2)?.id == "cy2")
+
+    // 5. Point inside the front frosted glass pocket returns nil (never hijacks cards behind glass)
+    let pocketCenterPt = CGPoint(x: fRect.midX, y: fRect.maxY - 60)
+    #expect(HeroFrostedFolderCanvas.hitTestCard(at: pocketCenterPt, cards: cards, in: fRect, fanProgress: 1, hoverPulls: .zero) == nil)
 }
 
 @MainActor
