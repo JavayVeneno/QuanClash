@@ -20,7 +20,7 @@ on:
       version:
         description: 'Release version label for DMG filename (without leading v)'
         required: false
-        default: '0.1.1'
+        default: '0.1.2'
       render_previews:
         description: 'Render mocked SwiftUI preview PNGs on arm64'
         type: boolean
@@ -90,14 +90,14 @@ jobs:
 
       - name: Build & Package QuanClash.app
         env:
-          APP_VERSION: ${{ inputs.version || '0.1.1' }}
+          APP_VERSION: ${{ inputs.version || '0.1.2' }}
         run: |
           chmod +x macos_swift/scripts/package_app.sh
           APP_VERSION="${APP_VERSION}" macos_swift/scripts/package_app.sh release
 
       - name: Create DMG
         env:
-          APP_VERSION: ${{ inputs.version || '0.1.1' }}
+          APP_VERSION: ${{ inputs.version || '0.1.2' }}
         run: |
           mkdir -p dist
           DMG_NAME="QuanClash-${APP_VERSION}-macos-${{ matrix.arch }}.dmg"

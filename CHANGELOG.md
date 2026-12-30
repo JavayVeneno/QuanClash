@@ -4,11 +4,36 @@ QuanClash is a modified version of [FlClash](https://github.com/chen08209/FlClas
 The upstream changelog up to v0.8.94 is preserved in the git history; this file
 records the changes made in this fork.
 
+## v0.1.2
+
+### Added
+
+- **Cross-Platform Proxy Node Sharing (macOS, Windows & Android):** Right-click any proxy node card or list row on macOS and Windows (or long-press / right-click on Android Mobile v4) to share nodes via scannable QR code, standard share URI (`vless`, `vmess`, `ss`, `ssr`, `trojan`, `hysteria2`, `hysteria`, `tuic`, `anytls`, `socks5`, `http`, `https`, and `wireguard`), or Clash YAML, copy node name/link/config, and paste-import nodes directly from the clipboard into the active profile.
+- **Desktop Frosted-Glass Profile Folder:** Redesigned desktop profile management as a single frosted-glass folder with fanned cards, hover interactions, profile pop-outs, inline editing, double-click activation, and responsive folder/card geometry.
+- **Unified Frosted-Glass Proxy Toolbar (Flutter Desktop & Native macOS Swift):** Integrated inline-expanding search orb, borderless glass ribbon without dividers or inner button frames, single-button region/all and card/list toggles, latency/name/purity sorting (left-click ASC/DESC, right-click dimension menu), and merged delay test and purity test controls.
+- **Opt-In Batch IPPure Purity Test:** Added an explicit purity test (`providers: ["ippure"]` only, skipping Cloudflare and custom risk APIs) across testable nodes in the current group with bounded concurrency of 2, automatic skipping of fresh scored nodes, live progress counter, click-to-cancel, and risk-score ASC/DESC sorting (resolving chained proxy targets when applicable).
+
+### Changed
+
+- **Node Quality Freshness Window:** Added a 10-minute freshness window for node quality and risk results; expired scores are excluded from node cards, dashboard summaries, and purity sorting.
+- **Unified Monochrome Vector Icons:** Aligned toolbar icons (including the refined Möbius ribbon, folder, 3×3 dot matrix, and slanted solid bolt) across Flutter desktop and native macOS Swift (`macos_swift/`).
+- **Localization & CI:** Updated English, Simplified Chinese, Japanese, and Russian localization resources and pinned `riverpod_lint` for CI stability.
+
+### Fixed
+
+- Fixed desktop proxy node right-click context menu positioning under window chrome and nested navigators.
+- Added fallback resolution for chained proxy node sharing via runtime `config.yaml` lookup and `dialer-proxy` synthesis.
+- Fixed responsive desktop profile fan-card left-edge clipping and expanded profile card header overflow.
+- Removed the redundant `ProxiesSettingDialog` and bottom-right floating delay test button.
+
+### Privacy Note
+
+IPPure checks run only when explicitly triggered by the user. Requests carry the node egress IP and standard HTTPS metadata; QuanClash never sends account credentials or proxy authentication info. Risk scores are advisory relative comparisons and do not constitute a fixed purity percentage or security guarantee.
+
 ## v0.1.1
 
 ### Added
 
-- **Proxy Node Context Menu & Sharing (macOS, Windows & Android):** Right-click any proxy node card or list row on macOS and Windows (or long-press / right-click on Android Mobile v4) to share nodes via scannable QR code, standard share URI (`vless://`, `vmess://`, `ss://`, `ssr://`, `trojan://`, `hysteria2://`, `hysteria://`, `tuic://`, `anytls://`, `socks5://`, `http(s)://`, `wireguard://`), or Clash YAML, copy node name/link/config, and paste-import nodes directly from the clipboard into the active profile.
 - **Built-in WebRTC leak protection (Windows & Android):** Stop real-IP leaks from browsers without installing extensions, with three modes (`Off`, `Proxy Only`, `Strict Block`) in Network settings.
 - **Redesigned Windows Settings & Customization:** Sub-menu sidebar layout aligned with macOS, visual Light / Dark / OLED theme cards, 5 preset accent spheres plus a custom color picker, 3D depth toggle, live Windows taskbar & in-app icon tinting synced to your accent color, and smooth sliding switches and segmented controls.
 - **Narrow-window Floating Bottom Bar (Windows):** Adaptive bottom navigation pill when the desktop window is resized narrow.
