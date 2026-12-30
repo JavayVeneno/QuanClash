@@ -328,6 +328,8 @@ abstract class ComputeGroupsState with _$ComputeGroupsState {
   const factory ComputeGroupsState({
     required ProxiesData proxiesData,
     required ProxiesSortType sortType,
+    @Default(true) bool sortAscending,
+    @Default({}) Map<String, int> riskScoreMap,
     required DelayMap delayMap,
     required Map<String, String> selectedMap,
     required String defaultTestUrl,

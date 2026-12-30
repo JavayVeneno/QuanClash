@@ -236,6 +236,33 @@ void main() {
     },
   );
 
+  test(
+    'purity-only IPPure request omits cloudflare and custom quality URLs',
+    () async {
+      final handler = _Handler(
+        _wire(
+          network: {'provider': 'cloudflare', 'status': 'not-requested'},
+          quality: {
+            'provider': 'ippure',
+            'status': 'ok',
+            'egressIp': '203.0.113.1',
+            'riskScore': 18,
+          },
+        ),
+      );
+      await handler.testNodeQuality(
+        'node',
+        includeNetwork: false,
+        includeRisk: true,
+        riskApiUrl: '',
+      );
+      expect(jsonDecode(handler.data as String), {
+        'proxy-name': 'node',
+        'providers': ['ippure'],
+      });
+    },
+  );
+
   test('custom quality may omit the echoed IP and still matches', () {
     final report = NodeQualityResult.fromJson(
       _wire(

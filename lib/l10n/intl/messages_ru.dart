@@ -152,39 +152,48 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m55(percent) => "Использовано ${percent}%";
 
-  static String m56(name) => "Применено «${name}»";
+  static String m56(succeeded, completed) =>
+      "Проверка чистоты отменена (${succeeded}/${completed})";
 
-  static String m57(name) => "Удалить цепочку «${name}»?";
+  static String m57(succeeded, total) =>
+      "Проверка чистоты завершена: ${succeeded}/${total} оценено";
 
-  static String m58(name) =>
+  static String m58(completed, total) =>
+      "Тест чистоты (${completed}/${total}) · Нажмите для отмены";
+
+  static String m59(name) => "Применено «${name}»";
+
+  static String m60(name) => "Удалить цепочку «${name}»?";
+
+  static String m61(name) =>
       "«${name}» не может быть одновременно на входе и выходе";
 
-  static String m59(name) =>
+  static String m62(name) =>
       "«${name}» — встроенная политика, нельзя добавить в цепочку";
 
-  static String m60(name, dialer) =>
+  static String m63(name, dialer) =>
       "У выхода «${name}» уже задан dialer-proxy «${dialer}»";
 
-  static String m61(name) => "Узел «${name}» не найден в текущем профиле";
+  static String m64(name) => "Узел «${name}» не найден в текущем профиле";
 
-  static String m62(name) =>
+  static String m65(name) =>
       "Имя «${name}» конфликтует с существующим узлом или группой";
 
-  static String m63(count) =>
+  static String m66(count) =>
       "Используется в ${count} правилах. Удаление или отключение нарушит эти правила.";
 
-  static String m64(name) => "Неприменённые изменения в «${name}»";
+  static String m67(name) => "Неприменённые изменения в «${name}»";
 
-  static String m65(exit, entry) =>
+  static String m68(exit, entry) =>
       "Выход «${exit}» использует QUIC, но вход «${entry}» не поддерживает UDP";
 
-  static String m66(count) => "${count} секунд";
+  static String m69(count) => "${count} секунд";
 
-  static String m67(count) => "Выбрано ${count} элементов";
+  static String m70(count) => "Выбрано ${count} элементов";
 
-  static String m68(label) => "${label} должен быть URL";
+  static String m71(label) => "${label} должен быть URL";
 
-  static String m69(count) =>
+  static String m72(count) =>
       "${Intl.plural(count, one: '${count} год назад', few: '${count} года назад', many: '${count} лет назад', other: '${count} года назад')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -1143,6 +1152,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "noResolveHostname": MessageLookupByLibrary.simpleMessage(
       "Не разрешать имя хоста",
     ),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Копировать ссылку"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Копировать имя узла"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
+      "Копировать конфиг (YAML)",
+    ),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage(
+      "Ссылка скопирована",
+    ),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage(
+      "Имя узла скопировано",
+    ),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("Буфер обмена пуст"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
+      "Вставить и импортировать узел",
+    ),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "В буфере не найдена ссылка узла или конфиг Clash YAML",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "Нет активного профиля для импорта",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage(
+      "Импортированы узлы",
+    ),
     "nodeQualityBusy": MessageLookupByLibrary.simpleMessage(
       "Выполняются другие проверки. Повторите чуть позже.",
     ),
@@ -1246,6 +1279,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "Неизвестно: время ожидания истекло",
     ),
     "nodeQualityTitle": MessageLookupByLibrary.simpleMessage("Качество узла"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("Поделиться узлом"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Ссылка"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "Конфигурация узла недоступна",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "Данные слишком длинные для QR-кода — скопируйте текст напрямую",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "Для этого протокола нет стандартной ссылки, показан Clash YAML",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Проверить задержку"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "YAML-конфиг скопирован",
+    ),
     "none": MessageLookupByLibrary.simpleMessage("Нет"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage(
       "Текущая группа прокси не может быть выбрана.",
@@ -1437,10 +1486,24 @@ class MessageLookup extends MessageLookupByLibrary {
     "project": MessageLookupByLibrary.simpleMessage("Проект"),
     "providers": MessageLookupByLibrary.simpleMessage("Провайдеры"),
     "proxies": MessageLookupByLibrary.simpleMessage("Прокси"),
+    "proxiesBatchPurityCancelled": m56,
+    "proxiesBatchPurityDone": m57,
+    "proxiesBatchPurityEmpty": MessageLookupByLibrary.simpleMessage(
+      "В текущей группе нет узлов для проверки",
+    ),
+    "proxiesBatchPurityProgress": m58,
+    "proxiesBatchPurityTest": MessageLookupByLibrary.simpleMessage(
+      "Тест чистоты",
+    ),
+    "proxiesDelayTesting": MessageLookupByLibrary.simpleMessage(
+      "Измерение задержки…",
+    ),
     "proxiesEmpty": MessageLookupByLibrary.simpleMessage("Список прокси пуст"),
     "proxiesFrequent": MessageLookupByLibrary.simpleMessage(
       "Часто используемые",
     ),
+    "proxiesLayoutCard": MessageLookupByLibrary.simpleMessage("Карточки"),
+    "proxiesLayoutList": MessageLookupByLibrary.simpleMessage("Список"),
     "proxiesLocateSelected": MessageLookupByLibrary.simpleMessage(
       "Перейти к текущему узлу",
     ),
@@ -1451,6 +1514,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "Инфо провайдера",
     ),
     "proxiesRecent": MessageLookupByLibrary.simpleMessage("Недавние"),
+    "proxiesSortAsc": MessageLookupByLibrary.simpleMessage(
+      "По возрастанию (ASC)",
+    ),
+    "proxiesSortByDelay": MessageLookupByLibrary.simpleMessage("По задержке"),
+    "proxiesSortByName": MessageLookupByLibrary.simpleMessage("По имени"),
+    "proxiesSortByPurity": MessageLookupByLibrary.simpleMessage("По чистоте"),
+    "proxiesSortDefault": MessageLookupByLibrary.simpleMessage("По умолчанию"),
+    "proxiesSortDesc": MessageLookupByLibrary.simpleMessage(
+      "По убыванию (DESC)",
+    ),
+    "proxiesSortMenuTitle": MessageLookupByLibrary.simpleMessage("Сортировка"),
+    "proxiesSortPurity": MessageLookupByLibrary.simpleMessage("Чистота"),
+    "proxiesSortPurityShort": MessageLookupByLibrary.simpleMessage("Чист."),
+    "proxiesSortTooltip": MessageLookupByLibrary.simpleMessage(
+      "ЛКМ: по возр./убыв. · ПКМ: способ сортировки",
+    ),
     "proxiesViewAll": MessageLookupByLibrary.simpleMessage("Все узлы"),
     "proxiesViewMode": MessageLookupByLibrary.simpleMessage("Отображение"),
     "proxiesViewRegion": MessageLookupByLibrary.simpleMessage(
@@ -1459,7 +1538,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+Вход"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+Выход"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("Все"),
-    "proxyChainApplied": m56,
+    "proxyChainApplied": m59,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("Применить"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage(
       "Применить и выйти",
@@ -1468,7 +1547,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Доступные узлы",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("Удалить цепочку"),
-    "proxyChainDeleteConfirm": m57,
+    "proxyChainDeleteConfirm": m60,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Данные цепочек сохранены, но группы цепочек не создаются.",
     ),
@@ -1489,8 +1568,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "Несколько узлов образуют группу с автопереключением",
     ),
-    "proxyChainErrBothSides": m58,
-    "proxyChainErrBuiltin": m59,
+    "proxyChainErrBothSides": m61,
+    "proxyChainErrBuiltin": m62,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage(
       "Обнаружена циклическая ссылка",
     ),
@@ -1500,15 +1579,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "Вход пуст: добавьте хотя бы 1 узел",
     ),
-    "proxyChainErrExitDialer": m60,
+    "proxyChainErrExitDialer": m63,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "Выход пуст: добавьте хотя бы 1 узел",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "Группа выхода поддерживает только fallback или select",
     ),
-    "proxyChainErrMissingNode": m61,
-    "proxyChainErrNameConflict": m62,
+    "proxyChainErrMissingNode": m64,
+    "proxyChainErrNameConflict": m65,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "Узлы провайдеров запрещены в строгом режиме DNS",
     ),
@@ -1561,7 +1640,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainRename": MessageLookupByLibrary.simpleMessage(
       "Переименовать цепочку",
     ),
-    "proxyChainRuleRefWarning": m63,
+    "proxyChainRuleRefWarning": m66,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage(
       "Выбрать текущим",
     ),
@@ -1577,11 +1656,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "При выходе черновик будет потерян.",
     ),
-    "proxyChainUnsavedTitle": m64,
+    "proxyChainUnsavedTitle": m67,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "Параметры url-test входа",
     ),
-    "proxyChainWarnUdpQuic": m65,
+    "proxyChainWarnUdpQuic": m68,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "Просмотр YAML",
     ),
@@ -1839,7 +1918,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Поиск"),
     "seconds": MessageLookupByLibrary.simpleMessage("Секунд"),
-    "secondsCount": m66,
+    "secondsCount": m69,
     "sectionMain": MessageLookupByLibrary.simpleMessage("Основное"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("Мониторинг"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("Система"),
@@ -1858,7 +1937,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Пожалуйста, выберите подправило",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Выбрано"),
-    "selectedCountTitle": m67,
+    "selectedCountTitle": m70,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Сервис работает"),
     "settings": MessageLookupByLibrary.simpleMessage("Настройки"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("О QuanClash"),
@@ -1885,44 +1964,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage(
       "Сбросить",
-    ),
-    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Копировать ссылку"),
-    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Копировать имя узла"),
-    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
-      "Копировать конфиг (YAML)",
-    ),
-    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("Ссылка скопирована"),
-    "nodeNameCopied": MessageLookupByLibrary.simpleMessage(
-      "Имя узла скопировано",
-    ),
-    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("Буфер обмена пуст"),
-    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
-      "Вставить и импортировать узел",
-    ),
-    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
-      "В буфере не найдена ссылка узла или конфиг Clash YAML",
-    ),
-    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
-      "Нет активного профиля для импорта",
-    ),
-    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage(
-      "Импортированы узлы",
-    ),
-    "nodeShare": MessageLookupByLibrary.simpleMessage("Поделиться узлом"),
-    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Ссылка"),
-    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
-      "Конфигурация узла недоступна",
-    ),
-    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
-      "Данные слишком длинные для QR-кода — скопируйте текст напрямую",
-    ),
-    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
-      "Для этого протокола нет стандартной ссылки, показан Clash YAML",
-    ),
-    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
-    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Проверить задержку"),
-    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
-      "YAML-конфиг скопирован",
     ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage(
       "Внешний вид, сеть, ядро и данные",
@@ -2110,7 +2151,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Получить профиль через URL",
     ),
-    "urlTip": m68,
+    "urlTip": m71,
     "useHosts": MessageLookupByLibrary.simpleMessage("Использовать hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Использовать системные hosts",
@@ -2156,7 +2197,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage(
       "Режим белого списка",
     ),
-    "yearsAgo": m69,
+    "yearsAgo": m72,
     "zh_CN": MessageLookupByLibrary.simpleMessage("Упрощенный китайский"),
   };
 }

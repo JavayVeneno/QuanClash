@@ -108,18 +108,23 @@ class CoreController {
 
   Future<NodeQualityResult> testNodeQuality(
     String proxyName, {
+    bool includeNetwork = true,
     required bool includeRisk,
     String riskApiUrl = '',
   }) async {
+    final effectiveIncludeNetwork =
+        includeNetwork || (includeRisk && riskApiUrl.contains('{ip}'));
     final result = NodeQualityResult.fromJson(
       await _interface.testNodeQuality(
         proxyName,
+        includeNetwork: effectiveIncludeNetwork,
         includeRisk: includeRisk,
         riskApiUrl: riskApiUrl,
       ),
     );
     if (!result.matchesRequest(
       proxyName,
+      includeNetwork: effectiveIncludeNetwork,
       includeRisk: includeRisk,
       riskApiUrl: riskApiUrl,
     )) {
@@ -143,6 +148,8 @@ class CoreController {
 
   Future<List<Group>> getProxiesGroups({
     required ProxiesSortType sortType,
+    bool sortAscending = true,
+    Map<String, int> riskScoreMap = const {},
     required DelayMap delayMap,
     required Map<String, String> selectedMap,
     required String defaultTestUrl,
@@ -152,6 +159,8 @@ class CoreController {
       ComputeGroupsState(
         proxiesData: proxiesData,
         sortType: sortType,
+        sortAscending: sortAscending,
+        riskScoreMap: riskScoreMap,
         delayMap: delayMap,
         selectedMap: selectedMap,
         defaultTestUrl: defaultTestUrl,

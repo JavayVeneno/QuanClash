@@ -687,7 +687,7 @@ final class ProxiesListStateProvider
   }
 }
 
-String _$proxiesListStateHash() => r'4d83ff3e3d337c9a6eadddfa747c11939676b8bd';
+String _$proxiesListStateHash() => r'f69747b1ebc30d35f01b2566b407dd3d55e710d3';
 
 @ProviderFor(proxiesTabState)
 final proxiesTabStateProvider = ProxiesTabStateProvider._();
@@ -729,7 +729,7 @@ final class ProxiesTabStateProvider
   }
 }
 
-String _$proxiesTabStateHash() => r'b16734b2578c4e9a91880af8af41faa2e293b257';
+String _$proxiesTabStateHash() => r'85171762aa047b942f4e50a57b7908e68a0ba474';
 
 @ProviderFor(isStart)
 final isStartProvider = IsStartProvider._();
@@ -2049,11 +2049,11 @@ final needUpdateGroupsProvider = NeedUpdateGroupsProvider._();
 final class NeedUpdateGroupsProvider
     extends
         $FunctionalProvider<
-          VM3<bool, int, ProxiesSortType>,
-          VM3<bool, int, ProxiesSortType>,
-          VM3<bool, int, ProxiesSortType>
+          VM4<bool, int, ProxiesSortType, bool>,
+          VM4<bool, int, ProxiesSortType, bool>,
+          VM4<bool, int, ProxiesSortType, bool>
         >
-    with $Provider<VM3<bool, int, ProxiesSortType>> {
+    with $Provider<VM4<bool, int, ProxiesSortType, bool>> {
   NeedUpdateGroupsProvider._()
     : super(
         from: null,
@@ -2070,27 +2070,26 @@ final class NeedUpdateGroupsProvider
 
   @$internal
   @override
-  $ProviderElement<VM3<bool, int, ProxiesSortType>> $createElement(
+  $ProviderElement<VM4<bool, int, ProxiesSortType, bool>> $createElement(
     $ProviderPointer pointer,
   ) => $ProviderElement(pointer);
 
   @override
-  VM3<bool, int, ProxiesSortType> create(Ref ref) {
+  VM4<bool, int, ProxiesSortType, bool> create(Ref ref) {
     return needUpdateGroups(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(VM3<bool, int, ProxiesSortType> value) {
+  Override overrideWithValue(VM4<bool, int, ProxiesSortType, bool> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<VM3<bool, int, ProxiesSortType>>(
-        value,
-      ),
+      providerOverride:
+          $SyncValueProvider<VM4<bool, int, ProxiesSortType, bool>>(value),
     );
   }
 }
 
-String _$needUpdateGroupsHash() => r'7913b7b74caf9f2c72fd32729d52b7c6ac9258e8';
+String _$needUpdateGroupsHash() => r'f00f6632a702d8edcad6b7c31548305208b16042';
 
 @ProviderFor(sharedState)
 final sharedStateProvider = SharedStateProvider._();

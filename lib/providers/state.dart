@@ -1,5 +1,6 @@
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/controller.dart';
+import 'package:quanclash/core/node_quality.dart';
 import 'package:quanclash/database/database.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
@@ -262,6 +263,37 @@ GroupsState filterGroupsState(Ref ref, String query) {
   return currentGroups.copyWith(value: groups);
 }
 
+List<Group> _sortGroupsForView(Ref ref, List<Group> groups) {
+  final sortConfig = ref.watch(
+    proxiesStyleSettingProvider.select(
+      (state) => (state.sortType, state.sortAscending),
+    ),
+  );
+  ref.watch(sortNumProvider);
+  final sortType = sortConfig.$1;
+  if (sortType == ProxiesSortType.none) {
+    return groups;
+  }
+  final sortAscending = sortConfig.$2;
+  final riskScoreMap = sortType == ProxiesSortType.purity
+      ? extractFreshRiskScoreMap(ref.watch(nodeQualityResultsProvider))
+      : const <String, int>{};
+  final delayMap = ref.read(delayDataSourceProvider);
+  final selectedMap = ref.read(selectedMapProvider);
+  final defaultTestUrl = ref.read(
+    appSettingProvider.select((state) => state.testUrl),
+  );
+  return computeSort(
+    groups: groups,
+    sortType: sortType,
+    sortAscending: sortAscending,
+    riskScoreMap: riskScoreMap,
+    delayMap: delayMap,
+    selectedMap: selectedMap,
+    defaultTestUrl: defaultTestUrl,
+  );
+}
+
 @riverpod
 ProxiesListState proxiesListState(Ref ref) {
   final query = ref.watch(queryProvider(QueryTag.proxies));
@@ -273,7 +305,7 @@ ProxiesListState proxiesListState(Ref ref) {
 
   final columns = ref.watch(proxiesColumnsProvider);
   return ProxiesListState(
-    groups: currentGroups.value,
+    groups: _sortGroupsForView(ref, currentGroups.value),
     currentUnfoldSet: currentUnfoldSet,
     proxyCardType: cardType,
     columns: columns,
@@ -292,7 +324,7 @@ ProxiesTabState proxiesTabState(Ref ref) {
   );
   final columns = ref.watch(proxiesColumnsProvider);
   return ProxiesTabState(
-    groups: currentGroups.value,
+    groups: _sortGroupsForView(ref, currentGroups.value),
     currentGroupName: currentGroupName,
     proxyCardType: cardType,
     columns: columns,
@@ -571,15 +603,17 @@ VM2<bool, bool> autoSetSystemDnsState(Ref ref) {
 }
 
 @riverpod
-VM3<bool, int, ProxiesSortType> needUpdateGroups(Ref ref) {
+VM4<bool, int, ProxiesSortType, bool> needUpdateGroups(Ref ref) {
   final isProxies = ref.watch(
     currentPageLabelProvider.select((state) => state == PageLabel.proxies),
   );
   final sortNum = ref.watch(sortNumProvider);
-  final sortType = ref.watch(
-    proxiesStyleSettingProvider.select((state) => state.sortType),
+  final sortConfig = ref.watch(
+    proxiesStyleSettingProvider.select(
+      (state) => (state.sortType, state.sortAscending),
+    ),
   );
-  return VM3(isProxies, sortNum, sortType);
+  return VM4(isProxies, sortNum, sortConfig.$1, sortConfig.$2);
 }
 
 @riverpod

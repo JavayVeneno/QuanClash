@@ -8491,12 +8491,7 @@ class AppLocalizations {
 
   /// `Share node`
   String get nodeShare {
-    return Intl.message(
-      'Share node',
-      name: 'nodeShare',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Share node', name: 'nodeShare', desc: '', args: []);
   }
 
   /// `Share link`
@@ -8666,6 +8661,186 @@ class AppLocalizations {
       name: 'nodeTestDelay',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Card view`
+  String get proxiesLayoutCard {
+    return Intl.message(
+      'Card view',
+      name: 'proxiesLayoutCard',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `List view`
+  String get proxiesLayoutList {
+    return Intl.message(
+      'List view',
+      name: 'proxiesLayoutList',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Purity`
+  String get proxiesSortPurity {
+    return Intl.message(
+      'Purity',
+      name: 'proxiesSortPurity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Purity`
+  String get proxiesSortPurityShort {
+    return Intl.message(
+      'Purity',
+      name: 'proxiesSortPurityShort',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ascending (ASC)`
+  String get proxiesSortAsc {
+    return Intl.message(
+      'Ascending (ASC)',
+      name: 'proxiesSortAsc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Descending (DESC)`
+  String get proxiesSortDesc {
+    return Intl.message(
+      'Descending (DESC)',
+      name: 'proxiesSortDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Left-click: ASC/DESC · Right-click: Sort by`
+  String get proxiesSortTooltip {
+    return Intl.message(
+      'Left-click: ASC/DESC · Right-click: Sort by',
+      name: 'proxiesSortTooltip',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sort by`
+  String get proxiesSortMenuTitle {
+    return Intl.message(
+      'Sort by',
+      name: 'proxiesSortMenuTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Default order`
+  String get proxiesSortDefault {
+    return Intl.message(
+      'Default order',
+      name: 'proxiesSortDefault',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sort by latency`
+  String get proxiesSortByDelay {
+    return Intl.message(
+      'Sort by latency',
+      name: 'proxiesSortByDelay',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sort by name`
+  String get proxiesSortByName {
+    return Intl.message(
+      'Sort by name',
+      name: 'proxiesSortByName',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sort by purity`
+  String get proxiesSortByPurity {
+    return Intl.message(
+      'Sort by purity',
+      name: 'proxiesSortByPurity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Testing latency...`
+  String get proxiesDelayTesting {
+    return Intl.message(
+      'Testing latency...',
+      name: 'proxiesDelayTesting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Purity test`
+  String get proxiesBatchPurityTest {
+    return Intl.message(
+      'Purity test',
+      name: 'proxiesBatchPurityTest',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Purity testing ({completed}/{total}) · Click to cancel`
+  String proxiesBatchPurityProgress(Object completed, Object total) {
+    return Intl.message(
+      'Purity testing ($completed/$total) · Click to cancel',
+      name: 'proxiesBatchPurityProgress',
+      desc: '',
+      args: [completed, total],
+    );
+  }
+
+  /// `No testable nodes in current group`
+  String get proxiesBatchPurityEmpty {
+    return Intl.message(
+      'No testable nodes in current group',
+      name: 'proxiesBatchPurityEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Purity check finished: {succeeded}/{total} scored`
+  String proxiesBatchPurityDone(Object succeeded, Object total) {
+    return Intl.message(
+      'Purity check finished: $succeeded/$total scored',
+      name: 'proxiesBatchPurityDone',
+      desc: '',
+      args: [succeeded, total],
+    );
+  }
+
+  /// `Purity check cancelled ({succeeded}/{completed} scored)`
+  String proxiesBatchPurityCancelled(Object succeeded, Object completed) {
+    return Intl.message(
+      'Purity check cancelled ($succeeded/$completed scored)',
+      name: 'proxiesBatchPurityCancelled',
+      desc: '',
+      args: [succeeded, completed],
     );
   }
 }

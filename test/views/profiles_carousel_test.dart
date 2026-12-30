@@ -90,6 +90,7 @@ void main() {
     expect(find.text(l10n.profileEditTitle), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('profile-card-1')));
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.profileEditTitle), findsOneWidget);
@@ -127,6 +128,7 @@ void main() {
     await _pump(tester);
     final l10n = AppLocalizations.current;
     await tester.tap(find.byKey(const ValueKey('profile-card-2')));
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.profileLocalYaml), findsOneWidget);
@@ -140,6 +142,7 @@ void main() {
     await _pump(tester);
     final l10n = AppLocalizations.current;
     await tester.tap(find.byKey(const ValueKey('profile-card-1')));
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('•'), findsWidgets);
@@ -194,9 +197,73 @@ void main() {
 
     // Tap the drawn card Gamma — opens Gamma's popout editor (NOT Alpha!)
     await tester.tap(card3);
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(find.text(l10n.profileEditTitle), findsOneWidget);
     expect(find.text('Gamma'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fanned 4 and 5 profiles keep every card corner inside canvas', (
+    tester,
+  ) async {
+    final fiveProfiles = [..._profiles, _urlProfile(5, 'Epsilon')];
+    for (final list in [_profiles, fiveProfiles]) {
+      for (final viewportW in [540.0, 900.0, 1400.0]) {
+        final metrics = debugComputeHeroFolderMetrics(viewportW);
+        final cornersByCard = debugComputeFannedCardCorners(
+          profiles: list,
+          viewportWidth: viewportW,
+          fanProgress: 1.0,
+          hoveredSlotIndex: 0,
+        );
+        for (final corners in cornersByCard) {
+          for (final corner in corners) {
+            expect(
+              corner.dx,
+              greaterThanOrEqualTo(0.0),
+              reason:
+                  'Left edge clipped for ${list.length} cards at viewport $viewportW',
+            );
+            expect(
+              corner.dx,
+              lessThanOrEqualTo(metrics.canvasWidth),
+              reason:
+                  'Right edge clipped for ${list.length} cards at viewport $viewportW',
+            );
+            expect(
+              corner.dy,
+              greaterThanOrEqualTo(0.0),
+              reason:
+                  'Top edge clipped for ${list.length} cards at viewport $viewportW',
+            );
+            expect(
+              corner.dy,
+              lessThanOrEqualTo(metrics.canvasHeight),
+              reason:
+                  'Bottom edge clipped for ${list.length} cards at viewport $viewportW',
+            );
+          }
+        }
+      }
+    }
+
+    await _pump(tester, profiles: fiveProfiles, currentId: 5);
+    final l10n = AppLocalizations.current;
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+
+    // Hover and tap the leftmost back card (Alpha, id=1) cleanly.
+    final leftmost = find.byKey(const ValueKey('profile-card-1'));
+    await gesture.moveTo(tester.getCenter(leftmost));
+    await tester.pumpAndSettle();
+    await tester.tap(leftmost);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.profileEditTitle), findsOneWidget);
+    expect(find.text('Alpha'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

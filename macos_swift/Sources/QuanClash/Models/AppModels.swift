@@ -279,6 +279,33 @@ enum ProxiesLayoutMode: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
+enum ProxiesSortType: String, CaseIterable, Identifiable, Codable {
+    case none
+    case delay
+    case name
+    case purity
+
+    var id: String { rawValue }
+
+    var menuTitle: String {
+        switch self {
+        case .none: return "默认顺序"
+        case .delay: return "按延迟排序"
+        case .name: return "按名称排序"
+        case .purity: return "按纯净度排序"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .none: return ""
+        case .delay: return "延迟"
+        case .name: return "名称"
+        case .purity: return "纯净"
+        }
+    }
+}
+
 // MARK: - Proxy Groups & Nodes
 
 enum ProxyGroupType: String, Codable, Hashable {

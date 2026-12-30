@@ -117,11 +117,14 @@ class NodeQualityResult {
 
   bool matchesRequest(
     String name, {
+    bool includeNetwork = true,
     required bool includeRisk,
     String riskApiUrl = '',
   }) =>
       proxyName == name &&
-      network.status != NodeQualityStatus.notRequested &&
+      (includeNetwork
+          ? network.status != NodeQualityStatus.notRequested
+          : network.status == NodeQualityStatus.notRequested) &&
       (includeRisk
           ? quality.status != NodeQualityStatus.notRequested &&
                 quality.provider == (riskApiUrl.isEmpty ? 'ippure' : 'custom')
@@ -217,4 +220,32 @@ class NodeQualityCooldown {
   }
 
   void clear() => _lastAttempts.clear();
+}
+
+/// 节点质量结果的展示有效期。超过后卡片、仪表盘与排序都视为「未检测」。
+const nodeQualityFreshness = Duration(minutes: 10);
+
+bool isNodeQualityFresh(NodeQualityResult result, {DateTime? now}) {
+  final current = (now ?? DateTime.now()).toUtc();
+  return current.difference(result.sampledAt) <= nodeQualityFreshness;
+}
+
+/// 提取未过期且包含有效风险分的节点映射（proxyName -> riskScore）。
+Map<String, int> extractFreshRiskScoreMap(
+  Map<String, NodeQualityResult> results, {
+  DateTime? now,
+}) {
+  if (results.isEmpty) {
+    return const {};
+  }
+  final current = (now ?? DateTime.now()).toUtc();
+  final map = <String, int>{};
+  for (final entry in results.entries) {
+    final result = entry.value;
+    final score = result.quality.riskScore;
+    if (score != null && isNodeQualityFresh(result, now: current)) {
+      map[entry.key] = score;
+    }
+  }
+  return map;
 }

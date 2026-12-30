@@ -136,33 +136,40 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m55(percent) => "已用 ${percent}%";
 
-  static String m56(name) => "已应用「${name}」";
+  static String m56(succeeded, completed) =>
+      "已取消纯净测试（已评分 ${succeeded}/${completed}）";
 
-  static String m57(name) => "删除「${name}」？";
+  static String m57(succeeded, total) => "纯净测试完成：${succeeded}/${total} 个节点获得评分";
 
-  static String m58(name) => "「${name}」不能同时在入口和出口";
+  static String m58(completed, total) => "纯净测试中 (${completed}/${total}) · 点击取消";
 
-  static String m59(name) => "「${name}」是内置策略，不能作为链成员";
+  static String m59(name) => "已应用「${name}」";
 
-  static String m60(name, dialer) => "出口「${name}」已有前置代理「${dialer}」";
+  static String m60(name) => "删除「${name}」？";
 
-  static String m61(name) => "找不到节点「${name}」（订阅或配置更新后丢失）";
+  static String m61(name) => "「${name}」不能同时在入口和出口";
 
-  static String m62(name) => "名称「${name}」与现有节点或策略组重名";
+  static String m62(name) => "「${name}」是内置策略，不能作为链成员";
 
-  static String m63(count) => "有 ${count} 条规则引用了此链，删除或关闭后这些规则将失效。";
+  static String m63(name, dialer) => "出口「${name}」已有前置代理「${dialer}」";
 
-  static String m64(name) => "「${name}」有未应用的改动";
+  static String m64(name) => "找不到节点「${name}」（订阅或配置更新后丢失）";
 
-  static String m65(exit, entry) => "出口「${exit}」使用 QUIC，但入口「${entry}」未开启 UDP";
+  static String m65(name) => "名称「${name}」与现有节点或策略组重名";
 
-  static String m66(count) => "${count} 秒";
+  static String m66(count) => "有 ${count} 条规则引用了此链，删除或关闭后这些规则将失效。";
 
-  static String m67(count) => "已选择 ${count} 项";
+  static String m67(name) => "「${name}」有未应用的改动";
 
-  static String m68(label) => "${label}必须为URL";
+  static String m68(exit, entry) => "出口「${exit}」使用 QUIC，但入口「${entry}」未开启 UDP";
 
-  static String m69(count) => "${count} 年前";
+  static String m69(count) => "${count} 秒";
+
+  static String m70(count) => "已选择 ${count} 项";
+
+  static String m71(label) => "${label}必须为URL";
+
+  static String m72(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -820,6 +827,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "noRecords": MessageLookupByLibrary.simpleMessage("暂无记录"),
     "noResolve": MessageLookupByLibrary.simpleMessage("不解析IP"),
     "noResolveHostname": MessageLookupByLibrary.simpleMessage("不解析主机名"),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("复制分享链接"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("复制节点名称"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage("复制节点配置 (YAML)"),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("已复制节点分享链接"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("已复制节点名称"),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("剪贴板为空"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage("粘贴导入节点"),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "剪贴板未识别到有效的节点链接或 Clash YAML 配置",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "当前没有已启用的配置文件，请先添加配置",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("已导入节点"),
     "nodeQualityBusy": MessageLookupByLibrary.simpleMessage("其他检测正在进行，请稍后重试。"),
     "nodeQualityCloudflareScore": MessageLookupByLibrary.simpleMessage(
       "Cloudflare 请求评分",
@@ -908,6 +929,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "nodeQualityStatusUnavailable": MessageLookupByLibrary.simpleMessage("不可用"),
     "nodeQualityTimeout": MessageLookupByLibrary.simpleMessage("未知：检测超时"),
     "nodeQualityTitle": MessageLookupByLibrary.simpleMessage("节点质量检测"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("分享节点"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("分享链接"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "无法获取该节点的详细配置",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "节点配置内容过长，无法生成二维码，请直接复制文本",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "该协议暂不支持标准分享链接，已切换为 YAML 配置",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("测试延迟"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage("已复制节点 YAML 配置"),
     "none": MessageLookupByLibrary.simpleMessage("无"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage("当前代理组无法选中"),
     "nullProfileDesc": MessageLookupByLibrary.simpleMessage("没有配置文件,请先添加配置文件"),
@@ -1035,24 +1070,46 @@ class MessageLookup extends MessageLookupByLibrary {
     "project": MessageLookupByLibrary.simpleMessage("项目"),
     "providers": MessageLookupByLibrary.simpleMessage("提供者"),
     "proxies": MessageLookupByLibrary.simpleMessage("代理"),
+    "proxiesBatchPurityCancelled": m56,
+    "proxiesBatchPurityDone": m57,
+    "proxiesBatchPurityEmpty": MessageLookupByLibrary.simpleMessage(
+      "当前分组没有可检测的节点",
+    ),
+    "proxiesBatchPurityProgress": m58,
+    "proxiesBatchPurityTest": MessageLookupByLibrary.simpleMessage("纯净测试"),
+    "proxiesDelayTesting": MessageLookupByLibrary.simpleMessage("正在测试延迟…"),
     "proxiesEmpty": MessageLookupByLibrary.simpleMessage("代理为空"),
     "proxiesFrequent": MessageLookupByLibrary.simpleMessage("常用节点"),
+    "proxiesLayoutCard": MessageLookupByLibrary.simpleMessage("按块显示"),
+    "proxiesLayoutList": MessageLookupByLibrary.simpleMessage("列表显示"),
     "proxiesLocateSelected": MessageLookupByLibrary.simpleMessage("定位当前节点"),
     "proxiesOtherRegion": MessageLookupByLibrary.simpleMessage("其他地区"),
     "proxiesProviderInfo": MessageLookupByLibrary.simpleMessage("供应商信息"),
     "proxiesRecent": MessageLookupByLibrary.simpleMessage("最近使用"),
+    "proxiesSortAsc": MessageLookupByLibrary.simpleMessage("升序 (ASC)"),
+    "proxiesSortByDelay": MessageLookupByLibrary.simpleMessage("按延迟排序"),
+    "proxiesSortByName": MessageLookupByLibrary.simpleMessage("按名称排序"),
+    "proxiesSortByPurity": MessageLookupByLibrary.simpleMessage("按纯净度排序"),
+    "proxiesSortDefault": MessageLookupByLibrary.simpleMessage("默认顺序"),
+    "proxiesSortDesc": MessageLookupByLibrary.simpleMessage("降序 (DESC)"),
+    "proxiesSortMenuTitle": MessageLookupByLibrary.simpleMessage("排序方式"),
+    "proxiesSortPurity": MessageLookupByLibrary.simpleMessage("纯净度"),
+    "proxiesSortPurityShort": MessageLookupByLibrary.simpleMessage("纯净"),
+    "proxiesSortTooltip": MessageLookupByLibrary.simpleMessage(
+      "左键升/降序 · 右键选排序方式",
+    ),
     "proxiesViewAll": MessageLookupByLibrary.simpleMessage("全部节点"),
     "proxiesViewMode": MessageLookupByLibrary.simpleMessage("显示方式"),
     "proxiesViewRegion": MessageLookupByLibrary.simpleMessage("按地区分组"),
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+入"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+出"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("全部"),
-    "proxyChainApplied": m56,
+    "proxyChainApplied": m59,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("应用"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage("应用并离开"),
     "proxyChainAvailableNodes": MessageLookupByLibrary.simpleMessage("可用节点"),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("删除链"),
-    "proxyChainDeleteConfirm": m57,
+    "proxyChainDeleteConfirm": m60,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "链路数据已保留，但不再生成链组，代理页链分组已隐藏。",
     ),
@@ -1069,22 +1126,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "支持多节点自动择优 / 掉线切换",
     ),
-    "proxyChainErrBothSides": m58,
-    "proxyChainErrBuiltin": m59,
+    "proxyChainErrBothSides": m61,
+    "proxyChainErrBuiltin": m62,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage("检测到循环引用"),
     "proxyChainErrEmptyName": MessageLookupByLibrary.simpleMessage("链名称不能为空"),
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "入口为空：请至少放入 1 个节点",
     ),
-    "proxyChainErrExitDialer": m60,
+    "proxyChainErrExitDialer": m63,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "出口为空：请至少放入 1 个节点",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "出口组仅支持 fallback 或 select",
     ),
-    "proxyChainErrMissingNode": m61,
-    "proxyChainErrNameConflict": m62,
+    "proxyChainErrMissingNode": m64,
+    "proxyChainErrNameConflict": m65,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "严格 DNS 模式下不支持订阅节点",
     ),
@@ -1123,7 +1180,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "规则指定的链始终生效；在此切换仅影响未命中规则的默认流量。",
     ),
     "proxyChainRename": MessageLookupByLibrary.simpleMessage("重命名链"),
-    "proxyChainRuleRefWarning": m63,
+    "proxyChainRuleRefWarning": m66,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage("设为当前"),
     "proxyChainSingleNode": MessageLookupByLibrary.simpleMessage("单节点直挂"),
     "proxyChainStaticNodes": MessageLookupByLibrary.simpleMessage("固定节点"),
@@ -1133,11 +1190,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "离开后当前草稿将丢失。",
     ),
-    "proxyChainUnsavedTitle": m64,
+    "proxyChainUnsavedTitle": m67,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "入口 url-test 参数",
     ),
-    "proxyChainWarnUdpQuic": m65,
+    "proxyChainWarnUdpQuic": m68,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "生成的 YAML 片段",
     ),
@@ -1311,7 +1368,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("搜索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m66,
+    "secondsCount": m69,
     "sectionMain": MessageLookupByLibrary.simpleMessage("主要"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("监控"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("系统"),
@@ -1322,7 +1379,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectSplitStrategy": MessageLookupByLibrary.simpleMessage("请选择分流策略"),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("请选择子规则"),
     "selected": MessageLookupByLibrary.simpleMessage("已选择"),
-    "selectedCountTitle": m67,
+    "selectedCountTitle": m70,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("服务运行正常"),
     "settings": MessageLookupByLibrary.simpleMessage("设置"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("关于 QuanClash"),
@@ -1340,34 +1397,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage("自定义强调色"),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("应用"),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("重置"),
-    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("复制分享链接"),
-    "nodeCopyName": MessageLookupByLibrary.simpleMessage("复制节点名称"),
-    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage("复制节点配置 (YAML)"),
-    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("已复制节点分享链接"),
-    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("已复制节点名称"),
-    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("剪贴板为空"),
-    "nodePasteImport": MessageLookupByLibrary.simpleMessage("粘贴导入节点"),
-    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
-      "剪贴板未识别到有效的节点链接或 Clash YAML 配置",
-    ),
-    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
-      "当前没有已启用的配置文件，请先添加配置",
-    ),
-    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("已导入节点"),
-    "nodeShare": MessageLookupByLibrary.simpleMessage("分享节点"),
-    "nodeShareLink": MessageLookupByLibrary.simpleMessage("分享链接"),
-    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
-      "无法获取该节点的详细配置",
-    ),
-    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
-      "节点配置内容过长，无法生成二维码，请直接复制文本",
-    ),
-    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
-      "该协议暂不支持标准分享链接，已切换为 YAML 配置",
-    ),
-    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
-    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("测试延迟"),
-    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage("已复制节点 YAML 配置"),
     "settingsDesc": MessageLookupByLibrary.simpleMessage("外观、网络、内核与数据管理"),
     "settingsDns": MessageLookupByLibrary.simpleMessage("DNS 设置"),
     "settingsEditDav": MessageLookupByLibrary.simpleMessage("编辑"),
@@ -1486,7 +1515,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadSpeed": MessageLookupByLibrary.simpleMessage("上传速度"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("通过URL获取配置文件"),
-    "urlTip": m68,
+    "urlTip": m71,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("用户代理"),
@@ -1520,7 +1549,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "STUN/TURN 强制经代理节点出口（保留通话功能，隐藏真实运营商 IP）",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
-    "yearsAgo": m69,
+    "yearsAgo": m72,
     "zh_CN": MessageLookupByLibrary.simpleMessage("中文简体"),
   };
 }

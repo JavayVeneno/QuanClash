@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/core.dart';
+import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
@@ -15,42 +17,122 @@ import 'package:quanclash/views/proxies/common.dart';
 import 'package:quanclash/views/proxies/node_quality.dart';
 import 'package:quanclash/widgets/widgets.dart';
 
+typedef _ProviderReader = T Function<T>(ProviderListenable<T> provider);
+
+@visibleForTesting
+String? debugNodeShareRuntimeConfigPathOverride;
+
+@visibleForTesting
+String? debugNodeShareProfileFilePathOverride;
+
 /// Resolves the raw mihomo proxy map for [proxyName], unwrapping nested proxy
-/// groups via [realSelectedProxyStateProvider] and checking external
-/// `proxy-providers` when the node is not inline in the active profile.
+/// groups via [realSelectedProxyStateProvider], checking the active profile,
+/// the generated runtime `config.yaml` (which includes synthesized proxy chain
+/// nodes), external `proxy-providers`, and finally synthesizing from an active
+/// [ProxyChain] definition when runtime YAML is unavailable.
 Future<Map<String, dynamic>?> resolveProxyConfigForNode(
   WidgetRef ref,
-  String proxyName,
-) async {
-  final resolved = ref
-      .read(realSelectedProxyStateProvider(proxyName))
-      .proxyName;
+  String proxyName, {
+  @visibleForTesting String? runtimeConfigPathOverride,
+}) {
+  return _resolveProxyConfigWithReader(
+    ref.read,
+    proxyName,
+    runtimeConfigPathOverride: runtimeConfigPathOverride,
+  );
+}
+
+Future<Map<String, dynamic>?> _resolveProxyConfigWithReader(
+  _ProviderReader read,
+  String proxyName, {
+  String? runtimeConfigPathOverride,
+}) async {
+  // Capture all Riverpod state synchronously before any await so callers stay
+  // safe even if a card rebuilds or unmounts mid-lookup.
+  final resolved = read(realSelectedProxyStateProvider(proxyName)).proxyName;
   final targetName = resolved.isNotEmpty ? resolved : proxyName;
   if (targetName.isEmpty || isBuiltinProxyName(targetName)) {
     return null;
   }
 
-  final profile = ref.read(currentProfileProvider);
+  final profile = read(currentProfileProvider);
+  final providers = read(providersProvider);
+  final chains = profile == null
+      ? const <ProxyChain>[]
+      : read(profileProxyChainsProvider(profile.id));
+  final chainsEnabled = profile?.chainsEnabled ?? true;
+  final coreConnected = read(coreStatusProvider) == CoreStatus.connected;
+
+  Map<String, dynamic>? rawProfileConfig;
+  List<Map<String, dynamic>>? rawProfileYamlProxies;
+  final providerConfigs = <Map<String, dynamic>>[];
+  final providerYamlProxies = <List<Map<String, dynamic>>>[];
+
+  // 1. Raw active profile (via core IPC config map, then raw YAML file).
   if (profile != null) {
-    try {
-      final config = await coreController.getConfig(profile.id);
-      final hit = _findProxyInConfigMap(config, targetName);
-      if (hit != null) {
-        return hit;
+    if (coreConnected) {
+      try {
+        final config = await coreController.getConfig(profile.id);
+        rawProfileConfig = config;
+        final hit = _findProxyInConfigMap(config, targetName);
+        if (hit != null) {
+          return hit;
+        }
+      } catch (_) {
+        // Fall through to raw profile YAML / runtime config lookup.
       }
-    } catch (_) {
-      // Fall through to raw profile YAML / external provider lookup.
     }
 
     try {
-      final file = await profile.file;
+      final profilePathOverride = debugNodeShareProfileFilePathOverride;
+      final file = profilePathOverride != null
+          ? File(profilePathOverride)
+          : await profile.file;
       if (await file.exists()) {
         final rawYaml = await file.readAsString();
         final parsed = parseClipboardProxyNodes(rawYaml);
-        for (final item in parsed) {
-          if (item['name'] == targetName) {
-            return item;
-          }
+        rawProfileYamlProxies = parsed;
+        final hit = _findProxyInList(parsed, targetName);
+        if (hit != null) {
+          return hit;
+        }
+      }
+    } catch (_) {
+      // Fall through to runtime config.yaml.
+    }
+  }
+
+  // 2. Generated runtime config.yaml (contains applyProxyChains output).
+  String? runtimeConfigPath =
+      runtimeConfigPathOverride ?? debugNodeShareRuntimeConfigPathOverride;
+  if (runtimeConfigPath == null) {
+    try {
+      runtimeConfigPath = await appPath.configFilePath;
+    } catch (_) {
+      runtimeConfigPath = null;
+    }
+  }
+  if (runtimeConfigPath != null && runtimeConfigPath.isNotEmpty) {
+    if (coreConnected) {
+      try {
+        final config = await coreController.getConfigByPath(runtimeConfigPath);
+        final hit = _findProxyInConfigMap(config, targetName);
+        if (hit != null) {
+          return hit;
+        }
+      } catch (_) {
+        // Fall through to direct YAML parsing of runtime config.yaml.
+      }
+    }
+
+    try {
+      final file = File(runtimeConfigPath);
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        final parsed = parseClipboardProxyNodes(content);
+        final hit = _findProxyInList(parsed, targetName);
+        if (hit != null) {
+          return hit;
         }
       }
     } catch (_) {
@@ -58,20 +140,23 @@ Future<Map<String, dynamic>?> resolveProxyConfigForNode(
     }
   }
 
-  final providers = ref.read(providersProvider);
+  // 3. External proxy-providers.
   for (final provider in providers) {
     final path = provider.path;
     if (path == null || path.isEmpty) {
       continue;
     }
-    try {
-      final config = await coreController.getConfigByPath(path);
-      final hit = _findProxyInConfigMap(config, targetName);
-      if (hit != null) {
-        return hit;
+    if (coreConnected) {
+      try {
+        final config = await coreController.getConfigByPath(path);
+        providerConfigs.add(config);
+        final hit = _findProxyInConfigMap(config, targetName);
+        if (hit != null) {
+          return hit;
+        }
+      } catch (_) {
+        // Provider file may be a base64 / URI list rather than Clash YAML.
       }
-    } catch (_) {
-      // Provider file may be a base64 / URI list rather than Clash YAML.
     }
 
     try {
@@ -79,10 +164,10 @@ Future<Map<String, dynamic>?> resolveProxyConfigForNode(
       if (await file.exists()) {
         final content = await file.readAsString();
         final parsed = parseClipboardProxyNodes(content);
-        for (final item in parsed) {
-          if (item['name'] == targetName) {
-            return item;
-          }
+        providerYamlProxies.add(parsed);
+        final hit = _findProxyInList(parsed, targetName);
+        if (hit != null) {
+          return hit;
         }
       }
     } catch (_) {
@@ -90,6 +175,63 @@ Future<Map<String, dynamic>?> resolveProxyConfigForNode(
     }
   }
 
+  // 4. Active ProxyChain synthesis fallback when runtime config.yaml is absent.
+  final activeChain = resolveActiveProxyChain(
+    chains,
+    proxyName: targetName,
+    groupNow: proxyName,
+    chainsEnabled: chainsEnabled,
+  );
+  if (activeChain != null && activeChain.exit.members.isNotEmpty) {
+    final baseMember = activeChain.exit.members.firstWhere(
+      (m) => activeChain.exitCopyName(m) == targetName || m == targetName,
+      orElse: () => activeChain.exit.members.first,
+    );
+    Map<String, dynamic>? baseProxy;
+    if (rawProfileConfig != null) {
+      baseProxy = _findProxyInConfigMap(rawProfileConfig, baseMember);
+    }
+    baseProxy ??= rawProfileYamlProxies == null
+        ? null
+        : _findProxyInList(rawProfileYamlProxies, baseMember);
+    if (baseProxy == null) {
+      for (final config in providerConfigs) {
+        baseProxy = _findProxyInConfigMap(config, baseMember);
+        if (baseProxy != null) {
+          break;
+        }
+      }
+    }
+    if (baseProxy == null) {
+      for (final parsed in providerYamlProxies) {
+        baseProxy = _findProxyInList(parsed, baseMember);
+        if (baseProxy != null) {
+          break;
+        }
+      }
+    }
+    if (baseProxy != null) {
+      final cloned = Map<String, dynamic>.from(baseProxy);
+      cloned['name'] = activeChain.exitCopyName(baseMember);
+      cloned['dialer-proxy'] = activeChain.entry.members.length == 1
+          ? activeChain.entry.members.first
+          : activeChain.entryGroupName;
+      return cloned;
+    }
+  }
+
+  return null;
+}
+
+Map<String, dynamic>? _findProxyInList(
+  List<Map<String, dynamic>> proxies,
+  String targetName,
+) {
+  for (final item in proxies) {
+    if (item['name'] == targetName) {
+      return Map<String, dynamic>.from(item);
+    }
+  }
   return null;
 }
 
@@ -116,8 +258,15 @@ Future<void> copyNodeName(String name) async {
   globalState.showNotifier(currentAppLocalizations.nodeNameCopied);
 }
 
-Future<void> copyNodeShareLink(WidgetRef ref, String proxyName) async {
-  final proxy = await resolveProxyConfigForNode(ref, proxyName);
+Future<void> copyNodeShareLink(WidgetRef ref, String proxyName) {
+  return _copyNodeShareLinkWithReader(ref.read, proxyName);
+}
+
+Future<void> _copyNodeShareLinkWithReader(
+  _ProviderReader read,
+  String proxyName,
+) async {
+  final proxy = await _resolveProxyConfigWithReader(read, proxyName);
   if (proxy == null) {
     globalState.showNotifier(currentAppLocalizations.nodeShareNotAvailable);
     return;
@@ -132,8 +281,15 @@ Future<void> copyNodeShareLink(WidgetRef ref, String proxyName) async {
   globalState.showNotifier(currentAppLocalizations.nodeLinkCopied);
 }
 
-Future<void> copyNodeYaml(WidgetRef ref, String proxyName) async {
-  final proxy = await resolveProxyConfigForNode(ref, proxyName);
+Future<void> copyNodeYaml(WidgetRef ref, String proxyName) {
+  return _copyNodeYamlWithReader(ref.read, proxyName);
+}
+
+Future<void> _copyNodeYamlWithReader(
+  _ProviderReader read,
+  String proxyName,
+) async {
+  final proxy = await _resolveProxyConfigWithReader(read, proxyName);
   if (proxy == null) {
     globalState.showNotifier(currentAppLocalizations.nodeShareNotAvailable);
     return;
@@ -145,14 +301,21 @@ Future<void> copyNodeYaml(WidgetRef ref, String proxyName) async {
 Future<void> pasteNodesFromClipboard(
   WidgetRef ref, {
   String? groupName,
+}) {
+  return _pasteNodesFromClipboardWithReader(ref.read, groupName: groupName);
+}
+
+Future<void> _pasteNodesFromClipboardWithReader(
+  _ProviderReader read, {
+  String? groupName,
 }) async {
+  final profile = read(currentProfileProvider);
   final data = await Clipboard.getData('text/plain');
   final text = data?.text?.trim() ?? '';
   if (text.isEmpty) {
     globalState.showNotifier(currentAppLocalizations.nodePasteEmpty);
     return;
   }
-  final profile = ref.read(currentProfileProvider);
   if (profile == null) {
     globalState.showNotifier(currentAppLocalizations.nodePasteNoProfile);
     return;
@@ -179,7 +342,7 @@ Future<void> pasteNodesFromClipboard(
     final saved = await profile.saveFile(
       Uint8List.fromList(utf8.encode(result.yaml)),
     );
-    ref.read(profilesActionProvider.notifier).setProfileAndAutoApply(saved);
+    read(profilesActionProvider.notifier).setProfileAndAutoApply(saved);
     globalState.showNotifier(
       '${currentAppLocalizations.nodePasteSuccess} (${result.insertedNames.length})',
     );
@@ -193,8 +356,22 @@ Future<void> openNodeShareDialog(
   WidgetRef ref,
   String proxyName, {
   bool mobileV4Style = false,
+}) {
+  return _openNodeShareDialogWithReader(
+    context,
+    ref.read,
+    proxyName,
+    mobileV4Style: mobileV4Style,
+  );
+}
+
+Future<void> _openNodeShareDialogWithReader(
+  BuildContext context,
+  _ProviderReader read,
+  String proxyName, {
+  bool mobileV4Style = false,
 }) async {
-  final proxy = await resolveProxyConfigForNode(ref, proxyName);
+  final proxy = await _resolveProxyConfigWithReader(read, proxyName);
   if (proxy == null) {
     globalState.showNotifier(currentAppLocalizations.nodeShareNotAvailable);
     return;
@@ -234,12 +411,16 @@ Future<void> showDesktopNodeContextMenu({
   final l10n = context.appLocalizations;
   final quanX = context.quanX;
   final isDark = Theme.brightnessOf(context) == Brightness.dark;
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final overlay =
+      Overlay.of(context, rootOverlay: true).context.findRenderObject()
+          as RenderBox?;
   if (overlay == null) {
     return;
   }
+  final localPosition = overlay.globalToLocal(globalPosition);
   final position = RelativeRect.fromRect(
-    Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
+    Rect.fromLTWH(localPosition.dx, localPosition.dy, 1, 1),
     Offset.zero & overlay.size,
   );
   final canShare = !isBuiltinProxyName(proxy.name);
@@ -302,6 +483,7 @@ Future<void> showDesktopNodeContextMenu({
   final selected = await showMenu<_NodeMenuAction>(
     context: context,
     position: position,
+    useRootNavigator: true,
     constraints: const BoxConstraints(minWidth: 210, maxWidth: 320),
     elevation: 10,
     color: isDark ? const Color(0xFF1E1E26) : Colors.white,
@@ -324,22 +506,25 @@ Future<void> showDesktopNodeContextMenu({
       if (!context.mounted) {
         return;
       }
-      await openNodeShareDialog(context, ref, proxy.name);
+      await _openNodeShareDialogWithReader(context, container.read, proxy.name);
     case _NodeMenuAction.copyLink:
-      await copyNodeShareLink(ref, proxy.name);
+      await _copyNodeShareLinkWithReader(container.read, proxy.name);
     case _NodeMenuAction.copyYaml:
-      await copyNodeYaml(ref, proxy.name);
+      await _copyNodeYamlWithReader(container.read, proxy.name);
     case _NodeMenuAction.copyName:
       await copyNodeName(proxy.name);
     case _NodeMenuAction.pasteImport:
-      await pasteNodesFromClipboard(ref, groupName: groupName);
+      await _pasteNodesFromClipboardWithReader(
+        container.read,
+        groupName: groupName,
+      );
     case _NodeMenuAction.testDelay:
       await proxyDelayTest(proxy, testUrl);
     case _NodeMenuAction.quality:
       if (!context.mounted) {
         return;
       }
-      final name = ref
+      final name = container
           .read(realSelectedProxyStateProvider(proxy.name))
           .proxyName;
       await showDialog<void>(
@@ -360,6 +545,7 @@ Future<void> showMobileV4NodeActionSheet({
   required VoidCallback onInspectQuality,
 }) async {
   final l10n = context.appLocalizations;
+  final container = ProviderScope.containerOf(context, listen: false);
   final canShare = !isBuiltinProxyName(proxy.name);
 
   final selected = await showModalBottomSheet<_NodeMenuAction>(
@@ -566,20 +752,23 @@ Future<void> showMobileV4NodeActionSheet({
       if (!context.mounted) {
         return;
       }
-      await openNodeShareDialog(
+      await _openNodeShareDialogWithReader(
         context,
-        ref,
+        container.read,
         proxy.name,
         mobileV4Style: true,
       );
     case _NodeMenuAction.copyLink:
-      await copyNodeShareLink(ref, proxy.name);
+      await _copyNodeShareLinkWithReader(container.read, proxy.name);
     case _NodeMenuAction.copyYaml:
-      await copyNodeYaml(ref, proxy.name);
+      await _copyNodeYamlWithReader(container.read, proxy.name);
     case _NodeMenuAction.copyName:
       await copyNodeName(proxy.name);
     case _NodeMenuAction.pasteImport:
-      await pasteNodesFromClipboard(ref, groupName: groupName);
+      await _pasteNodesFromClipboardWithReader(
+        container.read,
+        groupName: groupName,
+      );
     case _NodeMenuAction.testDelay:
       await proxyDelayTest(proxy, testUrl);
     case _NodeMenuAction.quality:

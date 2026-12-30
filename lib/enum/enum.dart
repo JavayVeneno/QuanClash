@@ -118,7 +118,7 @@ enum NavigationItemMode { mobile, desktop, more }
 
 enum Network { tcp, udp }
 
-enum ProxiesSortType { none, delay, name }
+enum ProxiesSortType { none, delay, name, purity }
 
 enum TunStack { gvisor, system, mixed }
 

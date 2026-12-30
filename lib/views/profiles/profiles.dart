@@ -333,8 +333,9 @@ class ProfilesCarouselState extends ConsumerState<ProfilesCarousel> {
           final viewportH = constraints.maxHeight.isFinite
               ? constraints.maxHeight
               : 760.0;
-          final folderW = (viewportW - 180.0).clamp(340.0, 540.0);
-          final folderH = (folderW * 0.59).roundToDouble();
+          final metrics = debugComputeHeroFolderMetrics(viewportW);
+          final folderW = metrics.folderWidth;
+          final folderH = metrics.folderHeight;
 
           return Stack(
             fit: StackFit.expand,
@@ -376,8 +377,8 @@ class ProfilesCarouselState extends ConsumerState<ProfilesCarousel> {
                                   poppedProfileId: _poppedProfileId,
                                   folderWidth: folderW,
                                   folderHeight: folderH,
-                                  sideOverflow: 88,
-                                  topHeadroom: 132,
+                                  sideOverflow: metrics.sideOverflow,
+                                  topHeadroom: metrics.topHeadroom,
                                   bottomShadowPad: 20,
                                   isDark: isDark,
                                   isPlain: isPlain,
@@ -1081,6 +1082,105 @@ ColorFilter _saturationColorFilter(double s) {
     r, g, b + s, 0, 0,
     0, 0, 0, 1, 0,
   ]);
+}
+
+// MARK: - Single Hero Frosted Folder Metrics
+
+@visibleForTesting
+typedef HeroFolderMetrics = ({
+  double folderWidth,
+  double folderHeight,
+  double sideOverflow,
+  double topHeadroom,
+  double canvasWidth,
+  double canvasHeight,
+});
+
+@visibleForTesting
+HeroFolderMetrics debugComputeHeroFolderMetrics(double viewportWidth) {
+  final maxFolderW = math.min(
+    (viewportWidth - 52.0) / 1.50,
+    viewportWidth - 52.0 - 192.0,
+  );
+  final folderW = maxFolderW.clamp(300.0, 540.0).roundToDouble();
+  final folderH = (folderW * 0.59).roundToDouble();
+  final sideOverflow = (folderW * 0.25).roundToDouble().clamp(96.0, 140.0);
+  final topHeadroom = (folderH * 0.50).roundToDouble().clamp(120.0, 164.0);
+  const bottomShadowPad = 20.0;
+  return (
+    folderWidth: folderW,
+    folderHeight: folderH,
+    sideOverflow: sideOverflow,
+    topHeadroom: topHeadroom,
+    canvasWidth: folderW + sideOverflow * 2,
+    canvasHeight: topHeadroom + folderH + bottomShadowPad,
+  );
+}
+
+@visibleForTesting
+List<List<Offset>> debugComputeFannedCardCorners({
+  required List<Profile> profiles,
+  required double viewportWidth,
+  double fanProgress = 1.0,
+  int? hoveredSlotIndex,
+}) {
+  final metrics = debugComputeHeroFolderMetrics(viewportWidth);
+  final fRect = Rect.fromLTWH(
+    metrics.sideOverflow,
+    metrics.topHeadroom,
+    metrics.folderWidth,
+    metrics.folderHeight,
+  );
+  final sheetSize = _HeroFrostedFolderPainter.sheetSizeFor(fRect);
+  final items = [
+    for (var i = 0; i < profiles.length; i++)
+      _FolderProfileCardItem(
+        profile: profiles[i],
+        title: profiles[i].realLabel,
+        rightTag: '',
+        leftSubline: '',
+        progressFraction: null,
+        isActive: i == profiles.length - 1,
+        isFront: i == profiles.length - 1,
+        tone: _ProfileCardTone.of(
+          index: i,
+          accent: const Color(0xFF6C5CE7),
+          isDark: false,
+          isActive: i == profiles.length - 1,
+        ),
+      ),
+  ];
+  final hoverPulls = List<double>.generate(
+    items.length,
+    (i) => hoveredSlotIndex == i ? 1.0 : 0.0,
+  );
+  final poses = _HeroFrostedFolderPainter.computePoses(
+    cards: items,
+    fRect: fRect,
+    fanProgress: fanProgress,
+    hoverPulls: hoverPulls,
+    draggedProfileId: null,
+    poppedProfileId: null,
+    dragPullOffset: Offset.zero,
+  );
+  final localCorners = <Offset>[
+    Offset.zero,
+    Offset(sheetSize.width, 0),
+    Offset(sheetSize.width, sheetSize.height),
+    Offset(0, sheetSize.height),
+  ];
+  return [
+    for (final pose in poses)
+      [
+        for (final corner in localCorners)
+          _HeroFrostedFolderPainter.forwardTransformPoint(
+            corner,
+            pose: pose,
+            sheetSize: sheetSize,
+            fRect: fRect,
+          ),
+      ],
+  ];
 }
 
 // MARK: - Single Hero Frosted Folder Widget
@@ -2108,7 +2208,14 @@ class _HeroFrostedFolderPainter extends CustomPainter {
     // LAYER 2 — Crisp Exposed Real Profile Cards
     canvas.save();
     final bottomClip = Path()
-      ..addRect(Rect.fromLTWH(0, 0, size.width, fRect.bottom - 24))
+      ..addRect(
+        Rect.fromLTRB(
+          -size.width,
+          -size.height,
+          size.width * 2,
+          fRect.bottom - 24,
+        ),
+      )
       ..addRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(fRect.left, fRect.bottom - 48, fRect.width, 48),
@@ -2760,28 +2867,40 @@ class _PopoutExpandedProfileCardState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _HeaderWhitePill(
-                label: widget.isDraft
-                    ? l10n.profileNew
-                    : (isUrl ? l10n.profileSubscription : l10n.profileLocalFile),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _HeaderWhitePill(
+                      label: widget.isDraft
+                          ? l10n.profileNew
+                          : (isUrl
+                                ? l10n.profileSubscription
+                                : l10n.profileLocalFile),
+                    ),
+                    if (!widget.isDraft) ...[
+                      _HeaderWhitePill(
+                        label: data.active
+                            ? l10n.profileActive
+                            : l10n.profileInactive,
+                        dotColor: data.active ? const Color(0xFF39E568) : null,
+                      ),
+                      LastUpdateTimeText(
+                        lastUpdateDate: widget.profile.lastUpdateDate,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (!widget.isDraft) ...[
-                const SizedBox(width: 6),
-                _HeaderWhitePill(
-                  label: data.active ? l10n.profileActive : l10n.profileInactive,
-                  dotColor: data.active ? const Color(0xFF39E568) : null,
-                ),
-                const SizedBox(width: 8),
-                LastUpdateTimeText(
-                  lastUpdateDate: widget.profile.lastUpdateDate,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.82),
-                  ),
-                ),
-              ],
-              const Spacer(),
+              const SizedBox(width: 8),
               if (!widget.isDraft) ...[
                 if (!data.active) ...[
                   Material(

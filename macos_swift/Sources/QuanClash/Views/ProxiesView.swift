@@ -86,6 +86,9 @@ struct ProxiesView: View {
     @State private var lastScrollOffsetY: CGFloat? = nil
     @State private var hoveredGroupTab: String? = nil
     @State private var shareSheetEntry: ProxyConfigEntry? = nil
+    @State private var isSearchExpanded: Bool = false
+    @FocusState private var isSearchFocused: Bool
+    @State private var hoveredToolbarId: String? = nil
     @Namespace private var groupTabNS
 
     private var p: ThemePalette { state.palette }
@@ -115,7 +118,7 @@ struct ProxiesView: View {
 
     private var sections: [ProxySectionModel] {
         ProxyRegionMatcher.buildSections(
-            nodes: groupNodes,
+            nodes: state.sortedNodes(groupNodes),
             mode: state.proxiesGroupMode,
             query: state.proxiesSearchQuery,
             recentNodeNames: state.recentNodeNames
@@ -265,125 +268,324 @@ struct ProxiesView: View {
         }
     }
 
-    // MARK: - Top Control Toolbar (Windows proxies.dart macOS Header)
+    // MARK: - Unified Frosted Glass Ribbon Toolbar
+
+    private var toolbarIconPrimary: Color {
+        p.isDark ? .white : Color(hex: "#151720")
+    }
+
+    private var toolbarIconMuted: Color {
+        toolbarIconPrimary.opacity(p.isDark ? 0.72 : 0.68)
+    }
+
+    private var toolbarHoverFill: Color {
+        p.isDark ? Color.white.opacity(0.065) : Color(hex: "#161822").opacity(0.045)
+    }
+
+    private var toolbarGlassFill: Color {
+        p.isDark ? Color(red: 52/255, green: 56/255, blue: 68/255).opacity(0.41) : Color.white.opacity(0.54)
+    }
+
+    private var toolbarRimGradient: LinearGradient {
+        LinearGradient(
+            stops: p.isDark ? [
+                .init(color: Color(red: 182/255, green: 224/255, blue: 255/255).opacity(0.86), location: 0.0),
+                .init(color: Color.white.opacity(0.26), location: 0.18),
+                .init(color: Color.white.opacity(0.09), location: 0.56),
+                .init(color: Color(red: 255/255, green: 214/255, blue: 178/255).opacity(0.34), location: 1.0)
+            ] : [
+                .init(color: Color.white.opacity(0.98), location: 0.0),
+                .init(color: Color.white.opacity(0.88), location: 0.18),
+                .init(color: Color(red: 22/255, green: 24/255, blue: 34/255).opacity(0.085), location: 0.56),
+                .init(color: Color(red: 120/255, green: 140/255, blue: 180/255).opacity(0.28), location: 1.0)
+            ],
+            startPoint: UnitPoint(x: 0.05, y: 0.22),
+            endPoint: UnitPoint(x: 0.97, y: 0.86)
+        )
+    }
 
     private var toolbarHeader: some View {
-        HStack(spacing: 10) {
-            // Search Capsule
-            HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(p.ink3)
-                TextField("搜索节点名称、协议或地区…", text: $state.proxiesSearchQuery)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(p.ink1)
-                if !state.proxiesSearchQuery.isEmpty {
-                    Button {
-                        state.proxiesSearchQuery = ""
+        let isRegion = state.proxiesGroupMode == .region
+        let isCard = state.proxiesLayoutMode == .card
+        let testingCurrent = state.testingGroupName != nil && state.testingGroupName == activeGroup?.name
+        let testingPurity = state.isTestingBatchPurity
+
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                toolbarSearchOrb
+
+                HStack(spacing: 2) {
+                    toolbarNodeButton(
+                        id: "locate",
+                        help: "定位当前节点",
+                        isActive: false
+                    ) {
+                        state.triggerLocateSelectedNode()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(p.ink3)
+                        ProxiesToolbarIconView(kind: .locate, size: 18)
                     }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 11)
-            .frame(width: 224, height: 32)
-            .background(
-                Capsule()
-                    .fill(p.pillBackground)
-                    .overlay(Capsule().strokeBorder(p.cardBorder, lineWidth: 0.7))
-            )
 
-            // Region / All Fluid Segmented Control (04 Frosted Lens + 08 Spotlight)
-            FluidSegmentedControl(
-                items: ProxiesGroupMode.allCases,
-                selection: state.proxiesGroupMode,
-                palette: p,
-                style: .capsule,
-                title: \.title
-            ) { mode in
-                state.proxiesGroupMode = mode
-            }
-
-            // Card / List Layout Fluid Switch
-            FluidSegmentedControl(
-                items: ProxiesLayoutMode.allCases,
-                selection: state.proxiesLayoutMode,
-                palette: p,
-                style: .capsule,
-                title: { _ in "" },
-                symbol: { $0 == .card ? "square.grid.2x2" : "list.bullet" }
-            ) { layout in
-                state.proxiesLayoutMode = layout
-            }
-
-            // Action Cluster: Locate Selected / Proxy Chains
-            HStack(spacing: 2) {
-                toolbarIconButton(
-                    symbol: "scope",
-                    help: "定位当前组已选节点"
-                ) {
-                    state.triggerLocateSelectedNode()
-                }
-                toolbarIconButton(
-                    symbol: "infinity",
-                    help: "打开链式代理工作台"
-                ) {
-                    state.currentPage = .chains
-                }
-            }
-            .padding(.horizontal, 5)
-            .frame(height: 32)
-            .background(
-                Capsule()
-                    .fill(p.pillBackground)
-                    .overlay(Capsule().strokeBorder(p.cardBorder, lineWidth: 0.7))
-            )
-
-            Spacer(minLength: 8)
-
-            // Delay Test Current Group CTA
-            let testingCurrent = state.testingGroupName != nil && state.testingGroupName == activeGroup?.name
-            Button {
-                state.delayTestCurrentGroup()
-            } label: {
-                HStack(spacing: 6) {
-                    if testingCurrent {
-                        ProgressView().controlSize(.mini).tint(p.accent)
-                    } else {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 12, weight: .semibold))
+                    toolbarNodeButton(
+                        id: "view",
+                        help: isRegion ? "按地区分组" : "全部节点",
+                        isActive: !isRegion
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+                            state.toggleProxiesViewMode()
+                        }
+                    } label: {
+                        ProxiesToolbarIconView(kind: isRegion ? .region : .all, size: 18)
                     }
-                    Text(testingCurrent ? "测速中…" : "当前组测速")
-                        .font(.system(size: 12.5, weight: .semibold))
+
+                    toolbarNodeButton(
+                        id: "layout",
+                        help: isCard ? "按块显示" : "列表显示",
+                        isActive: !isCard
+                    ) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+                            state.toggleProxiesLayoutMode()
+                        }
+                    } label: {
+                        ProxiesToolbarIconView(kind: isCard ? .card : .list, size: 18)
+                    }
+
+                    toolbarSortButton
+
+                    toolbarNodeButton(
+                        id: "chains",
+                        help: "链式代理",
+                        isActive: false
+                    ) {
+                        state.currentPage = .chains
+                    } label: {
+                        ProxiesToolbarIconView(kind: .mobius, size: 18)
+                    }
+
+                    toolbarNodeButton(
+                        id: "purity",
+                        help: testingPurity
+                            ? "纯净测试中 (\(state.purityCompletedCount)/\(state.purityTotalCount)) · 点击取消"
+                            : "纯净测试",
+                        isActive: testingPurity,
+                        compactActive: testingPurity
+                    ) {
+                        state.batchPurityTestCurrentGroup()
+                    } label: {
+                        if testingPurity {
+                            HStack(spacing: 4) {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(toolbarIconPrimary)
+                                if state.purityTotalCount > 0 {
+                                    Text("\(state.purityCompletedCount)/\(state.purityTotalCount)")
+                                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                }
+                            }
+                        } else {
+                            ProxiesToolbarIconView(kind: .quality, size: 18)
+                        }
+                    }
+
+                    toolbarNodeButton(
+                        id: "delay",
+                        help: testingCurrent ? "正在测试延迟…" : "延迟测试",
+                        isActive: true,
+                        disabled: testingCurrent
+                    ) {
+                        state.delayTestCurrentGroup()
+                    } label: {
+                        if testingCurrent {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(toolbarIconPrimary)
+                        } else {
+                            ProxiesToolbarIconView(kind: .bolt, size: 18)
+                        }
+                    }
                 }
-                .foregroundStyle(p.accent)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
+                .padding(.horizontal, 10)
+                .frame(height: 38)
                 .background(
                     Capsule()
-                        .fill(p.accent.opacity(p.isDark ? 0.20 : 0.12))
-                        .overlay(Capsule().strokeBorder(p.accent.opacity(0.42), lineWidth: 0.8))
+                        .fill(.ultraThinMaterial)
+                        .overlay(Capsule().fill(toolbarGlassFill))
                 )
+                .overlay(Capsule().strokeBorder(toolbarRimGradient, lineWidth: 1.0))
+                .shadow(color: Color.black.opacity(p.isDark ? 0.36 : 0.10), radius: p.isDark ? 14 : 12, y: 4)
             }
-            .buttonStyle(.plain)
-            .disabled(testingCurrent)
+            .padding(.vertical, 4)
+        }
+        .onChange(of: isSearchFocused) { _, focused in
+            if !focused && isSearchExpanded && state.proxiesSearchQuery.isEmpty {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                    isSearchExpanded = false
+                }
+            }
         }
     }
 
-    private func toolbarIconButton(symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(p.ink2)
-                .frame(width: 28, height: 26)
+    private var toolbarSearchOrb: some View {
+        let showExpanded = isSearchExpanded || !state.proxiesSearchQuery.isEmpty
+        return HStack(spacing: showExpanded ? 8 : 0) {
+            ProxiesToolbarIconView(kind: .search, size: showExpanded ? 17 : 18)
+                .foregroundStyle(showExpanded || hoveredToolbarId == "search" ? toolbarIconPrimary : toolbarIconMuted)
+
+            if showExpanded {
+                TextField("搜索", text: $state.proxiesSearchQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundStyle(p.ink1)
+                    .focused($isSearchFocused)
+                    .onExitCommand {
+                        state.proxiesSearchQuery = ""
+                        isSearchFocused = false
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            isSearchExpanded = false
+                        }
+                    }
+
+                Button {
+                    state.proxiesSearchQuery = ""
+                    isSearchFocused = false
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                        isSearchExpanded = false
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(p.ink2)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(toolbarHoverFill))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, showExpanded ? 12 : 0)
+        .frame(width: showExpanded ? 204 : 38, height: 38)
+        .background(
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay(Capsule().fill(toolbarGlassFill))
+        )
+        .overlay(Capsule().strokeBorder(toolbarRimGradient, lineWidth: 1.0))
+        .shadow(color: Color.black.opacity(p.isDark ? 0.36 : 0.10), radius: p.isDark ? 14 : 12, y: 4)
+        .contentShape(Capsule())
+        .onHover { inside in
+            if inside {
+                hoveredToolbarId = "search"
+            } else if hoveredToolbarId == "search" {
+                hoveredToolbarId = nil
+            }
+        }
+        .onTapGesture {
+            guard !showExpanded else { return }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                isSearchExpanded = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                isSearchFocused = true
+            }
+        }
+        .help("搜索")
+    }
+
+    private func toolbarNodeButton<Label: View>(
+        id: String,
+        help: String,
+        isActive: Bool,
+        compactActive: Bool = false,
+        disabled: Bool = false,
+        action: @escaping () -> Void,
+        @ViewBuilder label: () -> Label
+    ) -> some View {
+        let hovered = hoveredToolbarId == id
+        let fg = (isActive || hovered) ? toolbarIconPrimary : toolbarIconMuted
+        return Button(action: action) {
+            label()
+                .foregroundStyle(fg)
+                .padding(.horizontal, 12)
+                .frame(minWidth: compactActive ? 0 : 44, minHeight: 32, maxHeight: 32)
+                .background(
+                    Capsule()
+                        .fill(hovered ? toolbarHoverFill : Color.clear)
+                )
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.14)) {
+                if inside {
+                    hoveredToolbarId = id
+                } else if hoveredToolbarId == id {
+                    hoveredToolbarId = nil
+                }
+            }
+        }
         .help(help)
+    }
+
+    private var toolbarSortButton: some View {
+        let isActive = state.proxiesSortType != .none
+        let asc = state.proxiesSortAscending
+        let hovered = hoveredToolbarId == "sort"
+        let fg = (isActive || hovered) ? toolbarIconPrimary : toolbarIconMuted
+        let arrow = asc ? "↑" : "↓"
+
+        return Button {
+            withAnimation(.easeOut(duration: 0.16)) {
+                state.handleProxiesSortLeftClick()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                ProxiesToolbarIconView(
+                    kind: isActive ? (asc ? .sortBareAsc : .sortBareDesc) : (asc ? .sortAsc : .sortDesc),
+                    size: isActive ? 15 : 18
+                )
+                if isActive {
+                    Text("\(state.proxiesSortType.shortLabel)\(arrow)")
+                        .font(.system(size: 11, weight: .medium))
+                }
+            }
+            .foregroundStyle(fg)
+            .padding(.horizontal, 12)
+            .frame(minWidth: isActive ? 0 : 44, minHeight: 32, maxHeight: 32)
+            .background(
+                Capsule()
+                    .fill(hovered ? toolbarHoverFill : Color.clear)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.14)) {
+                if inside {
+                    hoveredToolbarId = "sort"
+                } else if hoveredToolbarId == "sort" {
+                    hoveredToolbarId = nil
+                }
+            }
+        }
+        .help("左键升/降序 · 右键选排序方式")
+        .contextMenu {
+            ForEach(ProxiesSortType.allCases) { sortOption in
+                Button {
+                    state.selectProxiesSortType(sortOption)
+                } label: {
+                    if state.proxiesSortType == sortOption {
+                        Label(sortOption.menuTitle, systemImage: "checkmark")
+                    } else {
+                        Text(sortOption.menuTitle)
+                    }
+                }
+            }
+            Divider()
+            Button {
+                state.toggleProxiesSortDirection()
+            } label: {
+                Text(asc ? "升序 (ASC) ↑" : "降序 (DESC) ↓")
+            }
+        }
     }
 
     // MARK: - Proxy Group Tab Bar (Windows ProxiesTabView._buildTabs)
@@ -402,8 +604,7 @@ struct ProxiesView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 if group.name == chainAggregateGroupName {
-                                    Image(systemName: "infinity")
-                                        .font(.system(size: 12, weight: .semibold))
+                                    ProxiesToolbarIconView(kind: .mobius, size: 14)
                                 }
                                 Text(group.name)
                                     .font(.system(size: 13, weight: selected ? .semibold : .medium))
@@ -837,7 +1038,7 @@ struct ProxiesView: View {
             }
             return nil
         }()
-        let risk = state.nodeRiskScores[node.name]
+        let risk = state.freshRiskScore(for: node.name)
 
         return Button {
             state.selectProxy(groupName: group.name, nodeName: node.name)
@@ -875,12 +1076,13 @@ struct ProxiesView: View {
                         .lineLimit(1)
                     Spacer()
                     if let risk {
+                        let color = risk <= 30 ? p.green : (risk <= 60 ? p.orange : p.red)
                         Text("\(risk)/100")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(risk < 30 ? p.green : p.orange)
+                            .foregroundStyle(color)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
-                            .background(RoundedRectangle(cornerRadius: 5).fill((risk < 30 ? p.green : p.orange).opacity(0.12)))
+                            .background(RoundedRectangle(cornerRadius: 5).fill(color.opacity(0.12)))
                     }
                     delayControl(nodeName: node.name, delay: delay)
                 }
@@ -907,6 +1109,7 @@ struct ProxiesView: View {
         let selectedName = state.selectedNodeName(inGroup: group.name) ?? group.now
         let isSelected = selectedName == node.name
         let directDelay = state.nodeDelays[node.name]
+        let risk = state.freshRiskScore(for: node.name)
         let delay: Int? = {
             if let directDelay { return directDelay }
             if node.isChain, let ch = state.chainsForActiveProfile.first(where: { $0.groupName == node.name }) {
@@ -939,6 +1142,15 @@ struct ProxiesView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(p.ink3)
                     .lineLimit(1)
+                if let risk {
+                    let color = risk <= 30 ? p.green : (risk <= 60 ? p.orange : p.red)
+                    Text("\(risk)/100")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(color)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(color.opacity(0.12)))
+                }
                 delayControl(nodeName: node.name, delay: delay)
                     .frame(width: 68, alignment: .trailing)
             }

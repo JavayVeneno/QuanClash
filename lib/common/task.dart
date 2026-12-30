@@ -81,6 +81,8 @@ Future<List<Group>> _toGroupsTask(ComputeGroupsState state) async {
     delayMap: delayMap,
     selectedMap: selectedMap,
     defaultTestUrl: defaultTestUrl,
+    sortAscending: state.sortAscending,
+    riskScoreMap: state.riskScoreMap,
   );
 }
 
