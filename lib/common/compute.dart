@@ -8,6 +8,8 @@ List<Group> computeSort({
   required DelayMap delayMap,
   required Map<String, String> selectedMap,
   required String defaultTestUrl,
+  bool sortAscending = true,
+  Map<String, int> riskScoreMap = const {},
 }) {
   List<Proxy> sortOfDelay({
     required List<Group> groups,
@@ -15,8 +17,9 @@ List<Group> computeSort({
     required DelayMap delayMap,
     required Map<String, String> selectedMap,
     required String testUrl,
+    required bool ascending,
   }) {
-    return List.from(proxies)..sort((a, b) {
+    return List.of(proxies)..sort((a, b) {
       final aDelayState = computeProxyDelayState(
         proxyName: a.name,
         testUrl: testUrl,
@@ -31,12 +34,54 @@ List<Group> computeSort({
         selectedMap: selectedMap,
         delayMap: delayMap,
       );
-      return aDelayState.compareTo(bDelayState);
+      if (aDelayState.priority != bDelayState.priority) {
+        return aDelayState.priority.compareTo(bDelayState.priority);
+      }
+      if (aDelayState.priority == 0 && aDelayState.delay != bDelayState.delay) {
+        final cmp = aDelayState.delay.compareTo(bDelayState.delay);
+        return ascending ? cmp : -cmp;
+      }
+      if (aDelayState.group && !bDelayState.group) return -1;
+      if (!aDelayState.group && bDelayState.group) return 1;
+      return 0;
     });
   }
 
-  List<Proxy> sortOfName(List<Proxy> proxies) {
-    return List.of(proxies)..sort((a, b) => a.name.compareTo(b.name));
+  List<Proxy> sortOfName(List<Proxy> proxies, {required bool ascending}) {
+    return List.of(proxies)..sort((a, b) {
+      final cmp = a.name.compareTo(b.name);
+      return ascending ? cmp : -cmp;
+    });
+  }
+
+  int? resolveRiskScore(Proxy proxy) {
+    final direct = riskScoreMap[proxy.name];
+    if (direct != null) {
+      return direct;
+    }
+    final realName = computeRealSelectedProxyState(
+      proxy.name,
+      groups: groups,
+      selectedMap: selectedMap,
+    ).proxyName;
+    return riskScoreMap[realName];
+  }
+
+  List<Proxy> sortOfPurity(List<Proxy> proxies, {required bool ascending}) {
+    final indexMap = <String, int>{
+      for (var i = 0; i < proxies.length; i++) proxies[i].name: i,
+    };
+    return List.of(proxies)..sort((a, b) {
+      final aScore = resolveRiskScore(a);
+      final bScore = resolveRiskScore(b);
+      if (aScore != null && bScore == null) return -1;
+      if (aScore == null && bScore != null) return 1;
+      if (aScore != null && bScore != null && aScore != bScore) {
+        final cmp = aScore.compareTo(bScore);
+        return ascending ? cmp : -cmp;
+      }
+      return (indexMap[a.name] ?? 0).compareTo(indexMap[b.name] ?? 0);
+    });
   }
 
   return groups.map((group) {
@@ -49,8 +94,10 @@ List<Group> computeSort({
         delayMap: delayMap,
         selectedMap: selectedMap,
         testUrl: group.testUrl.takeFirstValid([defaultTestUrl]),
+        ascending: sortAscending,
       ),
-      ProxiesSortType.name => sortOfName(proxies),
+      ProxiesSortType.name => sortOfName(proxies, ascending: sortAscending),
+      ProxiesSortType.purity => sortOfPurity(proxies, ascending: sortAscending),
     };
     return group.copyWith(all: newProxies);
   }).toList();

@@ -63,8 +63,11 @@ mixin CoreInterface {
   Future<Map<String, dynamic>> getDnsDiagnostic();
 
   /// [riskApiUrl] selects a custom JSON risk endpoint; empty means IPPure.
+  /// Set [includeNetwork] to false for purity-only probes (skipped when a
+  /// custom endpoint needs `{ip}`).
   Future<Map<String, dynamic>> testNodeQuality(
     String proxyName, {
+    bool includeNetwork = true,
     required bool includeRisk,
     String riskApiUrl = '',
   });
@@ -237,10 +240,15 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   Future<Map<String, dynamic>> testNodeQuality(
     String proxyName, {
+    bool includeNetwork = true,
     required bool includeRisk,
     String riskApiUrl = '',
   }) async {
-    final providers = ['cloudflare'];
+    final needsNetwork =
+        includeNetwork || (includeRisk && riskApiUrl.contains('{ip}'));
+    final providers = <String>[
+      if (needsNetwork) 'cloudflare',
+    ];
     final qualityUrls = <String>[];
     if (includeRisk) {
       if (riskApiUrl.isEmpty) {

@@ -872,9 +872,7 @@ class ProxiesAction extends _$ProxiesAction {
       commonPrint.log('updateGroups');
       ref.read(groupsProvider.notifier).value = await retry(
         task: () async {
-          final sortType = ref.read(
-            proxiesStyleSettingProvider.select((state) => state.sortType),
-          );
+          final style = ref.read(proxiesStyleSettingProvider);
           final delayMap = ref.read(delayDataSourceProvider);
           final testUrl = ref.read(
             appSettingProvider.select((state) => state.testUrl),
@@ -882,9 +880,14 @@ class ProxiesAction extends _$ProxiesAction {
           final selectedMap = ref.read(
             currentProfileProvider.select((state) => state?.selectedMap ?? {}),
           );
+          final riskScoreMap = style.sortType == ProxiesSortType.purity
+              ? extractFreshRiskScoreMap(ref.read(nodeQualityResultsProvider))
+              : const <String, int>{};
           return coreController.getProxiesGroups(
             selectedMap: selectedMap,
-            sortType: sortType,
+            sortType: style.sortType,
+            sortAscending: style.sortAscending,
+            riskScoreMap: riskScoreMap,
             delayMap: delayMap,
             defaultTestUrl: testUrl,
           );

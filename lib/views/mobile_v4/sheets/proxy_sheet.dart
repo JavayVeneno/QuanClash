@@ -47,6 +47,7 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
       ProxiesSortType.none => '默认排序',
       ProxiesSortType.delay => '按延迟',
       ProxiesSortType.name => '按名称',
+      ProxiesSortType.purity => '按纯净度',
     };
   }
 
@@ -55,6 +56,7 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
       ProxiesSortType.none => QuanXIcons.arrowUpDown,
       ProxiesSortType.delay => QuanXIcons.zap,
       ProxiesSortType.name => QuanXIcons.arrowDownAZ,
+      ProxiesSortType.purity => QuanXIcons.shield,
     };
   }
 
@@ -117,6 +119,25 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
           final byDelay = rankOf(a).compareTo(rankOf(b));
           if (byDelay != 0) {
             return byDelay;
+          }
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        return filtered;
+      case ProxiesSortType.purity:
+        final scores = extractFreshRiskScoreMap(
+          ref.read(nodeQualityResultsProvider),
+        );
+        filtered.sort((a, b) {
+          final aScore = scores[a.name];
+          final bScore = scores[b.name];
+          if (aScore != null && bScore == null) {
+            return -1;
+          }
+          if (aScore == null && bScore != null) {
+            return 1;
+          }
+          if (aScore != null && bScore != null && aScore != bScore) {
+            return aScore.compareTo(bScore);
           }
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });

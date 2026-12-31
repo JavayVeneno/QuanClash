@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Vector Möbius strip (twisted infinity ribbon) icon for Proxy Chains.
+/// Vector Möbius infinity ribbon icon for Proxy Chains.
 ///
-/// Renders cleanly at any desktop DPI scale (100%–200%+) and inherits
-/// [IconTheme] color and size when omitted.
+/// Renders cleanly at any desktop DPI scale (100%–200%+) with uniform
+/// circular lobes, an unbroken top-left to bottom-right crossing, and a clean
+/// symmetrical gap on the opposite diagonal. Inherits [IconTheme] color and
+/// size when omitted.
 class MobiusIcon extends StatelessWidget {
   const MobiusIcon({
     super.key,
@@ -22,7 +24,8 @@ class MobiusIcon extends StatelessWidget {
     final resolvedSize = size ?? iconTheme.size ?? 18.0;
     final resolvedColor =
         color ?? iconTheme.color ?? Theme.of(context).colorScheme.onSurface;
-    final resolvedStroke = strokeWidth ?? (resolvedSize * 0.115).clamp(1.4, 3.0);
+    final baseStroke = resolvedSize <= 15.5 ? 2.35 : 2.15;
+    final resolvedStroke = strokeWidth ?? (baseStroke * (resolvedSize / 24.0));
 
     return SizedBox(
       width: resolvedSize,
@@ -48,106 +51,36 @@ class _MobiusPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w * 0.5;
-    final cy = h * 0.5;
-    final rx = w * 0.42;
-    final ry = h * 0.27;
+    final scale = size.width / 24.0;
+    final gapInset = size.width <= 15.5 ? 9.65 : 9.75;
+    final gapFar = 24.0 - gapInset;
 
-    final primaryPaint = Paint()
+    final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final subtlePaint = Paint()
-      ..color = color.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 0.85
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Back-passing ribbon segment (bottom-left to top-right, with center gap
-    // to convey the half-twist overlap of a Möbius strip).
-    final backLeft = Path()
-      ..moveTo(cx - rx * 0.14, cy + ry * 0.24)
-      ..cubicTo(
-        cx - rx * 0.55,
-        cy + ry * 1.18,
-        cx - rx * 1.05,
-        cy + ry * 0.72,
-        cx - rx,
-        cy,
+    final path = Path()
+      ..moveTo(gapInset * scale, gapFar * scale)
+      ..lineTo(9.28 * scale, 14.72 * scale)
+      ..arcToPoint(
+        Offset(9.28 * scale, 9.28 * scale),
+        radius: Radius.circular(3.85 * scale),
+        largeArc: true,
+        clockwise: true,
       )
-      ..cubicTo(
-        cx - rx * 1.05,
-        cy - ry * 0.72,
-        cx - rx * 0.48,
-        cy - ry * 1.12,
-        cx,
-        cy,
-      );
-
-    final backRight = Path()
-      ..moveTo(cx + rx * 0.14, cy - ry * 0.24)
-      ..cubicTo(
-        cx + rx * 0.55,
-        cy - ry * 1.18,
-        cx + rx * 1.05,
-        cy - ry * 0.72,
-        cx + rx,
-        cy,
+      ..lineTo(14.72 * scale, 14.72 * scale)
+      ..arcToPoint(
+        Offset(14.72 * scale, 9.28 * scale),
+        radius: Radius.circular(3.85 * scale),
+        largeArc: true,
+        clockwise: false,
       )
-      ..cubicTo(
-        cx + rx * 1.05,
-        cy + ry * 0.72,
-        cx + rx * 0.48,
-        cy + ry * 1.12,
-        cx,
-        cy,
-      );
+      ..lineTo(gapFar * scale, gapInset * scale);
 
-    // Continuous front-crossing strand (top-left -> center -> bottom-right).
-    final frontCross = Path()
-      ..moveTo(cx - rx * 0.28, cy - ry * 0.52)
-      ..cubicTo(
-        cx - rx * 0.08,
-        cy - ry * 0.14,
-        cx + rx * 0.08,
-        cy + ry * 0.14,
-        cx + rx * 0.28,
-        cy + ry * 0.52,
-      );
-
-    canvas.drawPath(backLeft, subtlePaint);
-    canvas.drawPath(backRight, subtlePaint);
-    canvas.drawPath(frontCross, primaryPaint);
-
-    // Emphasize outer ribbon edges for crispness at small sizes.
-    final outerLeft = Path()
-      ..moveTo(cx - rx * 0.62, cy - ry * 0.76)
-      ..cubicTo(
-        cx - rx * 1.04,
-        cy - ry * 0.64,
-        cx - rx * 1.04,
-        cy + ry * 0.64,
-        cx - rx * 0.62,
-        cy + ry * 0.76,
-      );
-    final outerRight = Path()
-      ..moveTo(cx + rx * 0.62, cy - ry * 0.76)
-      ..cubicTo(
-        cx + rx * 1.04,
-        cy - ry * 0.64,
-        cx + rx * 1.04,
-        cy + ry * 0.64,
-        cx + rx * 0.62,
-        cy + ry * 0.76,
-      );
-    canvas.drawPath(outerLeft, primaryPaint);
-    canvas.drawPath(outerRight, primaryPaint);
+    canvas.drawPath(path, paint);
   }
 
   @override

@@ -138,35 +138,43 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m55(percent) => "使用済み ${percent}%";
 
-  static String m56(name) => "「${name}」を適用しました";
+  static String m56(succeeded, completed) =>
+      "純度測定を中止しました（${succeeded}/${completed} 件取得）";
 
-  static String m57(name) => "「${name}」を削除しますか？";
+  static String m57(succeeded, total) => "純度一括測定が完了：${succeeded}/${total} 件取得";
 
-  static String m58(name) => "「${name}」を入口と出口の両方に指定できません";
+  static String m58(completed, total) =>
+      "純度テスト中 (${completed}/${total}) · クリックで中止";
 
-  static String m59(name) => "「${name}」は組み込みポリシーのため使用できません";
+  static String m59(name) => "「${name}」を適用しました";
 
-  static String m60(name, dialer) =>
+  static String m60(name) => "「${name}」を削除しますか？";
+
+  static String m61(name) => "「${name}」を入口と出口の両方に指定できません";
+
+  static String m62(name) => "「${name}」は組み込みポリシーのため使用できません";
+
+  static String m63(name, dialer) =>
       "出口「${name}」には既に dialer-proxy「${dialer}」があります";
 
-  static String m61(name) => "ノード「${name}」が見つかりません";
+  static String m64(name) => "ノード「${name}」が見つかりません";
 
-  static String m62(name) => "名前「${name}」は既存のノードまたはグループと重複しています";
+  static String m65(name) => "名前「${name}」は既存のノードまたはグループと重複しています";
 
-  static String m63(count) => "${count} 件のルールがこのチェーンを参照しています。";
+  static String m66(count) => "${count} 件のルールがこのチェーンを参照しています。";
 
-  static String m64(name) => "「${name}」に未適用の変更があります";
+  static String m67(name) => "「${name}」に未適用の変更があります";
 
-  static String m65(exit, entry) =>
+  static String m68(exit, entry) =>
       "出口「${exit}」は QUIC ですが、入口「${entry}」は UDP 非対応です";
 
-  static String m66(count) => "${count} 秒";
+  static String m69(count) => "${count} 秒";
 
-  static String m67(count) => "${count} 項目が選択されています";
+  static String m70(count) => "${count} 項目が選択されています";
 
-  static String m68(label) => "${label}はURLである必要があります";
+  static String m71(label) => "${label}はURLである必要があります";
 
-  static String m69(count) => "${count}年前";
+  static String m72(count) => "${count}年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -904,6 +912,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "noRecords": MessageLookupByLibrary.simpleMessage("履歴なし"),
     "noResolve": MessageLookupByLibrary.simpleMessage("IPを解決しない"),
     "noResolveHostname": MessageLookupByLibrary.simpleMessage("ホスト名を解決しない"),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("共有リンクをコピー"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("ノード名をコピー"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage("ノード設定をコピー (YAML)"),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("共有リンクをコピーしました"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("ノード名をコピーしました"),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("クリップボードが空です"),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage("貼り付けてインポート"),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "有効なノードリンクまたは Clash YAML が見つかりません",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "インポート先の有効なプロファイルがありません",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("ノードをインポートしました"),
     "nodeQualityBusy": MessageLookupByLibrary.simpleMessage(
       "他の検査が実行中です。しばらくして再試行してください。",
     ),
@@ -1006,6 +1028,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "不明：検査がタイムアウトしました",
     ),
     "nodeQualityTitle": MessageLookupByLibrary.simpleMessage("ノード品質"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("ノードを共有"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("共有リンク"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "このノードの詳細設定を取得できません",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "内容が長すぎるため QR コードを生成できません。テキストをコピーしてください",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "このプロトコルは標準の共有リンクに未対応のため、YAML を表示しています",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("遅延を測定"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "ノード YAML 設定をコピーしました",
+    ),
     "none": MessageLookupByLibrary.simpleMessage("なし"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage(
       "現在のプロキシグループは選択できません",
@@ -1147,26 +1185,48 @@ class MessageLookup extends MessageLookupByLibrary {
     "project": MessageLookupByLibrary.simpleMessage("プロジェクト"),
     "providers": MessageLookupByLibrary.simpleMessage("プロバイダー"),
     "proxies": MessageLookupByLibrary.simpleMessage("プロキシ"),
+    "proxiesBatchPurityCancelled": m56,
+    "proxiesBatchPurityDone": m57,
+    "proxiesBatchPurityEmpty": MessageLookupByLibrary.simpleMessage(
+      "現在のグループに測定可能なノードがありません",
+    ),
+    "proxiesBatchPurityProgress": m58,
+    "proxiesBatchPurityTest": MessageLookupByLibrary.simpleMessage("純度テスト"),
+    "proxiesDelayTesting": MessageLookupByLibrary.simpleMessage("遅延を測定中…"),
     "proxiesEmpty": MessageLookupByLibrary.simpleMessage("プロキシが空です"),
     "proxiesFrequent": MessageLookupByLibrary.simpleMessage("よく使うノード"),
+    "proxiesLayoutCard": MessageLookupByLibrary.simpleMessage("カード表示"),
+    "proxiesLayoutList": MessageLookupByLibrary.simpleMessage("リスト表示"),
     "proxiesLocateSelected": MessageLookupByLibrary.simpleMessage("現在のノードへ移動"),
     "proxiesOtherRegion": MessageLookupByLibrary.simpleMessage("その他の地域"),
     "proxiesProviderInfo": MessageLookupByLibrary.simpleMessage("プロバイダー情報"),
     "proxiesRecent": MessageLookupByLibrary.simpleMessage("最近使用"),
+    "proxiesSortAsc": MessageLookupByLibrary.simpleMessage("昇順 (ASC)"),
+    "proxiesSortByDelay": MessageLookupByLibrary.simpleMessage("遅延順"),
+    "proxiesSortByName": MessageLookupByLibrary.simpleMessage("名前順"),
+    "proxiesSortByPurity": MessageLookupByLibrary.simpleMessage("純度順"),
+    "proxiesSortDefault": MessageLookupByLibrary.simpleMessage("デフォルト順"),
+    "proxiesSortDesc": MessageLookupByLibrary.simpleMessage("降順 (DESC)"),
+    "proxiesSortMenuTitle": MessageLookupByLibrary.simpleMessage("並び替え基準"),
+    "proxiesSortPurity": MessageLookupByLibrary.simpleMessage("純度"),
+    "proxiesSortPurityShort": MessageLookupByLibrary.simpleMessage("純度"),
+    "proxiesSortTooltip": MessageLookupByLibrary.simpleMessage(
+      "左クリック: 昇順/降順 · 右クリック: 並び替え基準",
+    ),
     "proxiesViewAll": MessageLookupByLibrary.simpleMessage("すべてのノード"),
     "proxiesViewMode": MessageLookupByLibrary.simpleMessage("表示"),
     "proxiesViewRegion": MessageLookupByLibrary.simpleMessage("地域別にグループ化"),
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+入口"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+出口"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("すべて"),
-    "proxyChainApplied": m56,
+    "proxyChainApplied": m59,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("適用"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage("適用して移動"),
     "proxyChainAvailableNodes": MessageLookupByLibrary.simpleMessage(
       "利用可能なノード",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("チェーンを削除"),
-    "proxyChainDeleteConfirm": m57,
+    "proxyChainDeleteConfirm": m60,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "チェーン設定は保持されますが、チェーン組は生成されません。",
     ),
@@ -1187,8 +1247,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "複数ノードで自動フェイルオーバー",
     ),
-    "proxyChainErrBothSides": m58,
-    "proxyChainErrBuiltin": m59,
+    "proxyChainErrBothSides": m61,
+    "proxyChainErrBuiltin": m62,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage("循環参照が検出されました"),
     "proxyChainErrEmptyName": MessageLookupByLibrary.simpleMessage(
       "チェーン名を入力してください",
@@ -1196,15 +1256,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "入口が空です：1 つ以上追加してください",
     ),
-    "proxyChainErrExitDialer": m60,
+    "proxyChainErrExitDialer": m63,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "出口が空です：1 つ以上追加してください",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "出口グループは fallback または select のみ対応です",
     ),
-    "proxyChainErrMissingNode": m61,
-    "proxyChainErrNameConflict": m62,
+    "proxyChainErrMissingNode": m64,
+    "proxyChainErrNameConflict": m65,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "厳格 DNS モードではプロバイダーノードを使用できません",
     ),
@@ -1247,7 +1307,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ルール指定のチェーンは常に有効です。ここでの選択は未一致の既定トラフィックのみに影響します。",
     ),
     "proxyChainRename": MessageLookupByLibrary.simpleMessage("チェーン名を変更"),
-    "proxyChainRuleRefWarning": m63,
+    "proxyChainRuleRefWarning": m66,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage("現在に設定"),
     "proxyChainSingleNode": MessageLookupByLibrary.simpleMessage("単一ノード直結"),
     "proxyChainStaticNodes": MessageLookupByLibrary.simpleMessage("固定ノード"),
@@ -1257,11 +1317,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "このまま移動すると下書きが失われます。",
     ),
-    "proxyChainUnsavedTitle": m64,
+    "proxyChainUnsavedTitle": m67,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "入口 url-test パラメータ",
     ),
-    "proxyChainWarnUdpQuic": m65,
+    "proxyChainWarnUdpQuic": m68,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "生成 YAML プレビュー",
     ),
@@ -1475,7 +1535,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("検索"),
     "seconds": MessageLookupByLibrary.simpleMessage("秒"),
-    "secondsCount": m66,
+    "secondsCount": m69,
     "sectionMain": MessageLookupByLibrary.simpleMessage("メイン"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("監視"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("システム"),
@@ -1490,7 +1550,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "selectSubRule": MessageLookupByLibrary.simpleMessage("サブルールを選択してください"),
     "selected": MessageLookupByLibrary.simpleMessage("選択済み"),
-    "selectedCountTitle": m67,
+    "selectedCountTitle": m70,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("サービス正常稼働中"),
     "settings": MessageLookupByLibrary.simpleMessage("設定"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("QuanClash について"),
@@ -1508,36 +1568,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage("カスタムアクセントカラー"),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("適用"),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("リセット"),
-    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("共有リンクをコピー"),
-    "nodeCopyName": MessageLookupByLibrary.simpleMessage("ノード名をコピー"),
-    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage("ノード設定をコピー (YAML)"),
-    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("共有リンクをコピーしました"),
-    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("ノード名をコピーしました"),
-    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("クリップボードが空です"),
-    "nodePasteImport": MessageLookupByLibrary.simpleMessage("貼り付けてインポート"),
-    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
-      "有効なノードリンクまたは Clash YAML が見つかりません",
-    ),
-    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
-      "インポート先の有効なプロファイルがありません",
-    ),
-    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("ノードをインポートしました"),
-    "nodeShare": MessageLookupByLibrary.simpleMessage("ノードを共有"),
-    "nodeShareLink": MessageLookupByLibrary.simpleMessage("共有リンク"),
-    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
-      "このノードの詳細設定を取得できません",
-    ),
-    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
-      "内容が長すぎるため QR コードを生成できません。テキストをコピーしてください",
-    ),
-    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
-      "このプロトコルは標準の共有リンクに未対応のため、YAML を表示しています",
-    ),
-    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
-    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("遅延を測定"),
-    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
-      "ノード YAML 設定をコピーしました",
-    ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage("外観・ネットワーク・コア・データ"),
     "settingsDns": MessageLookupByLibrary.simpleMessage("DNS 設定"),
     "settingsEditDav": MessageLookupByLibrary.simpleMessage("編集"),
@@ -1666,7 +1696,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadSpeed": MessageLookupByLibrary.simpleMessage("アップロード速度"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlDesc": MessageLookupByLibrary.simpleMessage("URL経由でプロファイルを取得"),
-    "urlTip": m68,
+    "urlTip": m71,
     "useHosts": MessageLookupByLibrary.simpleMessage("ホストを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムホストを使用"),
     "userAgent": MessageLookupByLibrary.simpleMessage("ユーザーエージェント"),
@@ -1702,7 +1732,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "STUN/TURN をアクティブなプロキシ経由で転送します（通話維持・ISP IP 隠蔽）",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
-    "yearsAgo": m69,
+    "yearsAgo": m72,
     "zh_CN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
   };
 }

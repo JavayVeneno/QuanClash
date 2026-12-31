@@ -150,38 +150,47 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m55(percent) => "Used ${percent}%";
 
-  static String m56(name) => "Applied \"${name}\"";
+  static String m56(succeeded, completed) =>
+      "Purity check cancelled (${succeeded}/${completed} scored)";
 
-  static String m57(name) => "Delete chain \"${name}\"?";
+  static String m57(succeeded, total) =>
+      "Purity check finished: ${succeeded}/${total} scored";
 
-  static String m58(name) => "\"${name}\" cannot be in both entry and exit";
+  static String m58(completed, total) =>
+      "Purity testing (${completed}/${total}) · Click to cancel";
 
-  static String m59(name) =>
-      "\"${name}\" is a built-in policy and cannot be used in a chain";
+  static String m59(name) => "Applied \"${name}\"";
 
-  static String m60(name, dialer) =>
-      "Exit \"${name}\" already has dialer-proxy \"${dialer}\"";
+  static String m60(name) => "Delete chain \"${name}\"?";
 
-  static String m61(name) => "Node \"${name}\" not found in current profile";
+  static String m61(name) => "\"${name}\" cannot be in both entry and exit";
 
   static String m62(name) =>
+      "\"${name}\" is a built-in policy and cannot be used in a chain";
+
+  static String m63(name, dialer) =>
+      "Exit \"${name}\" already has dialer-proxy \"${dialer}\"";
+
+  static String m64(name) => "Node \"${name}\" not found in current profile";
+
+  static String m65(name) =>
       "Name \"${name}\" conflicts with an existing proxy or group";
 
-  static String m63(count) =>
+  static String m66(count) =>
       "Referenced by ${count} rule(s). Removing or disabling this chain will break those rules.";
 
-  static String m64(name) => "Unapplied changes in \"${name}\"";
+  static String m67(name) => "Unapplied changes in \"${name}\"";
 
-  static String m65(exit, entry) =>
+  static String m68(exit, entry) =>
       "Exit \"${exit}\" uses QUIC, but entry \"${entry}\" does not support UDP";
 
-  static String m66(count) => "${count} seconds";
+  static String m69(count) => "${count} seconds";
 
-  static String m67(count) => "${count} items have been selected";
+  static String m70(count) => "${count} items have been selected";
 
-  static String m68(label) => "${label} must be a url";
+  static String m71(label) => "${label} must be a url";
 
-  static String m69(count) =>
+  static String m72(count) =>
       "${Intl.plural(count, one: '1 year ago', other: '${count} years ago')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -1102,6 +1111,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "noResolveHostname": MessageLookupByLibrary.simpleMessage(
       "No resolve hostname",
     ),
+    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Copy share link"),
+    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Copy node name"),
+    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
+      "Copy node config (YAML)",
+    ),
+    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("Share link copied"),
+    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("Node name copied"),
+    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage(
+      "Clipboard is empty",
+    ),
+    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
+      "Paste & import node",
+    ),
+    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
+      "No valid node link or Clash YAML config found in clipboard",
+    ),
+    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
+      "No active profile to import into",
+    ),
+    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage(
+      "Imported node(s)",
+    ),
     "nodeQualityBusy": MessageLookupByLibrary.simpleMessage(
       "Other checks are running. Retry shortly.",
     ),
@@ -1207,6 +1238,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "Unknown: check timed out",
     ),
     "nodeQualityTitle": MessageLookupByLibrary.simpleMessage("Node quality"),
+    "nodeShare": MessageLookupByLibrary.simpleMessage("Share node"),
+    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Share link"),
+    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
+      "Node configuration is unavailable",
+    ),
+    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
+      "Payload is too long for a QR code; copy the text directly",
+    ),
+    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
+      "This protocol has no standard share URI; showing Clash YAML instead",
+    ),
+    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
+    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Test latency"),
+    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
+      "Node YAML config copied",
+    ),
     "none": MessageLookupByLibrary.simpleMessage("none"),
     "notSelectedTip": MessageLookupByLibrary.simpleMessage(
       "The current proxy group cannot be selected.",
@@ -1376,8 +1423,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "project": MessageLookupByLibrary.simpleMessage("Project"),
     "providers": MessageLookupByLibrary.simpleMessage("Providers"),
     "proxies": MessageLookupByLibrary.simpleMessage("Proxies"),
+    "proxiesBatchPurityCancelled": m56,
+    "proxiesBatchPurityDone": m57,
+    "proxiesBatchPurityEmpty": MessageLookupByLibrary.simpleMessage(
+      "No testable nodes in current group",
+    ),
+    "proxiesBatchPurityProgress": m58,
+    "proxiesBatchPurityTest": MessageLookupByLibrary.simpleMessage(
+      "Purity test",
+    ),
+    "proxiesDelayTesting": MessageLookupByLibrary.simpleMessage(
+      "Testing latency...",
+    ),
     "proxiesEmpty": MessageLookupByLibrary.simpleMessage("Proxies is empty"),
     "proxiesFrequent": MessageLookupByLibrary.simpleMessage("Frequently used"),
+    "proxiesLayoutCard": MessageLookupByLibrary.simpleMessage("Card view"),
+    "proxiesLayoutList": MessageLookupByLibrary.simpleMessage("List view"),
     "proxiesLocateSelected": MessageLookupByLibrary.simpleMessage(
       "Locate current node",
     ),
@@ -1386,6 +1447,24 @@ class MessageLookup extends MessageLookupByLibrary {
       "Provider info",
     ),
     "proxiesRecent": MessageLookupByLibrary.simpleMessage("Recent"),
+    "proxiesSortAsc": MessageLookupByLibrary.simpleMessage("Ascending (ASC)"),
+    "proxiesSortByDelay": MessageLookupByLibrary.simpleMessage(
+      "Sort by latency",
+    ),
+    "proxiesSortByName": MessageLookupByLibrary.simpleMessage("Sort by name"),
+    "proxiesSortByPurity": MessageLookupByLibrary.simpleMessage(
+      "Sort by purity",
+    ),
+    "proxiesSortDefault": MessageLookupByLibrary.simpleMessage("Default order"),
+    "proxiesSortDesc": MessageLookupByLibrary.simpleMessage(
+      "Descending (DESC)",
+    ),
+    "proxiesSortMenuTitle": MessageLookupByLibrary.simpleMessage("Sort by"),
+    "proxiesSortPurity": MessageLookupByLibrary.simpleMessage("Purity"),
+    "proxiesSortPurityShort": MessageLookupByLibrary.simpleMessage("Purity"),
+    "proxiesSortTooltip": MessageLookupByLibrary.simpleMessage(
+      "Left-click: ASC/DESC · Right-click: Sort by",
+    ),
     "proxiesViewAll": MessageLookupByLibrary.simpleMessage("All nodes"),
     "proxiesViewMode": MessageLookupByLibrary.simpleMessage("View"),
     "proxiesViewRegion": MessageLookupByLibrary.simpleMessage(
@@ -1394,7 +1473,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainAddEntry": MessageLookupByLibrary.simpleMessage("+In"),
     "proxyChainAddExit": MessageLookupByLibrary.simpleMessage("+Out"),
     "proxyChainAll": MessageLookupByLibrary.simpleMessage("All"),
-    "proxyChainApplied": m56,
+    "proxyChainApplied": m59,
     "proxyChainApply": MessageLookupByLibrary.simpleMessage("Apply"),
     "proxyChainApplyAndLeave": MessageLookupByLibrary.simpleMessage(
       "Apply & Leave",
@@ -1403,7 +1482,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Available Nodes",
     ),
     "proxyChainDelete": MessageLookupByLibrary.simpleMessage("Delete Chain"),
-    "proxyChainDeleteConfirm": m57,
+    "proxyChainDeleteConfirm": m60,
     "proxyChainDisabledDesc": MessageLookupByLibrary.simpleMessage(
       "Your chain drafts are preserved, but chain groups will not be generated.",
     ),
@@ -1424,8 +1503,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainEntryDropSub": MessageLookupByLibrary.simpleMessage(
       "Multiple nodes form a group with auto failover",
     ),
-    "proxyChainErrBothSides": m58,
-    "proxyChainErrBuiltin": m59,
+    "proxyChainErrBothSides": m61,
+    "proxyChainErrBuiltin": m62,
     "proxyChainErrCycle": MessageLookupByLibrary.simpleMessage(
       "Cycle detected in dialer-proxy path",
     ),
@@ -1435,15 +1514,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainErrEntryEmpty": MessageLookupByLibrary.simpleMessage(
       "Entry is empty: add at least 1 node",
     ),
-    "proxyChainErrExitDialer": m60,
+    "proxyChainErrExitDialer": m63,
     "proxyChainErrExitEmpty": MessageLookupByLibrary.simpleMessage(
       "Exit is empty: add at least 1 node",
     ),
     "proxyChainErrInvalidExitType": MessageLookupByLibrary.simpleMessage(
       "Exit group only supports fallback or select",
     ),
-    "proxyChainErrMissingNode": m61,
-    "proxyChainErrNameConflict": m62,
+    "proxyChainErrMissingNode": m64,
+    "proxyChainErrNameConflict": m65,
     "proxyChainErrProviderStrict": MessageLookupByLibrary.simpleMessage(
       "Provider nodes are not allowed under strict DNS mode",
     ),
@@ -1492,7 +1571,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Rule-matched traffic always uses its assigned chain; selecting a chain here only affects default unmatched traffic.",
     ),
     "proxyChainRename": MessageLookupByLibrary.simpleMessage("Rename Chain"),
-    "proxyChainRuleRefWarning": m63,
+    "proxyChainRuleRefWarning": m66,
     "proxyChainSetCurrent": MessageLookupByLibrary.simpleMessage(
       "Set as current",
     ),
@@ -1506,11 +1585,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "proxyChainUnsavedDesc": MessageLookupByLibrary.simpleMessage(
       "Leaving now will discard your draft changes.",
     ),
-    "proxyChainUnsavedTitle": m64,
+    "proxyChainUnsavedTitle": m67,
     "proxyChainUrlTestParams": MessageLookupByLibrary.simpleMessage(
       "Entry url-test Parameters",
     ),
-    "proxyChainWarnUdpQuic": m65,
+    "proxyChainWarnUdpQuic": m68,
     "proxyChainYamlPreview": MessageLookupByLibrary.simpleMessage(
       "Generated YAML Preview",
     ),
@@ -1756,7 +1835,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "search": MessageLookupByLibrary.simpleMessage("Search"),
     "seconds": MessageLookupByLibrary.simpleMessage("Seconds"),
-    "secondsCount": m66,
+    "secondsCount": m69,
     "sectionMain": MessageLookupByLibrary.simpleMessage("Main"),
     "sectionMonitor": MessageLookupByLibrary.simpleMessage("Monitor"),
     "sectionSystem": MessageLookupByLibrary.simpleMessage("System"),
@@ -1775,7 +1854,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please select sub rule",
     ),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
-    "selectedCountTitle": m67,
+    "selectedCountTitle": m70,
     "serviceRunning": MessageLookupByLibrary.simpleMessage("Service running"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "settingsAboutApp": MessageLookupByLibrary.simpleMessage("About QuanClash"),
@@ -1795,40 +1874,6 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("Apply"),
     "settingsCustomColorReset": MessageLookupByLibrary.simpleMessage("Reset"),
-    "nodeCopyLink": MessageLookupByLibrary.simpleMessage("Copy share link"),
-    "nodeCopyName": MessageLookupByLibrary.simpleMessage("Copy node name"),
-    "nodeCopyYaml": MessageLookupByLibrary.simpleMessage(
-      "Copy node config (YAML)",
-    ),
-    "nodeLinkCopied": MessageLookupByLibrary.simpleMessage("Share link copied"),
-    "nodeNameCopied": MessageLookupByLibrary.simpleMessage("Node name copied"),
-    "nodePasteEmpty": MessageLookupByLibrary.simpleMessage("Clipboard is empty"),
-    "nodePasteImport": MessageLookupByLibrary.simpleMessage(
-      "Paste & import node",
-    ),
-    "nodePasteInvalid": MessageLookupByLibrary.simpleMessage(
-      "No valid node link or Clash YAML config found in clipboard",
-    ),
-    "nodePasteNoProfile": MessageLookupByLibrary.simpleMessage(
-      "No active profile to import into",
-    ),
-    "nodePasteSuccess": MessageLookupByLibrary.simpleMessage("Imported node(s)"),
-    "nodeShare": MessageLookupByLibrary.simpleMessage("Share node"),
-    "nodeShareLink": MessageLookupByLibrary.simpleMessage("Share link"),
-    "nodeShareNotAvailable": MessageLookupByLibrary.simpleMessage(
-      "Node configuration is unavailable",
-    ),
-    "nodeShareQrTooLong": MessageLookupByLibrary.simpleMessage(
-      "Payload is too long for a QR code; copy the text directly",
-    ),
-    "nodeShareUnsupportedUri": MessageLookupByLibrary.simpleMessage(
-      "This protocol has no standard share URI; showing Clash YAML instead",
-    ),
-    "nodeShareYaml": MessageLookupByLibrary.simpleMessage("Clash YAML"),
-    "nodeTestDelay": MessageLookupByLibrary.simpleMessage("Test latency"),
-    "nodeYamlCopied": MessageLookupByLibrary.simpleMessage(
-      "Node YAML config copied",
-    ),
     "settingsDesc": MessageLookupByLibrary.simpleMessage(
       "Appearance, network, core and data",
     ),
@@ -1997,7 +2042,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "urlDesc": MessageLookupByLibrary.simpleMessage(
       "Obtain profile through URL",
     ),
-    "urlTip": m68,
+    "urlTip": m71,
     "useHosts": MessageLookupByLibrary.simpleMessage("Use hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("Use system hosts"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
@@ -2039,7 +2084,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "STUN/TURN routed through active proxy (hides ISP IP while keeping calls working)",
     ),
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
-    "yearsAgo": m69,
+    "yearsAgo": m72,
     "zh_CN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
   };
 }

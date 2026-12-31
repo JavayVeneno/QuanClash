@@ -443,10 +443,8 @@ struct MainShellView: View {
             ProxyChainsView(state: state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .profiles:
-            ScrollView(.vertical, showsIndicators: true) {
-                ProfilesView(state: state)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProfilesView(state: state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .dashboard:
             ScrollView(.vertical, showsIndicators: true) {
                 DashboardView(state: state)

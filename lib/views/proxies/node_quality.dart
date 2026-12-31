@@ -11,20 +11,15 @@ import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+export 'package:quanclash/core/node_quality.dart'
+    show nodeQualityFreshness, isNodeQualityFresh, extractFreshRiskScoreMap;
+
 typedef NodeQualityLoader =
     Future<NodeQualityResult> Function(
       String proxyName, {
       required bool includeRisk,
       String riskApiUrl,
     });
-
-/// 节点质量结果的展示有效期。超过后卡片和仪表盘都视为「未检测」。
-const nodeQualityFreshness = Duration(minutes: 10);
-
-bool isNodeQualityFresh(NodeQualityResult result, {DateTime? now}) {
-  final current = (now ?? DateTime.now()).toUtc();
-  return current.difference(result.sampledAt) <= nodeQualityFreshness;
-}
 
 /// IPPure 风险分的颜色区间：低风险绿、中风险橙、高风险红。
 Color nodeRiskColor(int score) {

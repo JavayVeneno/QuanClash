@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 @Observable
 final class AppState {
     static let appVersion: String = {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.1.2"
     }()
 
     // MARK: - Navigation & Chrome
@@ -139,12 +139,19 @@ final class AppState {
     var selectedGroupName: String = ""
     var proxiesGroupMode: ProxiesGroupMode = .region
     var proxiesLayoutMode: ProxiesLayoutMode = .card
+    var proxiesSortType: ProxiesSortType = .none
+    var proxiesSortAscending: Bool = true
     var proxiesSearchQuery: String = ""
     var nodeDelays: [String: Int] = [:] // >0: ms, 0: testing, -1: timeout/failed
     var nodeRiskScores: [String: Int] = [:]
+    var nodeRiskSampledAt: [String: Date] = [:]
     var recentNodeNames: [String] = []
     var testingGroupName: String? = nil
     var testingPoolDelay: Bool = false
+    var isTestingBatchPurity: Bool = false
+    var purityCompletedCount: Int = 0
+    var purityTotalCount: Int = 0
+    private var batchPurityTask: Task<Void, Never>? = nil
     var locateNodeRequestId: UUID = UUID()
 
     // MARK: - Real Proxy Chains Workbench State
@@ -1092,6 +1099,278 @@ final class AppState {
     func delayTestSingleNode(_ nodeName: String) {
         Task {
             await measureNodeDelay(nodeName)
+        }
+    }
+
+    static let nodeQualityFreshnessSeconds: TimeInterval = 600
+
+    func toggleProxiesViewMode() {
+        proxiesGroupMode = proxiesGroupMode == .region ? .all : .region
+    }
+
+    func toggleProxiesLayoutMode() {
+        proxiesLayoutMode = proxiesLayoutMode == .card ? .list : .card
+    }
+
+    func handleProxiesSortLeftClick() {
+        if proxiesSortType == .none {
+            proxiesSortType = .delay
+            proxiesSortAscending = true
+        } else {
+            proxiesSortAscending.toggle()
+        }
+    }
+
+    func selectProxiesSortType(_ type: ProxiesSortType) {
+        proxiesSortType = type
+    }
+
+    func toggleProxiesSortDirection() {
+        if proxiesSortType == .none {
+            proxiesSortType = .delay
+        }
+        proxiesSortAscending.toggle()
+    }
+
+    func freshRiskScore(for name: String, now: Date = Date()) -> Int? {
+        guard let score = nodeRiskScores[name] else { return nil }
+        if let sampled = nodeRiskSampledAt[name],
+           now.timeIntervalSince(sampled) > Self.nodeQualityFreshnessSeconds {
+            return nil
+        }
+        return score
+    }
+
+    nonisolated static func resolveBatchPurityTargets(
+        memberNames: [String],
+        groupNames: Set<String>,
+        existingScores: [String: Int],
+        existingSampledAt: [String: Date],
+        now: Date = Date(),
+        freshness: TimeInterval = nodeQualityFreshnessSeconds
+    ) -> [String] {
+        var seen = Set<String>()
+        var candidates: [String] = []
+        for name in memberNames {
+            guard !name.isEmpty,
+                  seen.insert(name).inserted,
+                  !ProxyRegionMatcher.isBuiltinPolicy(name),
+                  !groupNames.contains(name),
+                  !ProxyRegionMatcher.isProviderInfoNode(name) else {
+                continue
+            }
+            candidates.append(name)
+        }
+        let pending = candidates.filter { name in
+            guard existingScores[name] != nil else { return true }
+            if let sampled = existingSampledAt[name] {
+                return now.timeIntervalSince(sampled) > freshness
+            }
+            return false
+        }
+        return pending.isEmpty ? candidates : pending
+    }
+
+    func sortedNodes(_ nodes: [ProxyNodeItem], now: Date = Date()) -> [ProxyNodeItem] {
+        Self.sortNodes(
+            nodes,
+            sortType: proxiesSortType,
+            ascending: proxiesSortAscending,
+            delays: nodeDelays,
+            chainDelays: Dictionary(
+                chainsForActiveProfile.compactMap { ch in
+                    estimatedChainDelayMs(for: ch).map { (ch.groupName, $0) }
+                },
+                uniquingKeysWith: { first, _ in first }
+            ),
+            riskScores: nodeRiskScores,
+            riskSampledAt: nodeRiskSampledAt,
+            now: now
+        )
+    }
+
+    nonisolated static func sortNodes(
+        _ nodes: [ProxyNodeItem],
+        sortType: ProxiesSortType,
+        ascending: Bool,
+        delays: [String: Int],
+        chainDelays: [String: Int] = [:],
+        riskScores: [String: Int],
+        riskSampledAt: [String: Date] = [:],
+        now: Date = Date(),
+        freshness: TimeInterval = nodeQualityFreshnessSeconds
+    ) -> [ProxyNodeItem] {
+        guard sortType != .none else { return nodes }
+        let indexed = Array(nodes.enumerated())
+
+        func resolvedDelay(_ node: ProxyNodeItem) -> Int? {
+            if let d = delays[node.name] { return d }
+            if node.isChain { return chainDelays[node.name] }
+            return nil
+        }
+
+        func delayPriority(_ delay: Int?) -> Int {
+            guard let delay else { return 1 }
+            if delay > 0 { return 0 }
+            if delay == 0 { return 1 }
+            return 2
+        }
+
+        func resolvedRisk(_ name: String) -> Int? {
+            guard let score = riskScores[name] else { return nil }
+            if let sampled = riskSampledAt[name],
+               now.timeIntervalSince(sampled) > freshness {
+                return nil
+            }
+            return score
+        }
+
+        return indexed.sorted { lhs, rhs in
+            switch sortType {
+            case .none:
+                return lhs.offset < rhs.offset
+            case .delay:
+                let ld = resolvedDelay(lhs.element)
+                let rd = resolvedDelay(rhs.element)
+                let lp = delayPriority(ld)
+                let rp = delayPriority(rd)
+                if lp != rp { return lp < rp }
+                if lp == 0, let lv = ld, let rv = rd, lv != rv {
+                    return ascending ? lv < rv : lv > rv
+                }
+                return lhs.offset < rhs.offset
+            case .name:
+                let cmp = lhs.element.name.localizedStandardCompare(rhs.element.name)
+                if cmp != .orderedSame {
+                    return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+                }
+                return lhs.offset < rhs.offset
+            case .purity:
+                let lr = resolvedRisk(lhs.element.name)
+                let rr = resolvedRisk(rhs.element.name)
+                if lr != nil && rr == nil { return true }
+                if lr == nil && rr != nil { return false }
+                if let lv = lr, let rv = rr, lv != rv {
+                    return ascending ? lv < rv : lv > rv
+                }
+                return lhs.offset < rhs.offset
+            }
+        }.map(\.element)
+    }
+
+    private nonisolated static func fetchPurityOnly(
+        ipc: CoreIPCClient,
+        proxyName: String
+    ) async throws -> CoreNodeQualityResult? {
+        let req = CoreNodeQualityRequest(proxyName: proxyName, providers: ["ippure"])
+        let raw = try await ipc.invokeJSONString(
+            method: .testNodeQuality,
+            encodable: req,
+            timeoutSeconds: 12.0
+        )
+        guard let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let dataObj = outer["data"],
+              JSONSerialization.isValidJSONObject(dataObj),
+              let dataBytes = try? JSONSerialization.data(withJSONObject: dataObj),
+              let result = try? JSONDecoder().decode(CoreNodeQualityResult.self, from: dataBytes) else {
+            return nil
+        }
+        return result
+    }
+
+    /// Runs purity-only IPPure checks (`providers: ["ippure"]`, no Cloudflare or custom API)
+    /// across the current group with concurrency capped at 2 to match `nodeQualitySlots`.
+    func batchPurityTestCurrentGroup() {
+        if isTestingBatchPurity {
+            batchPurityTask?.cancel()
+            batchPurityTask = nil
+            return
+        }
+        guard coreConnected, coreHasActiveConfig else {
+            showToast("请先启动内核并加载配置后再检测纯净度", isError: true)
+            return
+        }
+        guard let group = currentGroup else {
+            showToast("当前无可用代理组", isError: true)
+            return
+        }
+        let groupNames = Set(proxyGroups.map(\.name))
+        let targets = Self.resolveBatchPurityTargets(
+            memberNames: group.memberNames,
+            groupNames: groupNames,
+            existingScores: nodeRiskScores,
+            existingSampledAt: nodeRiskSampledAt
+        )
+        guard !targets.isEmpty else {
+            showToast("当前分组没有可检测的节点", isError: true)
+            return
+        }
+        isTestingBatchPurity = true
+        purityCompletedCount = 0
+        purityTotalCount = targets.count
+
+        batchPurityTask = Task { [weak self] in
+            guard let self else { return }
+            var completed = 0
+            var succeeded = 0
+            let ipcClient = self.ipc
+
+            await withTaskGroup(of: (String, CoreNodeQualityResult?).self) { taskGroup in
+                var nextIndex = 0
+                let workerCount = min(2, targets.count)
+
+                func enqueueNext() {
+                    guard !Task.isCancelled, nextIndex < targets.count else { return }
+                    let target = targets[nextIndex]
+                    nextIndex += 1
+                    taskGroup.addTask {
+                        do {
+                            var result = try await Self.fetchPurityOnly(ipc: ipcClient, proxyName: target)
+                            if result?.quality?.reason == "busy", !Task.isCancelled {
+                                try? await Task.sleep(nanoseconds: 600_000_000)
+                                if !Task.isCancelled {
+                                    result = try await Self.fetchPurityOnly(ipc: ipcClient, proxyName: target)
+                                }
+                            }
+                            return (target, result)
+                        } catch {
+                            return (target, nil)
+                        }
+                    }
+                }
+
+                for _ in 0..<workerCount {
+                    enqueueNext()
+                }
+
+                for await (name, result) in taskGroup {
+                    completed += 1
+                    self.purityCompletedCount = completed
+                    if let result,
+                       result.quality?.status == "ok",
+                       let score = result.quality?.riskScore {
+                        succeeded += 1
+                        self.nodeRiskScores[name] = score
+                        self.nodeRiskSampledAt[name] = Date()
+                        if let ip = result.quality?.egressIp, !ip.isEmpty {
+                            self.nodeEgressIPs[name] = ip
+                        }
+                        if let res = result.quality?.isResidential {
+                            self.nodeIsResidential[name] = res
+                        }
+                    }
+                    enqueueNext()
+                }
+            }
+
+            let wasCancelled = Task.isCancelled
+            self.isTestingBatchPurity = false
+            self.batchPurityTask = nil
+            if wasCancelled {
+                self.showToast("已取消纯净测试（已评分 \(succeeded)/\(completed)）")
+            } else {
+                self.showToast("纯净测试完成：\(succeeded)/\(targets.count) 个节点获得评分")
+            }
         }
     }
 
@@ -2225,6 +2504,7 @@ final class AppState {
                     }
                     if let score = result.quality?.riskScore {
                         nodeRiskScores[name] = score
+                        nodeRiskSampledAt[name] = Date()
                         let ipTag = nodeEgressIPs[name].map { " · \($0)" } ?? ""
                         showToast("「\(name)」风险指数 \(score)/100\(ipTag)")
                     } else if let ip = nodeEgressIPs[name] {

@@ -278,20 +278,33 @@ void main() {
       const props = ProxiesStyleProps();
       expect(props.type, ProxiesType.tab);
       expect(props.sortType, ProxiesSortType.none);
+      expect(props.sortAscending, isTrue);
       expect(props.layout, ProxiesLayout.standard);
     });
 
     test('round-trip with custom values', () {
       const props = ProxiesStyleProps(
         type: ProxiesType.list,
-        sortType: ProxiesSortType.delay,
+        sortType: ProxiesSortType.purity,
+        sortAscending: false,
       );
       final restored = roundTrip(
         () => props.toJson(),
         ProxiesStyleProps.fromJson,
       );
       expect(restored.type, ProxiesType.list);
+      expect(restored.sortType, ProxiesSortType.purity);
+      expect(restored.sortAscending, isFalse);
+    });
+
+    test('legacy JSON without sortAscending defaults to true', () {
+      final restored = ProxiesStyleProps.fromJson(const {
+        'type': 'list',
+        'sortType': 'delay',
+      });
+      expect(restored.type, ProxiesType.list);
       expect(restored.sortType, ProxiesSortType.delay);
+      expect(restored.sortAscending, isTrue);
     });
   });
 

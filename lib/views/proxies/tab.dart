@@ -68,6 +68,11 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     _keyMap[currentGroupName]?.currentState?.scrollToSelected();
   }
 
+  List<Proxy> get currentGroupProxies {
+    final currentGroupName = getCurrentGroupName();
+    return _keyMap[currentGroupName]?.currentState?.currentProxies ?? const [];
+  }
+
   Future<void> delayTestCurrentGroup() async {
     final currentGroupName = getCurrentGroupName();
     final currentState = _keyMap[currentGroupName]?.currentState;

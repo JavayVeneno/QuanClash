@@ -273,7 +273,118 @@ void main() {
       );
       final names = result[0].all.map((p) => p.name).toList();
       expect(names.indexOf('proxy-b'), lessThan(names.indexOf('proxy-a')));
+      expect(names.last, 'proxy-c');
     });
+
+    test(
+      'ProxiesSortType.delay descending reverses tested nodes while keeping untested and failed last',
+      () {
+        const descGroups = [
+          Group(
+            name: 'proxies',
+            type: GroupType.Selector,
+            all: [
+              Proxy(name: 'failed', type: 'ss'),
+              Proxy(name: 'fast', type: 'ss'),
+              Proxy(name: 'untested', type: 'ss'),
+              Proxy(name: 'slow', type: 'ss'),
+            ],
+          ),
+        ];
+        final descDelayMap = <String, Map<String, int?>>{
+          'http://test.com': {
+            'fast': 40,
+            'slow': 240,
+            'untested': 0,
+            'failed': -1,
+          },
+        };
+        final result = computeSort(
+          groups: descGroups,
+          sortType: ProxiesSortType.delay,
+          sortAscending: false,
+          delayMap: descDelayMap,
+          selectedMap: {},
+          defaultTestUrl: 'http://test.com',
+        );
+        expect(result[0].all.map((p) => p.name).toList(), [
+          'slow',
+          'fast',
+          'untested',
+          'failed',
+        ]);
+      },
+    );
+
+    test('ProxiesSortType.name descending reverses alphabetical order', () {
+      final result = computeSort(
+        groups: groups,
+        sortType: ProxiesSortType.name,
+        sortAscending: false,
+        delayMap: delayMap,
+        selectedMap: {},
+        defaultTestUrl: 'http://test.com',
+      );
+      expect(result[0].all.map((p) => p.name).toList(), [
+        'proxy-c',
+        'proxy-b',
+        'proxy-a',
+      ]);
+    });
+
+    test(
+      'ProxiesSortType.purity sorts by risk score ascending and descending with unscored last',
+      () {
+        const purityGroups = [
+          Group(
+            name: 'proxies',
+            type: GroupType.Selector,
+            all: [
+              Proxy(name: 'unscored-1', type: 'ss'),
+              Proxy(name: 'dirty', type: 'ss'),
+              Proxy(name: 'clean', type: 'ss'),
+              Proxy(name: 'unscored-2', type: 'ss'),
+              Proxy(name: 'medium', type: 'ss'),
+            ],
+          ),
+        ];
+        const scores = {'dirty': 72, 'clean': 12, 'medium': 40};
+
+        final asc = computeSort(
+          groups: purityGroups,
+          sortType: ProxiesSortType.purity,
+          sortAscending: true,
+          riskScoreMap: scores,
+          delayMap: const {},
+          selectedMap: const {},
+          defaultTestUrl: '',
+        );
+        expect(asc[0].all.map((p) => p.name).toList(), [
+          'clean',
+          'medium',
+          'dirty',
+          'unscored-1',
+          'unscored-2',
+        ]);
+
+        final desc = computeSort(
+          groups: purityGroups,
+          sortType: ProxiesSortType.purity,
+          sortAscending: false,
+          riskScoreMap: scores,
+          delayMap: const {},
+          selectedMap: const {},
+          defaultTestUrl: '',
+        );
+        expect(desc[0].all.map((p) => p.name).toList(), [
+          'dirty',
+          'medium',
+          'clean',
+          'unscored-1',
+          'unscored-2',
+        ]);
+      },
+    );
 
     test('preserves group count in result', () {
       final multiGroups = [
