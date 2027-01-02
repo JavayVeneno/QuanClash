@@ -182,6 +182,7 @@ struct PersistedSmartRoutingState: Codable {
 struct SmartRoutingApplyOutput {
     let yaml: String
     let appliedPackId: String
+    let addedGroupNames: [String]
     let resolvedTargetsByGroup: [String: String]
     let usedRemoteRuleSets: Int
     let usedOfflineGeoFallback: Int
@@ -316,23 +317,38 @@ enum SmartRoutingEngine {
         pack: RoutingPack?,
         cachedRuleSetPaths: [String: String] = [:]
     ) -> SmartRoutingApplyOutput {
+        let normalizedBase = baseYAML
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
         guard let pack, pack.id != followSubscriptionRoutingPackId else {
             return SmartRoutingApplyOutput(
-                yaml: baseYAML,
+                yaml: normalizedBase,
                 appliedPackId: followSubscriptionRoutingPackId,
+                addedGroupNames: [],
                 resolvedTargetsByGroup: [:],
                 usedRemoteRuleSets: 0,
                 usedOfflineGeoFallback: 0
             )
         }
 
-        let parsed = ClashConfigParser.parse(yaml: baseYAML)
+        let baseLines = normalizedBase.components(separatedBy: "\n")
+        let groupItemIndent = detectProxyGroupsItemIndent(in: baseLines)
+        let ruleProvidersIndent = detectRuleProvidersChildIndent(in: baseLines)
+        let groupDash = String(repeating: " ", count: groupItemIndent) + "- "
+        let groupField = String(repeating: " ", count: groupItemIndent + 2)
+        let groupMember = String(repeating: " ", count: groupItemIndent + 4) + "- "
+        let rpKeyIndent = String(repeating: " ", count: ruleProvidersIndent)
+        let rpFieldIndent = String(repeating: " ", count: ruleProvidersIndent + 2)
+
+        let parsed = ClashConfigParser.parse(yaml: normalizedBase)
         let topology = SubscriptionTopologyAnalyzer.analyze(parsed: parsed)
         let fallbackTarget = resolveRole(pack.fallbackRole, topology: topology)
         let existingGroupNames = Set(parsed.groups.map(\.name))
         let existingNames = existingGroupNames.union(parsed.nodes.map(\.name))
 
         var newGroupsYAML: [String] = []
+        var addedGroupNameList: [String] = []
         var newRuleProvidersYAML: [String] = []
         var newRules: [String] = pack.bypassLocalLoopback ? localLoopbackBypassRules : []
         var resolvedTargets: [String: String] = [:]
@@ -411,9 +427,17 @@ enum SmartRoutingEngine {
                         }
                         if defaultTarget != "DIRECT" { members.append("DIRECT") }
                         if defaultTarget != "REJECT" { members.append("REJECT") }
-                        let quotedMembers = members.map { yamlQuote($0) }.joined(separator: ", ")
-                        newGroupsYAML.append("  - name: \(yamlQuote(gName))\n    type: select\n    proxies: [\(quotedMembers)]")
+                        var groupLines: [String] = [
+                            "\(groupDash)name: \(yamlQuote(gName))",
+                            "\(groupField)type: select",
+                            "\(groupField)proxies:",
+                        ]
+                        for member in members {
+                            groupLines.append("\(groupMember)\(yamlQuote(member))")
+                        }
+                        newGroupsYAML.append(contentsOf: groupLines)
                         addedGroupNames.insert(gName)
+                        addedGroupNameList.append(gName)
                     }
                     ruleTarget = gName
                 }
@@ -423,15 +447,15 @@ enum SmartRoutingEngine {
                 if allCached {
                     for rs in group.ruleSets {
                         guard let localPath = cachedRuleSetPaths[rs.name] else { continue }
-                        newRuleProvidersYAML.append("""
-                          \(yamlQuote(rs.name)):
-                            type: http
-                            behavior: \(rs.behavior)
-                            format: \(rs.format)
-                            url: \(yamlQuote(rs.url))
-                            path: \(yamlQuote(localPath))
-                            interval: \(rs.interval)
-                        """)
+                        newRuleProvidersYAML.append(contentsOf: [
+                            "\(rpKeyIndent)\(yamlQuote(rs.name)):",
+                            "\(rpFieldIndent)type: http",
+                            "\(rpFieldIndent)behavior: \(rs.behavior)",
+                            "\(rpFieldIndent)format: \(rs.format)",
+                            "\(rpFieldIndent)url: \(yamlQuote(rs.url))",
+                            "\(rpFieldIndent)path: \(yamlQuote(localPath))",
+                            "\(rpFieldIndent)interval: \(rs.interval)",
+                        ])
                         let suffix = rs.behavior == "ipcidr" ? ",no-resolve" : ""
                         newRules.append("RULE-SET,\(rs.name),\(ruleTarget)\(suffix)")
                         usedRemote += 1
@@ -461,7 +485,7 @@ enum SmartRoutingEngine {
         }
 
         let updatedYAML = rewriteYAML(
-            baseYAML: baseYAML,
+            baseYAML: normalizedBase,
             appendProxyGroups: newGroupsYAML,
             appendRuleProviders: newRuleProvidersYAML,
             replaceRules: newRules
@@ -469,10 +493,63 @@ enum SmartRoutingEngine {
         return SmartRoutingApplyOutput(
             yaml: updatedYAML,
             appliedPackId: pack.id,
+            addedGroupNames: addedGroupNameList,
             resolvedTargetsByGroup: resolvedTargets,
             usedRemoteRuleSets: usedRemote,
             usedOfflineGeoFallback: usedGeo
         )
+    }
+
+    private static func leadingSpaces(_ line: String) -> Int {
+        var count = 0
+        for ch in line {
+            if ch == " " {
+                count += 1
+            } else {
+                break
+            }
+        }
+        return count
+    }
+
+    private static func detectProxyGroupsItemIndent(in lines: [String]) -> Int {
+        var inSection = false
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
+            let indent = leadingSpaces(line)
+            if indent == 0 && !trimmed.hasPrefix("-") && trimmed.contains(":") {
+                if inSection { break }
+                if trimmed.hasPrefix("proxy-groups:") {
+                    inSection = true
+                }
+                continue
+            }
+            if inSection && (trimmed == "-" || trimmed.hasPrefix("- ")) {
+                return indent
+            }
+        }
+        return 2
+    }
+
+    private static func detectRuleProvidersChildIndent(in lines: [String]) -> Int {
+        var inSection = false
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
+            let indent = leadingSpaces(line)
+            if indent == 0 && !trimmed.hasPrefix("-") && trimmed.contains(":") {
+                if inSection { break }
+                if trimmed.hasPrefix("rule-providers:") {
+                    inSection = true
+                }
+                continue
+            }
+            if inSection && indent > 0 {
+                return indent
+            }
+        }
+        return 2
     }
 
     private static func yamlQuote(_ value: String) -> String {
@@ -487,6 +564,7 @@ enum SmartRoutingEngine {
         replaceRules: [String]
     ) -> String {
         let lines = baseYAML
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
@@ -513,14 +591,22 @@ enum SmartRoutingEngine {
                 if trimmed.hasPrefix("proxy-groups:") {
                     section = "proxy-groups"
                     sawGroups = true
-                    out.append(line)
+                    if !appendProxyGroups.isEmpty && trimmed.hasSuffix("[]") {
+                        out.append("proxy-groups:")
+                    } else {
+                        out.append(line)
+                    }
                     continue
                 } else if trimmed.hasPrefix("rule-providers:") {
                     section = "rule-providers"
                     sawRuleProviders = true
-                    out.append(line)
+                    if !appendRuleProviders.isEmpty && trimmed.hasSuffix("{}") {
+                        out.append("rule-providers:")
+                    } else {
+                        out.append(line)
+                    }
                     continue
-                } else if trimmed.hasPrefix("rules:") {
+                } else if trimmed.hasPrefix("rules:") || trimmed.hasPrefix("rule:") {
                     section = "rules"
                     sawRules = true
                     out.append("rules:")

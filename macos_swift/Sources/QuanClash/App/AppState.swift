@@ -205,11 +205,13 @@ final class AppState {
     // MARK: - Private Internals
     private var telemetryTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
+    private var activeConfigApplyTask: Task<Void, Never>?
+    private var configApplyGeneration: Int = 0
     private var savedAppFlowRules: [String: SavedAppFlowRule] = [:]
     private var telemetryTick: Int = 0
     private var serviceStartedAt: Date? = nil
     private var isLoadingPreferences: Bool = false
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let telemetryDecoder = JSONDecoder()
     private let telemetryTimeFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -349,8 +351,13 @@ final class AppState {
 
     // MARK: - Init
 
-    init(storage: ProfileStorage = .shared, startBackgroundTasks: Bool = true) {
+    init(
+        storage: ProfileStorage = .shared,
+        startBackgroundTasks: Bool = true,
+        userDefaults: UserDefaults = .standard
+    ) {
         self.storage = storage
+        self.defaults = userDefaults
         loadPreferences()
         loadStoreFromDisk()
         loadSmartRoutingAndMcp()
@@ -452,7 +459,7 @@ final class AppState {
 
     /// Re-parses the active profile's real YAML file and injects enabled ProxyChains into
     /// `proxyGroups` & `allNodesByName`, preserving user's `selectedMap`.
-    func rebuildActiveProfileGraph() {
+    func rebuildActiveProfileGraph(preferSmartRoutingTab: Bool = false) {
         guard let activeIdx = profiles.firstIndex(where: { $0.id == activeProfileId }) else {
             baseNodes = []
             proxyGroups = []
@@ -476,19 +483,45 @@ final class AppState {
         }
 
         profileErrorMessage = nil
-        let parsed = ClashConfigParser.parse(yaml: yaml)
-        let topology = SubscriptionTopologyAnalyzer.analyze(parsed: parsed)
-        discoveredSubscriptionChains = topology.chains
-        if let curDisc = selectedDiscoveredChainId, !topology.chains.contains(where: { $0.id == curDisc }) {
+        let rawParsed = ClashConfigParser.parse(yaml: yaml)
+        let rawTopology = SubscriptionTopologyAnalyzer.analyze(parsed: rawParsed)
+        refreshAutoDiscoveredRoutingPacks()
+
+        let activePack = allRoutingPacks.first(where: { $0.id == activeRoutingPackId })
+        let routed = SmartRoutingEngine.apply(baseYAML: yaml, pack: activePack)
+        let effectiveParsed = (routed.appliedPackId == followSubscriptionRoutingPackId)
+            ? rawParsed
+            : ClashConfigParser.parse(yaml: routed.yaml)
+        let effectiveTopology = SubscriptionTopologyAnalyzer.analyze(parsed: effectiveParsed)
+        discoveredSubscriptionChains = rawTopology.chains.map { ch in
+            let liveDualExitCount = effectiveParsed.rawRules.reduce(into: 0) { count, rawRule in
+                if SubscriptionTopologyAnalyzer.extractRuleTarget(from: rawRule) == ch.entryGroupName {
+                    count += 1
+                }
+            }
+            return DiscoveredSubscriptionChain(
+                id: ch.id,
+                name: ch.name,
+                entryGroupName: ch.entryGroupName,
+                exitGroupName: ch.exitGroupName,
+                entryMemberCount: ch.entryMemberCount,
+                exitMemberCount: ch.exitMemberCount,
+                dialedExitCount: ch.dialedExitCount,
+                exitRequiresDialer: ch.exitRequiresDialer,
+                dualExitRuleCount: liveDualExitCount,
+                matchTarget: effectiveTopology.matchTarget ?? ch.matchTarget
+            )
+        }
+        if let curDisc = selectedDiscoveredChainId, !discoveredSubscriptionChains.contains(where: { $0.id == curDisc }) {
             selectedDiscoveredChainId = nil
         }
-        refreshAutoDiscoveredRoutingPacks()
-        baseNodes = parsed.nodes
-        matchRuleTargetGroupName = parsed.matchRuleTarget
-        dialerProxyGroupNames = Set(parsed.nodes.compactMap { $0.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+
+        baseNodes = rawParsed.nodes
+        matchRuleTargetGroupName = effectiveParsed.matchRuleTarget
+        dialerProxyGroupNames = Set(rawParsed.nodes.compactMap { $0.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
 
         var nodeMap: [String: ProxyNodeItem] = [:]
-        for node in parsed.nodes {
+        for node in rawParsed.nodes {
             nodeMap[node.name] = node
         }
         // Add builtin policies so selector groups referencing DIRECT/REJECT render cleanly
@@ -506,7 +539,16 @@ final class AppState {
             )
         }
 
-        var groups = parsed.groups
+        var groups: [ProxyGroupItem]
+        if !routed.addedGroupNames.isEmpty {
+            let addedSet = Set(routed.addedGroupNames)
+            let byName = Dictionary(uniqueKeysWithValues: effectiveParsed.groups.map { ($0.name, $0) })
+            let smartGroups = routed.addedGroupNames.compactMap { byName[$0] }
+            let baseGroups = effectiveParsed.groups.filter { !addedSet.contains($0.name) }
+            groups = smartGroups + baseGroups
+        } else {
+            groups = effectiveParsed.groups
+        }
         let profileChains = allChains.filter { $0.profileId == profile.id && $0.enabled }
         let validChains = profile.chainsEnabled
             ? profileChains.filter { !$0.entryNodes.isEmpty && !$0.exitNodes.isEmpty }
@@ -667,10 +709,14 @@ final class AppState {
         }
 
         // Update profile's real node/group counts
-        profiles[activeIdx].nodeCount = parsed.nodes.count
+        profiles[activeIdx].nodeCount = rawParsed.nodes.count
         profiles[activeIdx].groupCount = groups.count
 
-        if let savedGroup = profile.currentGroupName, groups.contains(where: { $0.name == savedGroup }) {
+        if preferSmartRoutingTab, let firstSmart = routed.addedGroupNames.first,
+           groups.contains(where: { $0.name == firstSmart }) {
+            selectedGroupName = firstSmart
+            profiles[activeIdx].currentGroupName = firstSmart
+        } else if let savedGroup = profile.currentGroupName, groups.contains(where: { $0.name == savedGroup }) {
             selectedGroupName = savedGroup
         } else if !groups.contains(where: { $0.name == selectedGroupName }) {
             selectedGroupName = groups.first?.name ?? ""
@@ -684,15 +730,25 @@ final class AppState {
             selectedChainId = profileChainList.first?.id
         }
 
-        // Write merged config.yaml for Core (real cloned dialer-proxy entries, no duplicate top-level keys)
-        let mergedYAML = buildMergedYAML(baseYAML: yaml, chains: validChains)
+        // Write merged config.yaml for Core (Smart Routing already applied once; never double-apply!)
+        let mergedYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+            baseYAML: routed.yaml,
+            chains: validChains,
+            mixedPort: mixedPort,
+            outboundMode: outboundMode,
+            enableDefaultDNS: true,
+            dnsSecurityMode: dnsSecurityMode
+        )
         storage.writeActiveCoreConfig(mergedYAML)
         saveStoreToDisk()
 
         if coreConnected {
             let selectedSnapshot = profiles[activeIdx].selectedMap
-            Task {
-                await applyActiveProfileToCore(selectedMap: selectedSnapshot)
+            activeConfigApplyTask?.cancel()
+            configApplyGeneration += 1
+            let generation = configApplyGeneration
+            activeConfigApplyTask = Task {
+                await applyActiveProfileToCore(selectedMap: selectedSnapshot, generation: generation)
             }
         }
     }
@@ -1037,12 +1093,21 @@ final class AppState {
                 if groupName == primarySelectorGroup?.name {
                     return groupName
                 }
-                if outboundMode == .global {
+                if outboundMode == .global && groupName != "GLOBAL" && !dialerProxyGroupNames.contains(groupName) {
                     return nodeName
                 }
                 return nil
             }()
+            let pendingApply = activeConfigApplyTask
+            let selectedSnapshot = activeProfile?.selectedMap ?? [:]
             Task {
+                await pendingApply?.value
+                if !coreHasActiveConfig {
+                    await applyActiveProfileToCore(selectedMap: selectedSnapshot)
+                    guard coreHasActiveConfig else {
+                        return
+                    }
+                }
                 do {
                     let raw = try await ipc.invokeJSONString(
                         method: .changeProxy,
@@ -2042,7 +2107,7 @@ final class AppState {
     /// Synchronously applies the active profile's `config.yaml` via `setupConfig`, checks Go's
     /// returned error string, syncs runtime `updateConfig` (ports/mode/TUN), ensures proxy
     /// listeners are actually started (`startListener`), then syncs AppFlow & live selections.
-    private func applyActiveProfileToCore(selectedMap: [String: String]) async {
+    private func applyActiveProfileToCore(selectedMap: [String: String], generation: Int? = nil) async {
         guard coreConnected else { return }
         storage.installBundledGeoFilesIfNeeded()
         let effectiveMap = effectiveSelectedMapForCore(selectedMap)
@@ -2052,6 +2117,7 @@ final class AppState {
         )
         do {
             let raw = try await ipc.invokeJSONString(method: .setupConfig, encodable: params, timeoutSeconds: 20.0)
+            if let gen = generation, gen != configApplyGeneration { return }
             if let outer = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
                let errMsg = outer["data"] as? String, !errMsg.isEmpty {
                 coreHasActiveConfig = false
@@ -2069,11 +2135,14 @@ final class AppState {
                 )
             }
             _ = await pushCoreUpdateConfigAsync()
+            if let gen = generation, gen != configApplyGeneration { return }
             let started = await startCoreListeners()
+            if let gen = generation, gen != configApplyGeneration { return }
             isServiceRunning = started
             syncAppFlowRulesToCore()
             await syncLiveProxySelectionsFromCore()
         } catch {
+            if let gen = generation, gen != configApplyGeneration { return }
             coreHasActiveConfig = false
             isServiceRunning = false
             let logHint = ipc.latestLogLine()
@@ -3428,6 +3497,17 @@ final class AppState {
         officialRoutingPacks + communityRoutingPacks + customRoutingPacks + autoDiscoveredRoutingPacks
     }
 
+    var activeRoutingPack: RoutingPack? {
+        allRoutingPacks.first(where: { $0.id == activeRoutingPackId })
+    }
+
+    var activeRoutingPackDisplayName: String {
+        if activeRoutingPackId == followSubscriptionRoutingPackId {
+            return "跟随订阅原规则"
+        }
+        return activeRoutingPack?.name ?? activeRoutingPackId
+    }
+
     private func loadSmartRoutingAndMcp() {
         if let manifest = SmartRoutingEngine.loadBundledManifest() {
             officialRoutingPacks = manifest.officialPacks
@@ -3487,7 +3567,7 @@ final class AppState {
         activeRoutingPackId = packId
         smartRoutingError = nil
         persistSmartRouting()
-        rebuildActiveProfileGraph()
+        rebuildActiveProfileGraph(preferSmartRoutingTab: packId != followSubscriptionRoutingPackId)
         let name = packId == followSubscriptionRoutingPackId
             ? "跟随当前订阅原规则"
             : (allRoutingPacks.first(where: { $0.id == packId })?.name ?? packId)

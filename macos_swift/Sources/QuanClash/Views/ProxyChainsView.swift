@@ -1513,6 +1513,19 @@ struct ProxyChainsView: View {
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 10).fill(p.orange.opacity(p.isDark ? 0.16 : 0.10)))
+            } else if state.activeRoutingPackId != followSubscriptionRoutingPackId {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 12))
+                    Text("已由智能路由「\(state.activeRoutingPackDisplayName)」统一接管规则")
+                        .font(.system(size: 12, weight: .medium))
+                    Spacer()
+                }
+                .foregroundStyle(p.green)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(p.green.opacity(p.isDark ? 0.14 : 0.09)))
             }
 
             HStack(spacing: 12) {

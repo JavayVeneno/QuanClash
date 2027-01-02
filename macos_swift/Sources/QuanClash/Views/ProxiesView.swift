@@ -179,6 +179,38 @@ struct ProxiesView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 8)
 
+                if state.activeRoutingPackId != followSubscriptionRoutingPackId {
+                    HStack(spacing: 8) {
+                        Button {
+                            state.currentPage = .routing
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.triangle.branch")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text("智能路由 · \(state.activeRoutingPackDisplayName)")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .opacity(0.65)
+                            }
+                            .foregroundStyle(p.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule()
+                                    .fill(p.accent.opacity(p.isDark ? 0.16 : 0.10))
+                                    .overlay(Capsule().strokeBorder(p.accent.opacity(0.28), lineWidth: 0.6))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .help("点击管理或切换智能路由方案")
+                        Spacer()
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 6)
+                }
+
                 groupTabStrip
                     .padding(.bottom, 6)
 

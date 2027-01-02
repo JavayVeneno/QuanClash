@@ -151,5 +151,284 @@ struct SmartRoutingAndMcpTests {
         #expect((okJSON["result"] as? [String: Any])?["isError"] == nil)
         #expect(wroteMode == "global")
     }
+
+    @Test("Zero-indent, four-space, and bare-dash proxy-groups validate live in Seraph and support native chain changeProxy")
+    func zeroIndentAndSmartRoutingLiveSeraphValidation() async throws {
+        guard let seraphBin = CoreIPCClient.discoverCoreBinary(engine: .seraph) else {
+            return
+        }
+        let manifest = try #require(SmartRoutingEngine.loadBundledManifest())
+        let pure = try #require(manifest.officialPacks.first { $0.id == "quanclash-pure-exit" })
+        let smart = try #require(manifest.officialPacks.first { $0.id == "quanclash-smart" })
+        let loyal = try #require(manifest.communityPacks.first { $0.id == "loyalsoldier-clash-rules" })
+
+        let zeroIndent2Space = """
+        mixed-port: 7890
+        proxies:
+        - name: Relay-01
+          type: vless
+          server: 127.0.0.1
+          port: 18443
+          uuid: 00000000-0000-0000-0000-000000000001
+        - name: Relay-02
+          type: vless
+          server: 127.0.0.1
+          port: 18444
+          uuid: 00000000-0000-0000-0000-000000000002
+        - name: US-Exit-01
+          type: http
+          server: 127.0.0.1
+          port: 18081
+          dialer-proxy: 前置-机场
+        - name: US-Exit-02
+          type: http
+          server: 127.0.0.1
+          port: 18082
+          dialer-proxy: 前置-机场
+        proxy-groups:
+        - name: 前置-机场
+          type: select
+          proxies:
+          - Relay-01
+          - Relay-02
+        - name: 落地-US-ISP
+          type: select
+          proxies:
+          - US-Exit-01
+          - US-Exit-02
+        rules:
+        - DOMAIN-SUFFIX,google.com,前置-机场
+        - MATCH,落地-US-ISP
+        """
+
+        let zeroIndent4Space = """
+        mixed-port: 7890
+        proxies:
+        - name: Node-A
+          type: http
+          server: 127.0.0.1
+          port: 18083
+        - name: Node-B
+          type: http
+          server: 127.0.0.1
+          port: 18084
+        proxy-groups:
+        - name: "选择出口"
+          type: "select"
+          proxies:
+            - DIRECT
+            - "Node-A"
+            - "Node-B"
+        rules:
+          - GEOSITE,CN,DIRECT
+          - "MATCH,选择出口"
+        """
+
+        let bareDash2Space = """
+        mixed-port: 7890
+        proxies:
+          -
+            name: Node-C
+            type: http
+            server: 127.0.0.1
+            port: 18085
+        proxy-groups:
+          -
+            name: '🌐 默认代理'
+            type: select
+            proxies:
+              - Node-C
+              - DIRECT
+        rules:
+          - MATCH,🌐 默认代理
+        """
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("qc-sr-indent-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+        let client = CoreIPCClient()
+        defer { client.stop() }
+        try await client.start(coreBinaryURL: seraphBin, connectTimeoutSeconds: 6.0)
+        _ = try await client.invokeJSONString(
+            method: .initClash,
+            encodable: CoreInitParams(homeDir: tmpDir.path, version: 1)
+        )
+
+        let profileId = UUID()
+        let customChain = ProxyChainModel(
+            profileId: profileId,
+            name: "测试链式1",
+            enabled: true,
+            entryNodes: ["Relay-01"],
+            exitNodes: ["US-Exit-01"]
+        )
+
+        let fixtures: [(String, String, [ProxyChainModel])] = [
+            ("zero2", zeroIndent2Space, [customChain]),
+            ("zero4", zeroIndent4Space, []),
+            ("bare2", bareDash2Space, []),
+        ]
+
+        for (label, baseYAML, chains) in fixtures {
+            for pack in [pure, smart, loyal] {
+                let routed = SmartRoutingEngine.apply(baseYAML: baseYAML, pack: pack)
+                if pack.id == pure.id {
+                    #expect(routed.addedGroupNames.isEmpty)
+                } else {
+                    #expect(!routed.addedGroupNames.isEmpty)
+                }
+                let runtimeYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+                    baseYAML: routed.yaml,
+                    chains: chains,
+                    mixedPort: 0,
+                    outboundMode: .rule,
+                    enableDefaultDNS: true,
+                    dnsSecurityMode: .proxyOnly
+                )
+                let cfgURL = tmpDir.appendingPathComponent("config.yaml")
+                try runtimeYAML.write(to: cfgURL, atomically: true, encoding: .utf8)
+
+                let valRaw = try await client.invoke(method: .validateConfig, data: cfgURL.path)
+                let valObj = try JSONSerialization.jsonObject(with: valRaw) as? [String: Any]
+                let valErr = valObj?["data"] as? String ?? ""
+                #expect(valErr.isEmpty, "validateConfig failed for \(label)+\(pack.id): \(valErr)")
+
+                if label == "zero2" && pack.id == smart.id {
+                    let setupRaw = try await client.invokeJSONString(
+                        method: .setupConfig,
+                        encodable: CoreSetupParams(selectedMap: [:], testURL: ProxyChainYAMLGenerator.defaultTestURL)
+                    )
+                    let setupObj = try JSONSerialization.jsonObject(with: setupRaw) as? [String: Any]
+                    let setupErr = setupObj?["data"] as? String ?? ""
+                    #expect(setupErr.isEmpty, "setupConfig failed: \(setupErr)")
+
+                    let proxiesRaw = try await client.invoke(method: .getProxies)
+                    let proxiesObj = try JSONSerialization.jsonObject(with: proxiesRaw) as? [String: Any]
+                    let proxiesData = (proxiesObj?["data"] as? [String: Any])?["proxies"] as? [String: Any] ?? [:]
+                    #expect(proxiesData["前置-机场"] != nil)
+                    #expect(proxiesData["落地-US-ISP"] != nil)
+                    #expect(proxiesData["🤖 AI 与开发"] != nil)
+
+                    for (g, target) in [
+                        ("前置-机场", "Relay-02"),
+                        ("落地-US-ISP", "US-Exit-02"),
+                        ("🤖 AI 与开发", "前置-机场")
+                    ] {
+                        let chRaw = try await client.invokeJSONString(
+                            method: .changeProxy,
+                            encodable: CoreChangeProxyParams(groupName: g, proxyName: target)
+                        )
+                        let chObj = try JSONSerialization.jsonObject(with: chRaw) as? [String: Any]
+                        let chErr = chObj?["data"] as? String ?? ""
+                        #expect(chErr.isEmpty, "changeProxy(\(g) -> \(target)) failed: \(chErr)")
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    @Test("AppState.activateRoutingPack updates proxyGroups and selectedGroupName immediately")
+    func appStateActivateRoutingPackUpdatesProxyGroups() async throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("qc-sr-appstate-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+        let suiteName = "qc-sr-test-\(UUID().uuidString)"
+        let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { testDefaults.removePersistentDomain(forName: suiteName) }
+        let storage = ProfileStorage(customBaseDirectory: tmpDir)
+        let state = AppState(storage: storage, startBackgroundTasks: false, userDefaults: testDefaults)
+        let yaml = """
+        mixed-port: 7890
+        proxies:
+        - name: Relay-01
+          type: http
+          server: 127.0.0.1
+          port: 18081
+        - name: US-Exit-01
+          type: http
+          server: 127.0.0.1
+          port: 18082
+          dialer-proxy: 前置-机场
+        proxy-groups:
+        - name: 前置-机场
+          type: select
+          proxies:
+          - Relay-01
+        - name: 落地-US-ISP
+          type: select
+          proxies:
+          - US-Exit-01
+        rules:
+        - DOMAIN-SUFFIX,google.com,前置-机场
+        - MATCH,落地-US-ISP
+        """
+        let fixtureURL = tmpDir.appendingPathComponent("test-chained.yaml")
+        try yaml.write(to: fixtureURL, atomically: true, encoding: .utf8)
+        let ok = state.importLocalYAMLFile(from: fixtureURL, customLabel: "test-chained")
+        #expect(ok)
+        #expect(state.discoveredSubscriptionChains.first?.hasDualExitSplit == true)
+
+        state.activateRoutingPack("quanclash-smart")
+        #expect(state.proxyGroups.contains { $0.name == "🤖 AI 与开发" })
+        #expect(state.proxyGroups.contains { $0.name == "前置-机场" })
+        #expect(state.proxyGroups.contains { $0.name == "落地-US-ISP" })
+        #expect(state.selectedGroupName == state.proxyGroups.first?.name)
+        #expect(state.selectedGroupName != "前置-机场")
+        #expect(state.discoveredSubscriptionChains.first?.hasDualExitSplit == false)
+    }
+
+    @Test("All local profiles validate cleanly in Seraph with pure-exit and smart routing packs")
+    func validateRealLocalProfilesInSeraphIfPresent() async throws {
+        guard let seraphBin = CoreIPCClient.discoverCoreBinary(engine: .seraph) else { return }
+        let profilesDir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/QuanClash/profiles", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: profilesDir.path) else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: profilesDir, includingPropertiesForKeys: nil))?
+            .filter { $0.pathExtension == "yaml" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
+        guard !files.isEmpty else { return }
+
+        let manifest = try #require(SmartRoutingEngine.loadBundledManifest())
+        let packs = manifest.officialPacks + manifest.communityPacks
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("qc-sr-real-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+        let client = CoreIPCClient()
+        defer { client.stop() }
+        try await client.start(coreBinaryURL: seraphBin, connectTimeoutSeconds: 6.0)
+        _ = try await client.invokeJSONString(
+            method: .initClash,
+            encodable: CoreInitParams(homeDir: tmpDir.path, version: 1)
+        )
+
+        for file in files {
+            let baseYAML = try String(contentsOf: file, encoding: .utf8)
+            for pack in packs {
+                let routed = SmartRoutingEngine.apply(baseYAML: baseYAML, pack: pack)
+                let runtimeYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+                    baseYAML: routed.yaml,
+                    chains: [],
+                    mixedPort: 0,
+                    outboundMode: .rule,
+                    enableDefaultDNS: true,
+                    dnsSecurityMode: .proxyOnly
+                )
+                let cfgURL = tmpDir.appendingPathComponent("config.yaml")
+                try runtimeYAML.write(to: cfgURL, atomically: true, encoding: .utf8)
+                let valRaw = try await client.invoke(method: .validateConfig, data: cfgURL.path)
+                let valObj = try JSONSerialization.jsonObject(with: valRaw) as? [String: Any]
+                let valErr = valObj?["data"] as? String ?? ""
+                #expect(valErr.isEmpty, "Real profile \(file.lastPathComponent) + \(pack.id) failed: \(valErr)")
+            }
+        }
+    }
 }
 #endif

@@ -110,7 +110,10 @@ proxy-groups:
     try sampleValidClashYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
 
     let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
-    let state = AppState(storage: store, startBackgroundTasks: false)
+    let suiteName = "qc-chain-test-\(UUID().uuidString)"
+    let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { testDefaults.removePersistentDomain(forName: suiteName) }
+    let state = AppState(storage: store, startBackgroundTasks: false, userDefaults: testDefaults)
 
     // 1. Starts genuinely empty (zero hardcoded fake state)
     #expect(state.profiles.isEmpty)
@@ -199,7 +202,10 @@ proxy-groups:
     try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
 
     let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
-    let state = AppState(storage: store, startBackgroundTasks: false)
+    let suiteName = "qc-chain-test-\(UUID().uuidString)"
+    let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { testDefaults.removePersistentDomain(forName: suiteName) }
+    let state = AppState(storage: store, startBackgroundTasks: false, userDefaults: testDefaults)
     state.themeMode = .light
 
     func renderPNG(_ filename: String) throws {
@@ -815,7 +821,10 @@ proxy-groups:
     try leakyYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
 
     let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
-    let state = AppState(storage: store, startBackgroundTasks: false)
+    let suiteName = "qc-chain-test-\(UUID().uuidString)"
+    let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { testDefaults.removePersistentDomain(forName: suiteName) }
+    let state = AppState(storage: store, startBackgroundTasks: false, userDefaults: testDefaults)
     #expect(state.importLocalYAMLFile(from: yamlURL, customLabel: "test"))
     #expect(state.preferredGlobalTarget() == "🌐 默认代理")
     let effectiveMap = state.effectiveSelectedMapForCore(["🌐 默认代理": "台湾A3"])
@@ -1418,7 +1427,10 @@ proxy-groups:
     try ispYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
 
     let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
-    let state = AppState(storage: store, startBackgroundTasks: false)
+    let suiteName = "qc-chain-test-\(UUID().uuidString)"
+    let testDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { testDefaults.removePersistentDomain(forName: suiteName) }
+    let state = AppState(storage: store, startBackgroundTasks: false, userDefaults: testDefaults)
     #expect(state.importLocalYAMLFile(from: yamlURL, customLabel: "虾佬"))
 
     // Even if user was viewing `前置-机场` on Proxies page, MATCH target `落地-US-ISP` must be primary egress
