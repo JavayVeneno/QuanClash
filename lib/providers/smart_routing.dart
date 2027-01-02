@@ -13,14 +13,26 @@ import 'package:quanclash/providers/database.dart';
 
 class SmartRoutingNotifier extends Notifier<SmartRoutingState> {
   bool _initialized = false;
+  bool _disposed = false;
+  Future<void>? _bootstrapFuture;
 
   @override
   SmartRoutingState build() {
+    ref.onDispose(() => _disposed = true);
+    ref.listen(profilesProvider, (prev, next) {
+      unawaited(refreshAutoDiscovered());
+    });
     if (!_initialized) {
       _initialized = true;
-      Future.microtask(_bootstrap);
+      _bootstrapFuture = Future.microtask(_bootstrap);
     }
     return const SmartRoutingState();
+  }
+
+  Future<SmartRoutingState> ensureInitialized() async {
+    _bootstrapFuture ??= _bootstrap();
+    await _bootstrapFuture;
+    return state;
   }
 
   Future<File> _stateFile() async {
@@ -60,9 +72,11 @@ class SmartRoutingNotifier extends Notifier<SmartRoutingState> {
           lastSyncedAt: persisted.lastSyncedAt,
         );
       }
+      if (_disposed) return;
       state = loaded;
       unawaited(refreshAutoDiscovered());
     } catch (e) {
+      if (_disposed) return;
       state = state.copyWith(lastError: '$e');
     }
   }
@@ -104,6 +118,7 @@ class SmartRoutingNotifier extends Notifier<SmartRoutingState> {
         }
       } catch (_) {}
     }
+    if (_disposed) return;
     state = state.copyWith(autoDiscoveredPacks: discovered);
   }
 

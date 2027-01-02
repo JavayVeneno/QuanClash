@@ -11,6 +11,7 @@ import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/plugins/app.dart';
 import 'package:quanclash/plugins/service.dart';
+import 'package:quanclash/providers/mcp.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/providers/smart_routing.dart';
 import 'package:quanclash/state.dart';
@@ -327,7 +328,9 @@ class SetupAction extends _$SetupAction {
     if (scriptContent?.isNotEmpty == true) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
     }
-    final routingState = ref.read(smartRoutingProvider);
+    final routingState = await ref
+        .read(smartRoutingProvider.notifier)
+        .ensureInitialized();
     final activeRoutingPack = routingState.activePack;
     if (activeRoutingPack != null &&
         activeRoutingPack.id != followSubscriptionRoutingPackId) {
@@ -781,6 +784,7 @@ class SystemAction extends _$SystemAction {
         if (needSave) preferences.saveConfig(ref.read(configProvider)),
         if (system.isWindows)
           ref.read(appFlowSessionsProvider.notifier).stopAll(),
+        if (system.isDesktop) ref.read(mcpProvider.notifier).stopServer(),
         if (macOS != null) macOS!.updateDns(true),
         if (proxy != null) proxy!.stopProxy(),
         if (tray != null) tray!.destroy(),

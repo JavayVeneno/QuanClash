@@ -4,7 +4,9 @@ import 'package:quanclash/common/common.dart';
 import 'package:quanclash/core/controller.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
+import 'package:quanclash/providers/mcp.dart';
 import 'package:quanclash/providers/providers.dart';
+import 'package:quanclash/providers/smart_routing.dart';
 import 'package:quanclash/state.dart';
 import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/foundation.dart';
@@ -60,6 +62,10 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
         });
       }
     });
+    if (system.isDesktop) {
+      ref.read(smartRoutingProvider);
+      ref.read(mcpProvider);
+    }
     if (system.isMacOS) {
       ref.listenManual(autoSetSystemDnsStateProvider, (prev, next) async {
         if (prev == next) {

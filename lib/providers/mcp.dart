@@ -50,6 +50,7 @@ class McpRuntimeState {
 class McpNotifier extends Notifier<McpRuntimeState> {
   final QuanClashMcpServer _server = QuanClashMcpServer();
   bool _initialized = false;
+  bool _disposed = false;
 
   @override
   McpRuntimeState build() {
@@ -57,9 +58,11 @@ class McpNotifier extends Notifier<McpRuntimeState> {
       _initialized = true;
       _server.toolHandler = _handleTool;
       _server.onAudit = (_) {
+        if (_disposed) return;
         state = state.copyWith(auditLog: _server.auditLog);
       };
       ref.onDispose(() {
+        _disposed = true;
         unawaited(_server.stop());
       });
       if (system.isDesktop) {
@@ -81,6 +84,7 @@ class McpNotifier extends Notifier<McpRuntimeState> {
         final cfg = McpConfig.fromJson(
           jsonDecode(await file.readAsString()) as Map<String, dynamic>,
         );
+        if (_disposed) return;
         state = state.copyWith(config: cfg);
         if (cfg.enabled) {
           await _startServer(cfg);
@@ -103,13 +107,25 @@ class McpNotifier extends Notifier<McpRuntimeState> {
         token: cfg.token,
         allowWrite: cfg.allowWrite,
       );
+      if (_disposed) {
+        unawaited(_server.stop());
+        return;
+      }
       state = state.copyWith(
         running: true,
         boundPort: bound,
         clearError: true,
       );
     } catch (e) {
+      if (_disposed) return;
       state = state.copyWith(running: false, boundPort: 0, lastError: '$e');
+    }
+  }
+
+  Future<void> stopServer() async {
+    await _server.stop();
+    if (!_disposed) {
+      state = state.copyWith(running: false, boundPort: 0);
     }
   }
 
@@ -120,8 +136,7 @@ class McpNotifier extends Notifier<McpRuntimeState> {
     if (enabled) {
       await _startServer(next);
     } else {
-      await _server.stop();
-      state = state.copyWith(running: false, boundPort: 0);
+      await stopServer();
     }
   }
 
@@ -225,7 +240,9 @@ class McpNotifier extends Notifier<McpRuntimeState> {
         };
 
       case 'quanclash_list_routing_packs':
-        final rs = ref.read(smartRoutingProvider);
+        final rs = await ref
+            .read(smartRoutingProvider.notifier)
+            .ensureInitialized();
         return {
           'activePackId': rs.activePackId,
           'official': [
@@ -345,6 +362,13 @@ class McpNotifier extends Notifier<McpRuntimeState> {
         if (packId.isEmpty) {
           throw const McpToolFailure('packId is required');
         }
+        final rs = await ref
+            .read(smartRoutingProvider.notifier)
+            .ensureInitialized();
+        if (packId != followSubscriptionRoutingPackId &&
+            !rs.allPacks.any((p) => p.id == packId)) {
+          throw McpToolFailure('Unknown routing pack: $packId');
+        }
         await ref.read(smartRoutingProvider.notifier).activatePack(packId);
         ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
         return {'ok': true, 'activePackId': packId};
@@ -354,7 +378,9 @@ class McpNotifier extends Notifier<McpRuntimeState> {
         if (rule.isEmpty || !rule.contains(',')) {
           throw const McpToolFailure('valid rule string is required');
         }
-        final rs = ref.read(smartRoutingProvider);
+        final rs = await ref
+            .read(smartRoutingProvider.notifier)
+            .ensureInitialized();
         final active = rs.activePack;
         final RoutingPack target;
         if (active != null && active.isEditable) {

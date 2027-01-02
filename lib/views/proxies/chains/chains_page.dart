@@ -698,11 +698,15 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
         chains.every((c) => c.id != _selectedChainId)) {
       _selectedChainId = chains.isNotEmpty ? chains.first.id : null;
     }
-    final selectedDiscovered = _selectedDiscoveredChainId == null
-        ? null
-        : discoveredChains
-              .where((c) => c.id == _selectedDiscoveredChainId)
-              .firstOrNull;
+    DiscoveredSubscriptionChain? selectedDiscovered;
+    if (_selectedDiscoveredChainId != null) {
+      for (final c in discoveredChains) {
+        if (c.id == _selectedDiscoveredChainId) {
+          selectedDiscovered = c;
+          break;
+        }
+      }
+    }
 
     final working = _getWorkingChain(chains, _selectedChainId);
     final applied = _getAppliedChain(chains, _selectedChainId);

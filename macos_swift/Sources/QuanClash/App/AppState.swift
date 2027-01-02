@@ -2121,6 +2121,7 @@ final class AppState {
             SystemProxyManager.applySync(enabled: false, port: mixedPort)
             systemProxyEnabled = false
         }
+        mcpServer.stop()
         ipc.stop()
     }
 
