@@ -44,13 +44,30 @@ enum ProxyRegionMatcher {
         ProxyRegionDescriptor(id: "fi", label: "芬兰", flag: "🇫🇮", aliases: ["芬兰", "芬蘭", "finland", "fi", "helsinki"]),
         ProxyRegionDescriptor(id: "pl", label: "波兰", flag: "🇵🇱", aliases: ["波兰", "波蘭", "poland", "pl", "warsaw"]),
         ProxyRegionDescriptor(id: "ua", label: "乌克兰", flag: "🇺🇦", aliases: ["乌克兰", "烏克蘭", "ukraine", "ua", "kyiv"]),
-        ProxyRegionDescriptor(id: "cn", label: "中国", flag: "🇨🇳", aliases: ["中国", "中國", "回国", "回國", "china", "cn", "beijing", "shanghai"])
+        ProxyRegionDescriptor(id: "cn", label: "中国", flag: "🇨🇳", aliases: ["中国", "中國", "回国", "回國", "china", "cn", "beijing", "shanghai"]),
+        ProxyRegionDescriptor(id: "sk", label: "斯洛伐克", flag: "🇸🇰", aliases: ["斯洛伐克", "布拉迪斯拉发", "slovakia", "bratislava", "sk"]),
+        ProxyRegionDescriptor(id: "it", label: "意大利", flag: "🇮🇹", aliases: ["意大利", "米兰", "罗马", "italy", "milan", "rome", "it"]),
+        ProxyRegionDescriptor(id: "es", label: "西班牙", flag: "🇪🇸", aliases: ["西班牙", "马德里", "巴塞罗那", "spain", "madrid", "barcelona", "es"]),
+        ProxyRegionDescriptor(id: "ie", label: "爱尔兰", flag: "🇮🇪", aliases: ["爱尔兰", "都柏林", "ireland", "dublin", "ie"]),
+        ProxyRegionDescriptor(id: "no", label: "挪威", flag: "🇳🇴", aliases: ["挪威", "奥斯陆", "norway", "oslo", "no"]),
+        ProxyRegionDescriptor(id: "dk", label: "丹麦", flag: "🇩🇰", aliases: ["丹麦", "哥本哈根", "denmark", "copenhagen", "dk"]),
+        ProxyRegionDescriptor(id: "be", label: "比利时", flag: "🇧🇪", aliases: ["比利时", "布鲁塞尔", "belgium", "brussels", "be"]),
+        ProxyRegionDescriptor(id: "at", label: "奥地利", flag: "🇦🇹", aliases: ["奥地利", "维也纳", "austria", "vienna", "at"]),
+        ProxyRegionDescriptor(id: "cz", label: "捷克", flag: "🇨🇿", aliases: ["捷克", "布拉格", "czech", "prague", "cz"]),
+        ProxyRegionDescriptor(id: "pt", label: "葡萄牙", flag: "🇵🇹", aliases: ["葡萄牙", "里斯本", "portugal", "lisbon", "pt"]),
+        ProxyRegionDescriptor(id: "mx", label: "墨西哥", flag: "🇲🇽", aliases: ["墨西哥", "mexico", "mx"]),
+        ProxyRegionDescriptor(id: "cl", label: "智利", flag: "🇨🇱", aliases: ["智利", "圣地亚哥", "chile", "santiago", "cl"]),
+        ProxyRegionDescriptor(id: "co", label: "哥伦比亚", flag: "🇨🇴", aliases: ["哥伦比亚", "波哥大", "colombia", "bogota", "co"]),
+        ProxyRegionDescriptor(id: "za", label: "南非", flag: "🇿🇦", aliases: ["南非", "约翰内斯堡", "south africa", "johannesburg", "za"]),
+        ProxyRegionDescriptor(id: "il", label: "以色列", flag: "🇮🇱", aliases: ["以色列", "特拉维夫", "israel", "tel aviv", "il"]),
+        ProxyRegionDescriptor(id: "nz", label: "新西兰", flag: "🇳🇿", aliases: ["新西兰", "奥克兰", "new zealand", "auckland", "nz"])
     ]
 
     private static let providerInfoKeywords: [String] = [
         "官网", "官網", "网址", "網址", "地址", "邮箱", "郵箱", "邮件", "郵件",
-        "剩余流量", "剩餘流量", "套餐到期", "过期时间", "過期時間", "到期",
-        "重置", "续费", "續費", "客服", "公告", "群组", "群組", "tg群", "telegram"
+        "剩余流量", "剩餘流量", "套餐到期", "套餐流量", "过期时间", "過期時間", "到期",
+        "重置", "续费", "續費", "客服", "公告", "群组", "群組", "tg群", "telegram",
+        "第一步", "第二步", "使用说明", "使用說明", "回家节点", "回家節點"
     ]
 
     static func isBuiltinPolicy(_ name: String) -> Bool {

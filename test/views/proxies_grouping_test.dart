@@ -15,12 +15,20 @@ void main() {
       expect(isProviderInfoProxyName('续费地址: 156.238.122.14'), isTrue);
       expect(isProviderInfoProxyName('官网地址: go.chuyun.us 或者 a1.s8ks.org'), isTrue);
       expect(isProviderInfoProxyName('https://example.com/notice'), isTrue);
+      expect(isProviderInfoProxyName('👉第一步·先选前置（挑绿的节点）'), isTrue);
+      expect(isProviderInfoProxyName('👉第二步·再选落地（挑一个IP）'), isTrue);
     });
 
-    test('keeps real nodes and pseudo adapters', () {
+    test('keeps real nodes, static IP exits, chain labels, and pseudo adapters', () {
       expect(isProviderInfoProxyName('香港A2'), isFalse);
       expect(isProviderInfoProxyName('日本A4-原生'), isFalse);
       expect(isProviderInfoProxyName('新加坡-IPV6直连-电信优化'), isFalse);
+      expect(isProviderInfoProxyName('US-静态01🇺🇸「紐約」 1.2.3.4'), isFalse);
+      expect(isProviderInfoProxyName('SK-静态02🇸🇰「布拉迪斯拉发」 1.2.3.4'), isFalse);
+      expect(isProviderInfoProxyName('BR-静态10🇧🇷「里约热内卢」 1.2.3.4'), isFalse);
+      expect(isProviderInfoProxyName('前置-机场'), isFalse);
+      expect(isProviderInfoProxyName('香港-备用01'), isFalse);
+      expect(isProviderInfoProxyName('测试链 · 入口'), isFalse);
       expect(isProviderInfoProxyName('DIRECT'), isFalse);
       expect(isProviderInfoProxyName('REJECT'), isFalse);
     });
@@ -36,6 +44,9 @@ void main() {
       expect(regionOfProxyName('台湾-IPV6直连')?.id, 'tw');
       expect(regionOfProxyName('HKG 01')?.id, 'hk');
       expect(regionOfProxyName('US-01')?.id, 'us');
+      expect(regionOfProxyName('US-静态01🇺🇸「紐約」 1.2.3.4')?.id, 'us');
+      expect(regionOfProxyName('SK-静态02🇸🇰「布拉迪斯拉发」 1.2.3.4')?.id, 'sk');
+      expect(regionOfProxyName('BR-静态10🇧🇷「里约热内卢」 1.2.3.4')?.id, 'br');
     });
 
     test('does not match two-letter codes inside words', () {

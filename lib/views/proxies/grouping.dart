@@ -236,6 +236,102 @@ const _regions = <ProxyRegion>[
     flag: '🇨🇳',
     aliases: ['中国', '中國', '回国', '回國', 'china', 'cn', 'beijing', 'shanghai'],
   ),
+  ProxyRegion(
+    id: 'sk',
+    label: '斯洛伐克',
+    flag: '🇸🇰',
+    aliases: ['斯洛伐克', '布拉迪斯拉发', 'slovakia', 'bratislava', 'sk'],
+  ),
+  ProxyRegion(
+    id: 'it',
+    label: '意大利',
+    flag: '🇮🇹',
+    aliases: ['意大利', '米兰', '罗马', 'italy', 'milan', 'rome', 'it'],
+  ),
+  ProxyRegion(
+    id: 'es',
+    label: '西班牙',
+    flag: '🇪🇸',
+    aliases: ['西班牙', '马德里', '巴塞罗那', 'spain', 'madrid', 'barcelona', 'es'],
+  ),
+  ProxyRegion(
+    id: 'ie',
+    label: '爱尔兰',
+    flag: '🇮🇪',
+    aliases: ['爱尔兰', '都柏林', 'ireland', 'dublin', 'ie'],
+  ),
+  ProxyRegion(
+    id: 'no',
+    label: '挪威',
+    flag: '🇳🇴',
+    aliases: ['挪威', '奥斯陆', 'norway', 'oslo', 'no'],
+  ),
+  ProxyRegion(
+    id: 'dk',
+    label: '丹麦',
+    flag: '🇩🇰',
+    aliases: ['丹麦', '哥本哈根', 'denmark', 'copenhagen', 'dk'],
+  ),
+  ProxyRegion(
+    id: 'be',
+    label: '比利时',
+    flag: '🇧🇪',
+    aliases: ['比利时', '布鲁塞尔', 'belgium', 'brussels', 'be'],
+  ),
+  ProxyRegion(
+    id: 'at',
+    label: '奥地利',
+    flag: '🇦🇹',
+    aliases: ['奥地利', '维也纳', 'austria', 'vienna', 'at'],
+  ),
+  ProxyRegion(
+    id: 'cz',
+    label: '捷克',
+    flag: '🇨🇿',
+    aliases: ['捷克', '布拉格', 'czech', 'prague', 'cz'],
+  ),
+  ProxyRegion(
+    id: 'pt',
+    label: '葡萄牙',
+    flag: '🇵🇹',
+    aliases: ['葡萄牙', '里斯本', 'portugal', 'lisbon', 'pt'],
+  ),
+  ProxyRegion(
+    id: 'mx',
+    label: '墨西哥',
+    flag: '🇲🇽',
+    aliases: ['墨西哥', 'mexico', 'mx'],
+  ),
+  ProxyRegion(
+    id: 'cl',
+    label: '智利',
+    flag: '🇨🇱',
+    aliases: ['智利', '圣地亚哥', 'chile', 'santiago', 'cl'],
+  ),
+  ProxyRegion(
+    id: 'co',
+    label: '哥伦比亚',
+    flag: '🇨🇴',
+    aliases: ['哥伦比亚', '波哥大', 'colombia', 'bogota', 'co'],
+  ),
+  ProxyRegion(
+    id: 'za',
+    label: '南非',
+    flag: '🇿🇦',
+    aliases: ['南非', '约翰内斯堡', 'south africa', 'johannesburg', 'za'],
+  ),
+  ProxyRegion(
+    id: 'il',
+    label: '以色列',
+    flag: '🇮🇱',
+    aliases: ['以色列', '特拉维夫', 'israel', 'tel aviv', 'il'],
+  ),
+  ProxyRegion(
+    id: 'nz',
+    label: '新西兰',
+    flag: '🇳🇿',
+    aliases: ['新西兰', '奥克兰', 'new zealand', 'auckland', 'nz'],
+  ),
 ];
 
 const _providerInfoKeywords = <String>[
@@ -254,9 +350,10 @@ const _providerInfoKeywords = <String>[
   '到期',
   '过期',
   '過期',
-  '剩余',
-  '剩餘',
-  '流量',
+  '剩余流量',
+  '剩餘流量',
+  '套餐流量',
+  '套餐到期',
   '套餐',
   '续费',
   '續費',
@@ -264,20 +361,18 @@ const _providerInfoKeywords = <String>[
   '購買',
   '订阅',
   '訂閱',
-  '更新',
-  '重置',
   '公告',
   '通知',
   '交流群',
   '群组',
   '群組',
-  '机场',
-  '機場',
-  '入口',
-  '备用',
-  '備用',
-  '试用',
-  '試用',
+  'tg群',
+  '第一步',
+  '第二步',
+  '使用说明',
+  '使用說明',
+  '回家节点',
+  '回家節點',
   'website',
   'expire',
   'traffic',
@@ -290,12 +385,15 @@ const _providerInfoKeywords = <String>[
 
 final _flagPattern = RegExp(r'[\u{1F1E6}-\u{1F1FF}]{2}', unicode: true);
 
-final _urlPattern = RegExp(
-  r'https?://|www\.|t\.me/|\.(com|net|org|cn|io|me|us|xyz|top|cc)\b',
+final _explicitUrlPattern = RegExp(
+  r'https?://|www\.|t\.me/',
   caseSensitive: false,
 );
 
-final _ipv4Pattern = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b');
+final _bareDomainPattern = RegExp(
+  r'\.(com|net|org|cn|io|me|us|xyz|top|cc)\b',
+  caseSensitive: false,
+);
 
 final _pseudoNames = <String>{
   'DIRECT',
@@ -312,7 +410,7 @@ bool _isGroupReference(Proxy proxy) {
   );
 }
 
-/// 判断节点名是否更像订阅商附带的公告 / 客服信息，而不是真正的代理节点。
+/// 判断节点名是否更像订阅商附带的公告 / 客服 / 操作指引，而不是真正的代理节点。
 ///
 /// 只是展示层的归类：被归入「供应商信息」的节点仍可正常选择和使用。
 bool isProviderInfoProxyName(String name) {
@@ -327,7 +425,10 @@ bool isProviderInfoProxyName(String name) {
   if (_providerInfoKeywords.any(lower.contains)) {
     return true;
   }
-  if (_urlPattern.hasMatch(lower) || _ipv4Pattern.hasMatch(trimmed)) {
+  if (_explicitUrlPattern.hasMatch(lower)) {
+    return true;
+  }
+  if (_bareDomainPattern.hasMatch(lower) && regionOfProxyName(trimmed) == null) {
     return true;
   }
   return false;
