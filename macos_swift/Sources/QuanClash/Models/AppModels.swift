@@ -9,6 +9,7 @@ enum NavPage: String, CaseIterable, Identifiable, Hashable {
     case dashboard
     case proxies
     case chains
+    case routing
     case profiles
     case connections
     case appflow
@@ -21,6 +22,7 @@ enum NavPage: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: return "仪表盘"
         case .proxies: return "代理"
         case .chains: return "链式代理"
+        case .routing: return "智能路由"
         case .profiles: return "配置"
         case .connections: return "连接"
         case .appflow: return "应用流"
@@ -33,6 +35,7 @@ enum NavPage: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: return "square.grid.2x2"
         case .proxies: return "globe"
         case .chains: return "infinity"
+        case .routing: return "arrow.triangle.branch"
         case .profiles: return "folder"
         case .connections: return "waveform.path.ecg"
         case .appflow: return "point.3.connected.trianglepath.dotted"
@@ -45,9 +48,10 @@ enum NavPage: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: return "⌘1"
         case .proxies: return "⌘2"
         case .chains: return "⌘3"
-        case .profiles: return "⌘4"
-        case .connections: return "⌘5"
-        case .appflow: return "⌘6"
+        case .routing: return "⌘4"
+        case .profiles: return "⌘5"
+        case .connections: return "⌘6"
+        case .appflow: return "⌘7"
         case .settings: return "⌘,"
         }
     }

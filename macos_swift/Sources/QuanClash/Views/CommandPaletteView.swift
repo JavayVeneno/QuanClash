@@ -26,13 +26,16 @@ struct CommandPaletteView: View {
             CommandEntry(title: "代理节点", subtitle: "⌘2 · 切换节点与极速测速", symbol: "globe") {
                 state.currentPage = .proxies
             },
-            CommandEntry(title: "配置订阅（3D 叠卡）", subtitle: "⌘4 · 管理与导入订阅", symbol: "folder") {
+            CommandEntry(title: "智能路由", subtitle: "⌘4 · 官方内置规则、社区高星与自动发现", symbol: "arrow.triangle.branch") {
+                state.currentPage = .routing
+            },
+            CommandEntry(title: "配置订阅（3D 叠卡）", subtitle: "⌘5 · 管理与导入订阅", symbol: "folder") {
                 state.currentPage = .profiles
             },
-            CommandEntry(title: "连接监控", subtitle: "⌘5 · 实时活跃连接与检查器", symbol: "waveform.path.ecg") {
+            CommandEntry(title: "连接监控", subtitle: "⌘6 · 实时活跃连接与检查器", symbol: "waveform.path.ecg") {
                 state.currentPage = .connections
             },
-            CommandEntry(title: "应用流 AppFlow", subtitle: "⌘6 · 按 macOS 应用指定分流出口", symbol: "point.3.connected.trianglepath.dotted") {
+            CommandEntry(title: "应用流 AppFlow", subtitle: "⌘7 · 按 macOS 应用指定分流出口", symbol: "point.3.connected.trianglepath.dotted") {
                 state.currentPage = .appflow
             },
             CommandEntry(title: "设置 → 通用与外观", subtitle: "主题、自定义颜色与启动行为", symbol: "sparkles") {

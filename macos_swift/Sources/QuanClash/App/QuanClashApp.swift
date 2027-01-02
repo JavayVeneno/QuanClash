@@ -34,12 +34,14 @@ struct QuanClashApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("链式代理") { appDelegate.state.currentPage = .chains }
                     .keyboardShortcut("3", modifiers: .command)
-                Button("配置") { appDelegate.state.currentPage = .profiles }
+                Button("智能路由") { appDelegate.state.currentPage = .routing }
                     .keyboardShortcut("4", modifiers: .command)
-                Button("连接") { appDelegate.state.currentPage = .connections }
+                Button("配置") { appDelegate.state.currentPage = .profiles }
                     .keyboardShortcut("5", modifiers: .command)
-                Button("应用流") { appDelegate.state.currentPage = .appflow }
+                Button("连接") { appDelegate.state.currentPage = .connections }
                     .keyboardShortcut("6", modifiers: .command)
+                Button("应用流") { appDelegate.state.currentPage = .appflow }
+                    .keyboardShortcut("7", modifiers: .command)
                 Divider()
                 Button("命令面板") { appDelegate.state.showCommandPalette.toggle() }
                     .keyboardShortcut("k", modifiers: .command)

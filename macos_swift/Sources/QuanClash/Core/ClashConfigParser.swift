@@ -4,15 +4,18 @@ struct ParsedClashConfig {
     let nodes: [ProxyNodeItem]
     let groups: [ProxyGroupItem]
     let matchRuleTarget: String?
+    let rawRules: [String]
 
     init(
         nodes: [ProxyNodeItem],
         groups: [ProxyGroupItem],
-        matchRuleTarget: String? = nil
+        matchRuleTarget: String? = nil,
+        rawRules: [String] = []
     ) {
         self.nodes = nodes
         self.groups = groups
         self.matchRuleTarget = matchRuleTarget
+        self.rawRules = rawRules
     }
 }
 
@@ -28,6 +31,7 @@ enum ClashConfigParser {
         var rawProxies: [[String: String]] = []
         var rawGroups: [(fields: [String: String], proxies: [String])] = []
         var matchRuleTarget: String? = nil
+        var rawRules: [String] = []
 
         enum Section { case none, proxies, proxyGroups, rules }
         var section: Section = .none
@@ -91,6 +95,9 @@ enum ClashConfigParser {
             case .rules:
                 if trimmed.hasPrefix("- ") {
                     let ruleStr = unquote(String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces))
+                    if !ruleStr.isEmpty {
+                        rawRules.append(ruleStr)
+                    }
                     let parts = ruleStr.split(separator: ",", omittingEmptySubsequences: false)
                         .map { $0.trimmingCharacters(in: .whitespaces) }
                     if parts.count >= 2 && parts[0].uppercased() == "MATCH" && !parts[1].isEmpty {
@@ -250,7 +257,8 @@ enum ClashConfigParser {
         return ParsedClashConfig(
             nodes: nodes,
             groups: groups,
-            matchRuleTarget: matchRuleTarget
+            matchRuleTarget: matchRuleTarget,
+            rawRules: rawRules
         )
     }
 

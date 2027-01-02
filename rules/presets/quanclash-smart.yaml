@@ -1,0 +1,55 @@
+# QuanClash 官方智能分流参考模板（Mihomo / Seraph 双内核通用）
+# 角色占位符说明：
+#   @exit_clean -> 链式订阅自动绑定到落地组；普通订阅绑定主代理组
+#   @entry_fast -> 链式订阅自动绑定到前置组；普通订阅绑定主代理组
+#   @proxy      -> 主代理组
+#   @direct     -> DIRECT
+#   @reject     -> REJECT
+
+rules:
+  # 本机回环放行（兼容 Magpie / Ollama / 本地 MCP Server）
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR6,::1/128,DIRECT,no-resolve
+  - DOMAIN,localhost,DIRECT
+
+  # AI 与开发（纯净出口优先）
+  - GEOSITE,category-ai-!cn,@exit_clean
+  - GEOSITE,openai,@exit_clean
+  - GEOSITE,anthropic,@exit_clean
+  - GEOSITE,github,@exit_clean
+  - DOMAIN-SUFFIX,cursor.sh,@exit_clean
+  - DOMAIN-SUFFIX,cursor.com,@exit_clean
+  - DOMAIN-SUFFIX,windsurf.com,@exit_clean
+  - DOMAIN-SUFFIX,openrouter.ai,@exit_clean
+  - DOMAIN-SUFFIX,perplexity.ai,@exit_clean
+
+  # 海外运营与支付（固定单一住宅 IP，防乱跳）
+  - GEOSITE,twitter,@exit_clean
+  - GEOSITE,facebook,@exit_clean
+  - GEOSITE,tiktok,@exit_clean
+  - GEOSITE,paypal,@exit_clean
+  - GEOSITE,stripe,@exit_clean
+
+  # Google 独立规则（如遇住宅 IP 拦截，可在客户端一键切至前置）
+  - GEOSITE,google,@exit_clean
+
+  # 海外影音与大流量（链式订阅默认走前置，节省落地流量）
+  - GEOSITE,youtube,@entry_fast
+  - GEOSITE,netflix,@entry_fast
+  - GEOSITE,disney,@entry_fast
+  - GEOSITE,spotify,@entry_fast
+  - GEOSITE,telegram,@entry_fast
+  - GEOIP,telegram,@entry_fast,no-resolve
+
+  # Apple 服务
+  - GEOSITE,apple-cn,DIRECT
+  - GEOSITE,apple,@proxy
+
+  # 局域网与国内直连
+  - GEOSITE,private,DIRECT
+  - GEOIP,LAN,DIRECT,no-resolve
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT
+
+  # 兜底
+  - MATCH,@exit_clean

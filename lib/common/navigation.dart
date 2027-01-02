@@ -4,6 +4,7 @@ import 'package:quanclash/common/system.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
 import 'package:quanclash/views/proxies/chains/chains_page.dart';
+import 'package:quanclash/views/routing/smart_routing_page.dart';
 import 'package:quanclash/views/views.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,9 @@ import 'package:intl/intl.dart';
 String navigationLabelText(BuildContext context, PageLabel label) {
   if (label == PageLabel.proxyChains) {
     return context.appLocalizations.proxyChainTitle;
+  }
+  if (label == PageLabel.routing) {
+    return '智能路由';
   }
   return Intl.message(label.name);
 }
@@ -43,6 +47,14 @@ class Navigation {
           label: PageLabel.proxyChains,
           builder: (_) =>
               const ProxyChainsPage(key: GlobalObjectKey(PageLabel.proxyChains)),
+          modes: [NavigationItemMode.desktop],
+        ),
+      if (system.isDesktop)
+        NavigationItem(
+          icon: const Icon(QuanXIcons.slidersHorizontal),
+          label: PageLabel.routing,
+          builder: (_) =>
+              const SmartRoutingPage(key: GlobalObjectKey(PageLabel.routing)),
           modes: [NavigationItemMode.desktop],
         ),
       NavigationItem(

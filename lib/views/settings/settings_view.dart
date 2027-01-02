@@ -5,6 +5,7 @@ import 'package:quanclash/common/common.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/manager/window_manager.dart';
 import 'package:quanclash/models/models.dart';
+import 'package:quanclash/providers/mcp.dart';
 import 'package:quanclash/providers/providers.dart';
 import 'package:quanclash/state.dart';
 import 'package:quanclash/views/access.dart';
@@ -17,6 +18,7 @@ import 'package:quanclash/views/settings/settings_subpages.dart';
 import 'package:quanclash/views/settings/spatial_color_picker.dart';
 import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:path/path.dart' show basename, dirname, join;
@@ -1449,6 +1451,7 @@ class _CoreDnsSettingsPage extends ConsumerWidget {
         : null;
     final developerMode = appSetting.developerMode;
     final network = ref.watch(networkSettingProvider);
+    final mcpState = system.isDesktop ? ref.watch(mcpProvider) : null;
     final statusLabel = switch (coreStatus) {
       CoreStatus.connected => l10n.connected,
       CoreStatus.connecting => l10n.connecting,
@@ -1638,7 +1641,7 @@ class _CoreDnsSettingsPage extends ConsumerWidget {
               SettingsRow(
                 title: l10n.developerMode,
                 subtitle: l10n.settingsDesc,
-                showDivider: false,
+                showDivider: system.isDesktop,
                 trailing: SettingsSwitch(
                   value: developerMode,
                   onChanged: (value) {
@@ -1648,6 +1651,64 @@ class _CoreDnsSettingsPage extends ConsumerWidget {
                   },
                 ),
               ),
+              if (system.isDesktop && mcpState != null) ...[
+                SettingsRow(
+                  title: 'MCP 服务（AI Agent 控制面）',
+                  subtitle: mcpState.running
+                      ? '运行中 · http://127.0.0.1:${mcpState.boundPort}/mcp'
+                      : (mcpState.lastError ?? '未启动 · 仅监听本机回环并启用 Bearer Token'),
+                  trailing: SettingsSwitch(
+                    value: mcpState.config.enabled,
+                    onChanged: (value) {
+                      ref.read(mcpProvider.notifier).setEnabled(value);
+                    },
+                  ),
+                ),
+                SettingsRow(
+                  title: '允许 MCP 修改配置',
+                  subtitle: '默认仅只读诊断；开启后允许 AI 切换节点、模式与追加规则',
+                  trailing: SettingsSwitch(
+                    value: mcpState.config.allowWrite,
+                    onChanged: (value) {
+                      ref.read(mcpProvider.notifier).setAllowWrite(value);
+                    },
+                  ),
+                ),
+                SettingsRow(
+                  title: 'MCP 客户端接入配置',
+                  subtitle: '复制 JSON 到 Claude Code / Cursor / Antigravity',
+                  showDivider: false,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SettingsGhostButton(
+                        label: '重置 Token',
+                        onPressed: () {
+                          ref.read(mcpProvider.notifier).regenerateToken();
+                          globalState.showNotifier('已重置 MCP Bearer Token');
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      SettingsGhostButton(
+                        label: '复制配置 JSON',
+                        onPressed: () {
+                          final activePort = mcpState.running
+                              ? mcpState.boundPort
+                              : mcpState.config.port;
+                          Clipboard.setData(
+                            ClipboardData(
+                              text: mcpState.config.clientConfigJson(
+                                activePort: activePort,
+                              ),
+                            ),
+                          );
+                          globalState.showNotifier('已复制 MCP 接入配置 JSON');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

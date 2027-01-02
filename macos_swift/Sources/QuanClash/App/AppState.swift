@@ -160,7 +160,27 @@ final class AppState {
     var allChains: [ProxyChainModel] = []
     var chainDrafts: [UUID: ProxyChainModel] = [:]
     var selectedChainId: UUID? = nil
+    var discoveredSubscriptionChains: [DiscoveredSubscriptionChain] = []
+    var selectedDiscoveredChainId: String? = nil
     var isApplyingChain: Bool = false
+
+    // MARK: - Smart Routing State (Official GitHub + Community High-Star + Auto-Discovery)
+    var activeRoutingPackId: String = followSubscriptionRoutingPackId
+    var officialRoutingPacks: [RoutingPack] = []
+    var communityRoutingPacks: [RoutingPack] = []
+    var customRoutingPacks: [RoutingPack] = []
+    var autoDiscoveredRoutingPacks: [RoutingPack] = []
+    var routingManifestUrls: [String] = []
+    var isSyncingRoutingManifest: Bool = false
+    var smartRoutingError: String? = nil
+
+    // MARK: - Local MCP Server State
+    var mcpConfig: McpConfig = McpConfig.makeDefault()
+    var mcpRunning: Bool = false
+    var mcpBoundPort: Int = 0
+    var mcpLastError: String? = nil
+    var mcpAuditLogs: [McpAuditEntry] = []
+    private let mcpServer = QuanClashMcpServer()
 
     // MARK: - Connections & AppFlow
     var connectionFilter: String = "全部"
@@ -333,6 +353,7 @@ final class AppState {
         self.storage = storage
         loadPreferences()
         loadStoreFromDisk()
+        loadSmartRoutingAndMcp()
         intranetIP = NetworkDiagnostics.intranetIPv4() ?? "未连接局域网"
         memoryMB = NetworkDiagnostics.currentProcessMemoryMB()
 
@@ -341,6 +362,9 @@ final class AppState {
             loadRealMacAppsAsync()
             bootCoreIfAvailable()
             startTelemetryLoop()
+            if mcpConfig.enabled {
+                startMcpServerIfEnabled()
+            }
             if autoCheckUpdate {
                 scheduleSilentUpdateCheck()
             }
@@ -453,6 +477,12 @@ final class AppState {
 
         profileErrorMessage = nil
         let parsed = ClashConfigParser.parse(yaml: yaml)
+        let topology = SubscriptionTopologyAnalyzer.analyze(parsed: parsed)
+        discoveredSubscriptionChains = topology.chains
+        if let curDisc = selectedDiscoveredChainId, !topology.chains.contains(where: { $0.id == curDisc }) {
+            selectedDiscoveredChainId = nil
+        }
+        refreshAutoDiscoveredRoutingPacks()
         baseNodes = parsed.nodes
         matchRuleTargetGroupName = parsed.matchRuleTarget
         dialerProxyGroupNames = Set(parsed.nodes.compactMap { $0.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
@@ -668,8 +698,10 @@ final class AppState {
     }
 
     private func buildMergedYAML(baseYAML: String, chains: [ProxyChainModel]) -> String {
-        ProxyChainYAMLGenerator.prepareRuntimeYAML(
-            baseYAML: baseYAML,
+        let activePack = allRoutingPacks.first(where: { $0.id == activeRoutingPackId })
+        let routed = SmartRoutingEngine.apply(baseYAML: baseYAML, pack: activePack)
+        return ProxyChainYAMLGenerator.prepareRuntimeYAML(
+            baseYAML: routed.yaml,
             chains: chains,
             mixedPort: mixedPort,
             outboundMode: outboundMode,
@@ -3387,5 +3419,394 @@ final class AppState {
             recentNodeNames = savedRecent
         }
         coreBinaryPath = defaults.string(forKey: "qc.coreBinaryPath")
+    }
+
+    // MARK: - Smart Routing Management
+
+    var allRoutingPacks: [RoutingPack] {
+        officialRoutingPacks + communityRoutingPacks + customRoutingPacks + autoDiscoveredRoutingPacks
+    }
+
+    private func loadSmartRoutingAndMcp() {
+        if let manifest = SmartRoutingEngine.loadBundledManifest() {
+            officialRoutingPacks = manifest.officialPacks
+            communityRoutingPacks = manifest.communityPacks
+            routingManifestUrls = manifest.manifestUrls
+        }
+        if let data = defaults.data(forKey: "qc.smartRouting"),
+           let saved = try? JSONDecoder().decode(PersistedSmartRoutingState.self, from: data) {
+            activeRoutingPackId = saved.activePackId
+            customRoutingPacks = saved.customPacks
+        }
+        if let data = defaults.data(forKey: "qc.mcpConfig"),
+           let saved = try? JSONDecoder().decode(McpConfig.self, from: data) {
+            mcpConfig = saved
+        }
+        mcpServer.onAudit = { [weak self] entry in
+            Task { @MainActor in
+                guard let self else { return }
+                self.mcpAuditLogs.insert(entry, at: 0)
+                if self.mcpAuditLogs.count > 100 {
+                    self.mcpAuditLogs.removeLast(self.mcpAuditLogs.count - 100)
+                }
+            }
+        }
+        mcpServer.toolHandler = { [weak self] name, args in
+            guard let self else {
+                return .failure(.init(message: "AppState unavailable", status: "error"))
+            }
+            return self.handleMcpToolCall(name: name, args: args)
+        }
+    }
+
+    private func persistSmartRouting() {
+        let payload = PersistedSmartRoutingState(
+            activePackId: activeRoutingPackId,
+            customPacks: customRoutingPacks,
+            lastSyncedAt: Date()
+        )
+        if let data = try? JSONEncoder().encode(payload) {
+            defaults.set(data, forKey: "qc.smartRouting")
+        }
+    }
+
+    func refreshAutoDiscoveredRoutingPacks() {
+        var found: [RoutingPack] = []
+        for prof in profiles {
+            guard let yaml = storage.readYAML(for: prof) else { continue }
+            let parsed = ClashConfigParser.parse(yaml: yaml)
+            if let pack = SmartRoutingEngine.discoverPack(profileId: prof.id, label: prof.displayName, parsed: parsed) {
+                found.append(pack)
+            }
+        }
+        autoDiscoveredRoutingPacks = found
+    }
+
+    func activateRoutingPack(_ packId: String) {
+        activeRoutingPackId = packId
+        smartRoutingError = nil
+        persistSmartRouting()
+        rebuildActiveProfileGraph()
+        let name = packId == followSubscriptionRoutingPackId
+            ? "跟随当前订阅原规则"
+            : (allRoutingPacks.first(where: { $0.id == packId })?.name ?? packId)
+        showToast("已启用路由方案：\(name)")
+    }
+
+    @discardableResult
+    func forkRoutingPack(_ source: RoutingPack, customName: String? = nil) -> RoutingPack {
+        let forked = SmartRoutingEngine.fork(source, customName: customName)
+        customRoutingPacks.append(forked)
+        persistSmartRouting()
+        return forked
+    }
+
+    func saveCustomRoutingPack(_ pack: RoutingPack) {
+        if let idx = customRoutingPacks.firstIndex(where: { $0.id == pack.id }) {
+            customRoutingPacks[idx] = pack
+        } else {
+            customRoutingPacks.append(pack)
+        }
+        persistSmartRouting()
+        if activeRoutingPackId == pack.id {
+            rebuildActiveProfileGraph()
+        }
+        showToast("已保存：\(pack.name)")
+    }
+
+    func deleteCustomRoutingPack(_ packId: String) {
+        customRoutingPacks.removeAll { $0.id == packId }
+        if activeRoutingPackId == packId {
+            activeRoutingPackId = followSubscriptionRoutingPackId
+            rebuildActiveProfileGraph()
+        }
+        persistSmartRouting()
+    }
+
+    func syncRoutingManifestFromGitHub() async {
+        guard !isSyncingRoutingManifest else { return }
+        isSyncingRoutingManifest = true
+        smartRoutingError = nil
+        defer { isSyncingRoutingManifest = false }
+        for rawURL in routingManifestUrls {
+            guard let url = URL(string: rawURL) else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 12)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            if let (data, resp) = try? await URLSession.shared.data(for: req),
+               let http = resp as? HTTPURLResponse, http.statusCode == 200,
+               let manifest = try? JSONDecoder().decode(RoutingManifest.self, from: data) {
+                officialRoutingPacks = manifest.officialPacks
+                communityRoutingPacks = manifest.communityPacks
+                if !manifest.manifestUrls.isEmpty {
+                    routingManifestUrls = manifest.manifestUrls
+                }
+                refreshAutoDiscoveredRoutingPacks()
+                persistSmartRouting()
+                showToast("已从 GitHub 同步最新规则目录")
+                return
+            }
+        }
+        refreshAutoDiscoveredRoutingPacks()
+        smartRoutingError = "无法连接 GitHub 规则目录，已保留本地离线快照"
+    }
+
+    func addGitHubRoutingPack(name: String, url: String) async {
+        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var rules: [String] = []
+        if let parsedURL = URL(string: trimmed),
+           let (data, resp) = try? await URLSession.shared.data(from: parsedURL),
+           let http = resp as? HTTPURLResponse, http.statusCode == 200,
+           let text = String(data: data, encoding: .utf8) {
+            rules = SmartRoutingEngine.extractRulesFromText(text)
+        }
+        let pack = RoutingPack(
+            id: "gh-\(UUID().uuidString)",
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "GitHub 规则订阅" : name.trimmingCharacters(in: .whitespacesAndNewlines),
+            description: rules.isEmpty ? "外部规则订阅 · 待同步或 Geo 兜底" : "外部规则订阅 · \(rules.count) 条规则",
+            source: .githubUrl,
+            tier: "custom",
+            upstreamUrl: trimmed,
+            bypassLocalLoopback: true,
+            fallbackRole: .autoCleanExit,
+            rawRules: rules
+        )
+        customRoutingPacks.append(pack)
+        persistSmartRouting()
+        showToast("已添加：\(pack.name)")
+    }
+
+    // MARK: - Local MCP Server Management
+
+    private func persistMcpConfig() {
+        if let data = try? JSONEncoder().encode(mcpConfig) {
+            defaults.set(data, forKey: "qc.mcpConfig")
+        }
+    }
+
+    func setMcpEnabled(_ enabled: Bool) {
+        mcpConfig.enabled = enabled
+        persistMcpConfig()
+        if enabled {
+            startMcpServerIfEnabled()
+        } else {
+            mcpServer.stop()
+            mcpRunning = false
+            mcpBoundPort = 0
+            mcpLastError = nil
+        }
+    }
+
+    func setMcpAllowWrite(_ allow: Bool) {
+        mcpConfig.allowWrite = allow
+        persistMcpConfig()
+        mcpServer.updateSecurity(token: mcpConfig.token, allowWrite: allow)
+    }
+
+    func regenerateMcpToken() {
+        mcpConfig.token = McpConfig.generateToken()
+        persistMcpConfig()
+        mcpServer.updateSecurity(token: mcpConfig.token, allowWrite: mcpConfig.allowWrite)
+        showToast("已重置 MCP Bearer Token")
+    }
+
+    func copyMcpClientConfig() {
+        let port = mcpRunning ? mcpBoundPort : mcpConfig.port
+        let json = mcpConfig.clientConfigJSON(activePort: port)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(json, forType: .string)
+        showToast("已复制 MCP 接入配置 JSON")
+    }
+
+    private func startMcpServerIfEnabled() {
+        guard mcpConfig.enabled else { return }
+        do {
+            try mcpServer.start(port: mcpConfig.port, token: mcpConfig.token, allowWrite: mcpConfig.allowWrite)
+            mcpRunning = true
+            mcpBoundPort = mcpServer.boundPort
+            mcpLastError = nil
+        } catch {
+            mcpRunning = false
+            mcpBoundPort = 0
+            mcpLastError = error.localizedDescription
+        }
+    }
+
+    private func handleMcpToolCall(name: String, args: [String: Any]) -> Result<[String: Any], QuanClashMcpServer.McpToolCallError> {
+        switch name {
+        case "quanclash_get_status":
+            return .success([
+                "engine": coreEngine.rawValue,
+                "version": coreVersion,
+                "connected": coreConnected,
+                "mode": outboundMode.rawValue,
+                "mixedPort": mixedPort,
+                "tunEnabled": tunEnabled,
+                "memoryMB": memoryMB,
+                "activeProfileName": activeProfile?.displayName ?? "",
+                "activeRoutingPackId": activeRoutingPackId
+            ])
+
+        case "quanclash_list_proxies":
+            let items: [[String: Any]] = proxyGroups.map { g in
+                let cur = g.now ?? ""
+                return [
+                    "name": g.name,
+                    "type": g.type.rawValue,
+                    "now": cur,
+                    "memberCount": g.memberNames.count,
+                    "delayMs": nodeDelays[cur] ?? -1
+                ]
+            }
+            return .success(["groups": items])
+
+        case "quanclash_list_chains":
+            let autoItems: [[String: Any]] = discoveredSubscriptionChains.map { c in
+                [
+                    "id": c.id,
+                    "name": c.name,
+                    "entryGroup": c.entryGroupName,
+                    "exitGroup": c.exitGroupName,
+                    "entryCount": c.entryMemberCount,
+                    "exitCount": c.exitMemberCount,
+                    "exitRequiresDialer": c.exitRequiresDialer,
+                    "dualExitRuleCount": c.dualExitRuleCount
+                ]
+            }
+            let customItems: [[String: Any]] = chainsForActiveProfile.map { c in
+                [
+                    "id": c.id.uuidString,
+                    "name": c.groupName,
+                    "enabled": c.enabled,
+                    "entryMembers": c.entryNodes,
+                    "exitMembers": c.exitNodes,
+                    "failurePolicy": c.failurePolicy.rawValue
+                ]
+            }
+            return .success([
+                "discoveredSubscriptionChains": autoItems,
+                "customChains": customItems
+            ])
+
+        case "quanclash_list_routing_packs":
+            return .success([
+                "activePackId": activeRoutingPackId,
+                "official": officialRoutingPacks.map { ["id": $0.id, "name": $0.name, "tier": $0.tier] },
+                "community": communityRoutingPacks.map { ["id": $0.id, "name": $0.name, "tier": $0.tier, "repo": $0.repo ?? ""] },
+                "custom": customRoutingPacks.map { ["id": $0.id, "name": $0.name, "source": $0.source.rawValue] },
+                "autoDiscovered": autoDiscoveredRoutingPacks.map {
+                    ["id": $0.id, "name": $0.name, "hasDualExitWarning": $0.hasDualExitWarning, "dualExitCount": $0.dualExitCount]
+                }
+            ])
+
+        case "quanclash_get_diagnostics":
+            let maxSplit = discoveredSubscriptionChains.map(\.dualExitRuleCount).max() ?? 0
+            return .success([
+                "dnsSecurityMode": dnsSecurityMode.rawValue,
+                "dualExitRuleCount": maxSplit,
+                "coreConnected": coreConnected,
+                "coreError": coreErrorMessage ?? ""
+            ])
+
+        case "quanclash_list_connections":
+            let q = ((args["query"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let limit = max(1, min(100, (args["limit"] as? Int) ?? 50))
+            let filtered = connections.filter { c in
+                if q.isEmpty { return true }
+                return c.host.lowercased().contains(q) || c.processName.lowercased().contains(q)
+            }.prefix(limit)
+            return .success([
+                "count": connections.count,
+                "connections": filtered.map {
+                    [
+                        "host": $0.host,
+                        "process": $0.processName,
+                        "protocol": $0.protocolLabel,
+                        "rule": $0.matchedRule,
+                        "egress": $0.egress,
+                        "isChain": $0.isChain
+                    ]
+                }
+            ])
+
+        case "quanclash_test_delay":
+            guard let proxyName = (args["proxyName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !proxyName.isEmpty else {
+                return .failure(.init(message: "proxyName is required", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.delayTestSingleNode(proxyName)
+            }
+            return .success(["proxyName": proxyName, "delayMs": nodeDelays[proxyName] ?? 0, "status": "triggered"])
+
+        case "quanclash_switch_proxy":
+            guard let groupName = (args["groupName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  let proxyName = (args["proxyName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !groupName.isEmpty, !proxyName.isEmpty else {
+                return .failure(.init(message: "groupName and proxyName are required", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.selectProxy(groupName: groupName, nodeName: proxyName)
+            }
+            return .success(["ok": true, "groupName": groupName, "proxyName": proxyName])
+
+        case "quanclash_switch_mode":
+            guard let rawMode = (args["mode"] as? String)?.lowercased(),
+                  let mode = OutboundMode(rawValue: rawMode) else {
+                return .failure(.init(message: "mode must be rule, global, or direct", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.setOutboundMode(mode)
+            }
+            return .success(["ok": true, "mode": rawMode])
+
+        case "quanclash_activate_routing_pack":
+            guard let packId = (args["packId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !packId.isEmpty else {
+                return .failure(.init(message: "packId is required", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.activateRoutingPack(packId)
+            }
+            return .success(["ok": true, "activePackId": packId])
+
+        case "quanclash_add_custom_rule":
+            guard let rule = (args["rule"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rule.isEmpty, rule.contains(",") else {
+                return .failure(.init(message: "valid rule string is required", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if let idx = self.customRoutingPacks.firstIndex(where: { $0.id == self.activeRoutingPackId }) {
+                    self.customRoutingPacks[idx].rawRules.insert(rule, at: 0)
+                    self.persistSmartRouting()
+                    self.rebuildActiveProfileGraph()
+                } else {
+                    let base = self.allRoutingPacks.first(where: { $0.id == self.activeRoutingPackId })
+                        ?? self.officialRoutingPacks.first
+                        ?? RoutingPack(id: "mcp-base", name: "MCP 自定义规则", source: .custom)
+                    var forked = SmartRoutingEngine.fork(base, customName: "\(base.name)（MCP）")
+                    forked.rawRules.insert(rule, at: 0)
+                    self.customRoutingPacks.append(forked)
+                    self.activeRoutingPackId = forked.id
+                    self.persistSmartRouting()
+                    self.rebuildActiveProfileGraph()
+                }
+            }
+            return .success(["ok": true, "rule": rule])
+
+        case "quanclash_switch_core":
+            guard let raw = (args["engine"] as? String)?.lowercased(),
+                  let engine = CoreEngineKind(persistedRawValue: raw) else {
+                return .failure(.init(message: "engine must be mihomo or seraph", status: "error"))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.selectCoreEngine(engine)
+            }
+            return .success(["ok": true, "engine": engine.rawValue])
+
+        default:
+            return .failure(.init(message: "Unknown tool", status: "error"))
+        }
     }
 }

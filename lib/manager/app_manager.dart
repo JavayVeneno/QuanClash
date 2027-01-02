@@ -297,6 +297,7 @@ class _SideNavBarState extends State<_SideNavBar> {
       PageLabel.dashboard ||
           PageLabel.proxies ||
           PageLabel.proxyChains ||
+          PageLabel.routing ||
           PageLabel.profiles => appLocalizations.sectionMain,
       PageLabel.appFlow || PageLabel.tools || PageLabel.settings =>
         appLocalizations.sectionSystem,

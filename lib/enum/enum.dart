@@ -413,6 +413,7 @@ enum PageLabel {
   dashboard,
   proxies,
   proxyChains,
+  routing,
   profiles,
   appFlow,
   tools,

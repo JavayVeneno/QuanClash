@@ -1,0 +1,17 @@
+# QuanClash 纯净统一出口参考模板（防 IP 乱跳）
+# 除本机回环与国内直连外，全部海外流量锁定单一出口。
+
+rules:
+  # 本机回环放行（兼容 Magpie / Ollama / 本地 MCP Server）
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR6,::1/128,DIRECT,no-resolve
+  - DOMAIN,localhost,DIRECT
+
+  # 局域网与国内直连
+  - GEOSITE,private,DIRECT
+  - GEOIP,LAN,DIRECT,no-resolve
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT
+
+  # 全部海外流量统一走单一纯净出口
+  - MATCH,@exit_clean

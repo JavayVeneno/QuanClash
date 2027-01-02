@@ -24,16 +24,26 @@ struct ProxyChainsView: View {
     @State private var pendingSwitchChainId: UUID? = nil
     @State private var showPoolRegionsPopover: Bool = false
     @State private var regionScrollIndex: Int = 0
+    @State private var discoveredExpanded: Bool = true
+    @State private var managedExitSearch: String = ""
 
     private var p: ThemePalette { state.palette }
 
     private var chains: [ProxyChainModel] { state.chainsForActiveProfile }
 
     private var activeChainId: UUID? {
+        if state.selectedDiscoveredChainId != nil {
+            return nil
+        }
         if let id = state.selectedChainId, chains.contains(where: { $0.id == id }) {
             return id
         }
         return chains.first?.id
+    }
+
+    private var selectedDiscoveredChain: DiscoveredSubscriptionChain? {
+        guard let id = state.selectedDiscoveredChainId else { return nil }
+        return state.discoveredSubscriptionChains.first { $0.id == id }
     }
 
     private var workingChain: ProxyChainModel? {
@@ -128,7 +138,9 @@ struct ProxyChainsView: View {
                                     issuesBanner
                                 }
 
-                                if let chain = workingChain {
+                                if let discovered = selectedDiscoveredChain {
+                                    managedNativeChainCanvas(chain: discovered)
+                                } else if let chain = workingChain {
                                     // PART 2: Entry & Exit Orchestration Area
                                     orchestrationCanvas(chain: chain)
                                         .frame(height: 256)
@@ -284,6 +296,65 @@ struct ProxyChainsView: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 4) {
+                    if !state.discoveredSubscriptionChains.isEmpty {
+                        Button {
+                            withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+                                discoveredExpanded.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text("自动发现 · 订阅自带")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(p.ink3)
+                                Text("\(state.discoveredSubscriptionChains.count)")
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(p.ink3)
+                                Spacer()
+                                Image(systemName: discoveredExpanded ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(p.ink3)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                        }
+                        .buttonStyle(.plain)
+
+                        if discoveredExpanded {
+                            ForEach(state.discoveredSubscriptionChains) { dc in
+                                let isSel = state.selectedDiscoveredChainId == dc.id
+                                Button {
+                                    state.selectedDiscoveredChainId = dc.id
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Circle()
+                                                .fill(dc.hasDualExitSplit ? p.orange : p.green)
+                                                .frame(width: 6.5, height: 6.5)
+                                            Text(dc.name)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(p.ink1)
+                                                .lineLimit(1)
+                                            Spacer()
+                                        }
+                                        Text("零克隆纳管 · \(dc.entryMemberCount) → \(dc.exitMemberCount)")
+                                            .font(.system(size: 10.5))
+                                            .foregroundStyle(p.ink3)
+                                            .lineLimit(1)
+                                            .padding(.leading, 12.5)
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(isSel ? p.accent.opacity(p.isDark ? 0.18 : 0.10) : Color.clear)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Rectangle().fill(p.hairline).frame(height: 0.6).padding(.vertical, 4)
+                    }
+
                     ForEach(chains) { item in
                         let w = state.workingChain(for: item.id) ?? item
                         let selected = item.id == activeChainId
@@ -1372,11 +1443,13 @@ struct ProxyChainsView: View {
         if isDirty {
             pendingSwitchChainId = nextId
         } else {
+            state.selectedDiscoveredChainId = nil
             state.selectedChainId = nextId
         }
     }
 
     private func handleCreateNewChain() {
+        state.selectedDiscoveredChainId = nil
         if isDirty, let cur = activeChainId {
             // Keep workflow safe: create directly only if clean, else prompt
             if state.isChainDirty(cur) {
@@ -1395,5 +1468,124 @@ struct ProxyChainsView: View {
                 if flashingTargetKey == key { flashingTargetKey = nil }
             }
         }
+    }
+
+    @ViewBuilder
+    private func managedNativeChainCanvas(chain: DiscoveredSubscriptionChain) -> some View {
+        let entryGroup = state.proxyGroups.first { $0.name == chain.entryGroupName }
+        let exitGroup = state.proxyGroups.first { $0.name == chain.exitGroupName }
+        let entryNow = entryGroup?.now ?? ""
+        let exitNow = exitGroup?.now ?? ""
+        let entryMembers = entryGroup?.memberNames ?? []
+        let allExitMembers = exitGroup?.memberNames ?? []
+        let q = managedExitSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let exitMembers = q.isEmpty ? allExitMembers : allExitMembers.filter { $0.lowercased().contains(q) }
+
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "infinity")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(p.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(chain.name)（订阅自带原生链）")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(p.ink1)
+                    Text("直接复用原订阅 dialer-proxy 拓扑 · 零克隆不重复加载 · 不可直连保护已开启")
+                        .font(.system(size: 12))
+                        .foregroundStyle(p.ink2)
+                }
+                Spacer()
+                if chain.hasDualExitSplit {
+                    Button("去智能路由统一出口") {
+                        state.currentPage = .routing
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(p.cardGradient).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(p.cardBorder, lineWidth: 0.7)))
+
+            if chain.hasDualExitSplit {
+                Text("⚠️ 检测到 \(chain.dualExitRuleCount) 条规则直接指向前置「\(chain.entryGroupName)」，可能导致不同网站出口 IP 不一致。可点击右上角切换到「智能路由 → 纯净统一出口」。")
+                    .font(.system(size: 12))
+                    .foregroundStyle(p.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(p.orange.opacity(p.isDark ? 0.16 : 0.10)))
+            }
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("前置入口 · \(chain.entryGroupName)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(p.ink1)
+                    Text("当前：\(entryNow)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(p.accent)
+                        .lineLimit(1)
+                    List(entryMembers, id: \.self) { name in
+                        Button {
+                            state.selectProxy(groupName: chain.entryGroupName, nodeName: name)
+                        } label: {
+                            HStack {
+                                Image(systemName: name == entryNow ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(name == entryNow ? p.accent : p.ink3)
+                                Text(name).lineLimit(1)
+                                Spacer()
+                                if let d = state.nodeDelays[name], d > 0 {
+                                    Text("\(d)ms").font(.system(size: 11, design: .monospaced)).foregroundStyle(p.ink3)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(p.cardGradient).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(p.cardBorder, lineWidth: 0.7)))
+
+                VStack(spacing: 4) {
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(p.accent)
+                    Text("严禁直连回退")
+                        .font(.system(size: 10))
+                        .foregroundStyle(p.ink3)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("落地出口 · \(chain.exitGroupName)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(p.ink1)
+                    Text("当前：\(exitNow)")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(p.accent)
+                        .lineLimit(1)
+                    TextField("搜索落地节点 / 地区 / IP…", text: $managedExitSearch)
+                        .textFieldStyle(.roundedBorder)
+                    List(exitMembers, id: \.self) { name in
+                        Button {
+                            state.selectProxy(groupName: chain.exitGroupName, nodeName: name)
+                        } label: {
+                            HStack {
+                                Image(systemName: name == exitNow ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(name == exitNow ? p.accent : p.ink3)
+                                Text(name).lineLimit(1)
+                                Spacer()
+                                if let d = state.nodeDelays[name], d > 0 {
+                                    Text("\(d)ms").font(.system(size: 11, design: .monospaced)).foregroundStyle(p.ink3)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(p.cardGradient).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(p.cardBorder, lineWidth: 0.7)))
+            }
+        }
+        .padding(16)
     }
 }

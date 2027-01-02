@@ -137,6 +137,7 @@ struct MainShellView: View {
                     navRow(.dashboard)
                     navRow(.proxies)
                     navRow(.chains)
+                    navRow(.routing)
                     navRow(.profiles)
 
                     sectionHeader("监控")
@@ -441,6 +442,9 @@ struct MainShellView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .chains:
             ProxyChainsView(state: state)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .routing:
+            SmartRoutingView(state: state)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .profiles:
             ProfilesView(state: state)

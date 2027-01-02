@@ -1,0 +1,879 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2027-01-02T00:00:00Z",
+  "repo": "JavayVeneno/QuanClash",
+  "branch": "main",
+  "manifestUrls": [
+    "https://raw.githubusercontent.com/JavayVeneno/QuanClash/main/rules/manifest.json",
+    "https://fastly.jsdelivr.net/gh/JavayVeneno/QuanClash@main/rules/manifest.json"
+  ],
+  "officialPacks": [
+    {
+      "id": "quanclash-smart",
+      "name": "QuanClash 官方智能分流",
+      "description": "官方内置模板（GitHub 热更）。默认放行本地 AI 网关（Magpie / Ollama / MCP）；链式订阅下 AI/运营/支付自动走纯净落地，影音与 Telegram 走高速前置，Google 独立可一键切换。",
+      "source": "official",
+      "tier": "official",
+      "repo": "JavayVeneno/QuanClash",
+      "stars": "内置 · GitHub 热更",
+      "upstreamUrl": "https://raw.githubusercontent.com/JavayVeneno/QuanClash/main/rules/presets/quanclash-smart.yaml",
+      "bypassLocalLoopback": true,
+      "fallbackRole": "autoCleanExit",
+      "groups": [
+        {
+          "id": "ads",
+          "name": "🛡️ 广告拦截",
+          "enabled": false,
+          "defaultRole": "reject",
+          "ruleSets": [
+            {
+              "name": "qc_ads",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ads-all.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,category-ads-all"
+          ]
+        },
+        {
+          "id": "ai",
+          "name": "🤖 AI 与开发",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "qc_ai",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_openai",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/openai.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_anthropic",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/anthropic.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_github",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/github.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [
+            "DOMAIN-SUFFIX,cursor.sh",
+            "DOMAIN-SUFFIX,cursor.com",
+            "DOMAIN-SUFFIX,windsurf.com",
+            "DOMAIN-SUFFIX,openrouter.ai",
+            "DOMAIN-SUFFIX,perplexity.ai"
+          ],
+          "geoFallbackRules": [
+            "GEOSITE,category-ai-!cn",
+            "GEOSITE,openai",
+            "GEOSITE,anthropic",
+            "GEOSITE,github"
+          ]
+        },
+        {
+          "id": "ops",
+          "name": "🌏 海外运营与支付",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "qc_twitter",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/twitter.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_facebook",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/facebook.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_tiktok",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/tiktok.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_paypal",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/paypal.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_stripe",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/stripe.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,twitter",
+            "GEOSITE,facebook",
+            "GEOSITE,tiktok",
+            "GEOSITE,paypal",
+            "GEOSITE,stripe"
+          ]
+        },
+        {
+          "id": "google",
+          "name": "🔍 Google 服务",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "qc_google",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,google"
+          ]
+        },
+        {
+          "id": "media",
+          "name": "🎬 海外影音",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "qc_youtube",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/youtube.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_netflix",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/netflix.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_disney",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/disney.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_spotify",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/spotify.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,youtube",
+            "GEOSITE,netflix",
+            "GEOSITE,disney",
+            "GEOSITE,spotify"
+          ]
+        },
+        {
+          "id": "telegram",
+          "name": "✈️ Telegram",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "qc_telegram",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/telegram.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_telegram_ip",
+              "behavior": "ipcidr",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/telegram.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,telegram",
+            "GEOIP,telegram,no-resolve"
+          ]
+        },
+        {
+          "id": "apple_cn",
+          "name": "🍎 Apple 国内直连",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "qc_apple_cn",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple-cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,apple-cn"
+          ]
+        },
+        {
+          "id": "apple",
+          "name": "🍎 Apple 服务",
+          "enabled": true,
+          "defaultRole": "autoPrimary",
+          "ruleSets": [
+            {
+              "name": "qc_apple",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,apple"
+          ]
+        },
+        {
+          "id": "direct_cn",
+          "name": "🇨🇳 国内与局域网",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "qc_private",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_cn",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_cn_ip",
+              "behavior": "ipcidr",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,private",
+            "GEOIP,LAN,no-resolve",
+            "GEOSITE,cn",
+            "GEOIP,CN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quanclash-pure-exit",
+      "name": "QuanClash 纯净统一出口",
+      "description": "防 IP 乱跳专用：除本机回环与国内直连外，全部海外流量强制锁定到单一出口（链式订阅默认走落地组）。可按需开启 Google 绕过开关应对住宅 IP 拦截。",
+      "source": "official",
+      "tier": "official",
+      "repo": "JavayVeneno/QuanClash",
+      "stars": "内置 · 防 IP 乱跳",
+      "upstreamUrl": "https://raw.githubusercontent.com/JavayVeneno/QuanClash/main/rules/presets/quanclash-pure-exit.yaml",
+      "bypassLocalLoopback": true,
+      "fallbackRole": "autoCleanExit",
+      "groups": [
+        {
+          "id": "google_bypass",
+          "name": "🔍 Google 例外通道",
+          "enabled": false,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "qc_pure_google",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,google"
+          ]
+        },
+        {
+          "id": "direct_cn",
+          "name": "🇨🇳 国内与局域网",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "qc_pure_private",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_pure_cn",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "qc_pure_cn_ip",
+              "behavior": "ipcidr",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,private",
+            "GEOIP,LAN,no-resolve",
+            "GEOSITE,cn",
+            "GEOIP,CN"
+          ]
+        }
+      ]
+    }
+  ],
+  "communityPacks": [
+    {
+      "id": "metacubex-mrs",
+      "name": "MetaCubeX / meta-rules-dat",
+      "description": "Mihomo 官方推荐二进制 .mrs 规则集，体积小、内存低、解析极快，Mihomo 与 Seraph 双内核原生支持。",
+      "source": "community",
+      "tier": "default",
+      "repo": "MetaCubeX/meta-rules-dat",
+      "stars": "2.8k★ · 默认推荐",
+      "upstreamUrl": "https://github.com/MetaCubeX/meta-rules-dat",
+      "bypassLocalLoopback": true,
+      "fallbackRole": "autoCleanExit",
+      "groups": [
+        {
+          "id": "ads",
+          "name": "🛡️ 广告拦截",
+          "enabled": false,
+          "defaultRole": "reject",
+          "ruleSets": [
+            {
+              "name": "mc_ads",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ads-all.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,category-ads-all"
+          ]
+        },
+        {
+          "id": "ai",
+          "name": "🤖 AI 服务",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "mc_ai",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,category-ai-!cn"
+          ]
+        },
+        {
+          "id": "google",
+          "name": "🔍 Google",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "mc_google",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,google"
+          ]
+        },
+        {
+          "id": "youtube",
+          "name": "🎬 YouTube",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "mc_youtube",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/youtube.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,youtube"
+          ]
+        },
+        {
+          "id": "telegram",
+          "name": "✈️ Telegram",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "mc_telegram",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/telegram.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,telegram",
+            "GEOIP,telegram,no-resolve"
+          ]
+        },
+        {
+          "id": "apple_cn",
+          "name": "🍎 Apple 国内",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "mc_apple_cn",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple-cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,apple-cn"
+          ]
+        },
+        {
+          "id": "direct_cn",
+          "name": "🇨🇳 国内与局域网",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "mc_private",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "mc_cn",
+              "behavior": "domain",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs",
+              "interval": 86400
+            },
+            {
+              "name": "mc_cn_ip",
+              "behavior": "ipcidr",
+              "format": "mrs",
+              "url": "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,private",
+            "GEOIP,LAN,no-resolve",
+            "GEOSITE,cn",
+            "GEOIP,CN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blackmatrix7-ios",
+      "name": "blackmatrix7 / ios_rule_script",
+      "description": "全网星数最高、分类最精细的流媒体/AI/海外应用规则库（Classical YAML 格式，附离线 Geo 兜底）。",
+      "source": "community",
+      "tier": "runner_up",
+      "repo": "blackmatrix7/ios_rule_script",
+      "stars": "28.8k★",
+      "upstreamUrl": "https://github.com/blackmatrix7/ios_rule_script",
+      "bypassLocalLoopback": true,
+      "fallbackRole": "autoCleanExit",
+      "groups": [
+        {
+          "id": "ads",
+          "name": "🛡️ 广告拦截",
+          "enabled": false,
+          "defaultRole": "reject",
+          "ruleSets": [
+            {
+              "name": "bm7_ads",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Advertising/Advertising.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,category-ads-all"
+          ]
+        },
+        {
+          "id": "ai",
+          "name": "🤖 AI 服务",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "bm7_openai",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/OpenAI/OpenAI.yaml",
+              "interval": 86400
+            },
+            {
+              "name": "bm7_claude",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Claude/Claude.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,openai",
+            "GEOSITE,anthropic",
+            "GEOSITE,category-ai-!cn"
+          ]
+        },
+        {
+          "id": "google",
+          "name": "🔍 Google",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "bm7_google",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Google/Google.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,google"
+          ]
+        },
+        {
+          "id": "media",
+          "name": "🎬 影音流媒体",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "bm7_youtube",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/YouTube/YouTube.yaml",
+              "interval": 86400
+            },
+            {
+              "name": "bm7_netflix",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Netflix/Netflix.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,youtube",
+            "GEOSITE,netflix"
+          ]
+        },
+        {
+          "id": "telegram",
+          "name": "✈️ Telegram",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "bm7_telegram",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Telegram/Telegram.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,telegram",
+            "GEOIP,telegram,no-resolve"
+          ]
+        },
+        {
+          "id": "apple",
+          "name": "🍎 Apple 服务",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "bm7_apple",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Apple/Apple.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,apple-cn"
+          ]
+        },
+        {
+          "id": "direct_cn",
+          "name": "🇨🇳 国内与局域网",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "bm7_china",
+              "behavior": "classical",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/ChinaMax/ChinaMax.yaml",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,private",
+            "GEOIP,LAN,no-resolve",
+            "GEOSITE,cn",
+            "GEOIP,CN"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loyalsoldier-clash-rules",
+      "name": "Loyalsoldier / clash-rules",
+      "description": "极简经典黑白名单规则集（原生 Clash rule-providers 格式，日更稳定，干净克制）。",
+      "source": "community",
+      "tier": "runner_up",
+      "repo": "Loyalsoldier/clash-rules",
+      "stars": "2.2k★ / 29k★",
+      "upstreamUrl": "https://github.com/Loyalsoldier/clash-rules",
+      "bypassLocalLoopback": true,
+      "fallbackRole": "autoCleanExit",
+      "groups": [
+        {
+          "id": "reject",
+          "name": "🛡️ 广告拦截",
+          "enabled": false,
+          "defaultRole": "reject",
+          "ruleSets": [
+            {
+              "name": "ls_reject",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/reject.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,category-ads-all"
+          ]
+        },
+        {
+          "id": "google",
+          "name": "🔍 Google",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "ls_google",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/google.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,google"
+          ]
+        },
+        {
+          "id": "apple",
+          "name": "🍎 Apple / iCloud",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "ls_icloud",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/icloud.txt",
+              "interval": 86400
+            },
+            {
+              "name": "ls_apple",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/apple.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,apple-cn"
+          ]
+        },
+        {
+          "id": "proxy",
+          "name": "🌐 代理域名 (GFW / Proxy)",
+          "enabled": true,
+          "defaultRole": "autoCleanExit",
+          "ruleSets": [
+            {
+              "name": "ls_proxy",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt",
+              "interval": 86400
+            },
+            {
+              "name": "ls_gfw",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,geolocation-!cn"
+          ]
+        },
+        {
+          "id": "telegram",
+          "name": "✈️ Telegram",
+          "enabled": true,
+          "defaultRole": "autoFastEntry",
+          "ruleSets": [
+            {
+              "name": "ls_telegramcidr",
+              "behavior": "ipcidr",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,telegram",
+            "GEOIP,telegram,no-resolve"
+          ]
+        },
+        {
+          "id": "direct_cn",
+          "name": "🇨🇳 国内与局域网",
+          "enabled": true,
+          "defaultRole": "direct",
+          "ruleSets": [
+            {
+              "name": "ls_private",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt",
+              "interval": 86400
+            },
+            {
+              "name": "ls_direct",
+              "behavior": "domain",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt",
+              "interval": 86400
+            },
+            {
+              "name": "ls_lancidr",
+              "behavior": "ipcidr",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt",
+              "interval": 86400
+            },
+            {
+              "name": "ls_cncidr",
+              "behavior": "ipcidr",
+              "format": "yaml",
+              "url": "https://fastly.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/cncidr.txt",
+              "interval": 86400
+            }
+          ],
+          "inlineRules": [],
+          "geoFallbackRules": [
+            "GEOSITE,private",
+            "GEOIP,LAN,no-resolve",
+            "GEOSITE,cn",
+            "GEOIP,CN"
+          ]
+        }
+      ]
+    }
+  ]
+}

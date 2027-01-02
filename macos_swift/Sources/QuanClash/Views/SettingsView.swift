@@ -799,6 +799,78 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 15)
+
+                rowDivider
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 8) {
+                                Text("MCP 服务（AI Agent 控制面）")
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(p.ink1)
+                                Text(state.mcpRunning ? "运行中" : "未启动")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(state.mcpRunning ? p.green : p.ink3)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill((state.mcpRunning ? p.green : p.ink3).opacity(p.isDark ? 0.18 : 0.10)))
+                            }
+                            Text(
+                                state.mcpRunning
+                                    ? "http://127.0.0.1:\(state.mcpBoundPort)/mcp · Bearer Token 鉴权"
+                                    : (state.mcpLastError ?? "仅监听本机回环，供 Claude Code / Cursor / Antigravity 接入")
+                            )
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(p.ink3)
+                            .lineLimit(1)
+                        }
+                        Spacer()
+                        MachinedSwitch(
+                            isOn: Binding(
+                                get: { state.mcpConfig.enabled },
+                                set: { state.setMcpEnabled($0) }
+                            )
+                        ) { state.setMcpEnabled($0) }
+                    }
+
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("允许 MCP 修改配置")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(p.ink1)
+                            Text("默认仅只读诊断；开启后允许切换节点、模式与追加规则")
+                                .font(.system(size: 11))
+                                .foregroundStyle(p.ink3)
+                        }
+                        Spacer()
+                        MachinedSwitch(
+                            isOn: Binding(
+                                get: { state.mcpConfig.allowWrite },
+                                set: { state.setMcpAllowWrite($0) }
+                            )
+                        ) { state.setMcpAllowWrite($0) }
+                        .scaleEffect(0.88)
+
+                        Button("重置 Token") { state.regenerateMcpToken() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(p.ink2)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.wellBackground))
+
+                        Button("复制配置 JSON") { state.copyMcpClientConfig() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(p.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.accent.opacity(p.isDark ? 0.18 : 0.10)))
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 15)
             }
 
         case .sync:

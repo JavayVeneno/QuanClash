@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:quanclash/common/common.dart';
 import 'package:quanclash/common/dns_config.dart';
 import 'package:quanclash/common/dns_proxy_target.dart';
+import 'package:quanclash/common/smart_routing.dart';
 import 'package:quanclash/core/core.dart';
 import 'package:quanclash/database/database.dart';
 import 'package:quanclash/enum/enum.dart';
@@ -11,6 +12,7 @@ import 'package:quanclash/models/models.dart';
 import 'package:quanclash/plugins/app.dart';
 import 'package:quanclash/plugins/service.dart';
 import 'package:quanclash/providers/providers.dart';
+import 'package:quanclash/providers/smart_routing.dart';
 import 'package:quanclash/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -324,6 +326,20 @@ class SetupAction extends _$SetupAction {
     Map<String, dynamic> rawConfig = configMap;
     if (scriptContent?.isNotEmpty == true) {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
+    }
+    final routingState = ref.read(smartRoutingProvider);
+    final activeRoutingPack = routingState.activePack;
+    if (activeRoutingPack != null &&
+        activeRoutingPack.id != followSubscriptionRoutingPackId) {
+      final cachedRuleSets = await ref
+          .read(smartRoutingProvider.notifier)
+          .resolveCachedRuleSetPaths(activeRoutingPack);
+      final routingResult = applySmartRouting(
+        rawConfig,
+        activeRoutingPack,
+        cachedRuleSetPaths: cachedRuleSets,
+      );
+      rawConfig = routingResult.config;
     }
     if (setupState.chainsEnabled && setupState.proxyChains.isNotEmpty) {
       final strictDns =

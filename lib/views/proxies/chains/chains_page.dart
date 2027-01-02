@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/common/subscription_chain.dart';
 import 'package:quanclash/core/controller.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
@@ -50,6 +51,9 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
   Map<String, dynamic> _rawConfig = const {};
   bool _loadingConfig = true;
   int? _selectedChainId;
+  String? _selectedDiscoveredChainId;
+  bool _discoveredExpanded = true;
+  String _managedExitSearch = '';
   final Map<int, ProxyChain> _drafts = {};
   String _selectedRegionId = 'all';
   _NodePoolSort _sort = _NodePoolSort.delay;
@@ -77,6 +81,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
           }
           setState(() {
             _selectedChainId = null;
+            _selectedDiscoveredChainId = null;
             _drafts.clear();
             _loadingConfig = next != null;
             if (next == null) {
@@ -185,9 +190,10 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
   }
 
   Future<void> _selectChain(List<ProxyChain> chains, int id) async {
-    if (id == _selectedChainId) return;
+    if (id == _selectedChainId && _selectedDiscoveredChainId == null) return;
     if (!await _guardUnsaved(chains)) return;
     setState(() {
+      _selectedDiscoveredChainId = null;
       _selectedChainId = id;
     });
   }
@@ -674,12 +680,29 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
     final quanX = context.quanX;
     final l10n = context.appLocalizations;
 
-    if (_selectedChainId == null && chains.isNotEmpty) {
+    final topology = analyzeSubscriptionTopology(_rawConfig);
+    final discoveredChains = topology.chains;
+    if (_selectedDiscoveredChainId != null &&
+        discoveredChains.every((c) => c.id != _selectedDiscoveredChainId)) {
+      _selectedDiscoveredChainId = null;
+    }
+    if (_selectedChainId == null &&
+        _selectedDiscoveredChainId == null &&
+        chains.isNotEmpty) {
       _selectedChainId = chains.first.id;
+    } else if (_selectedChainId == null &&
+        _selectedDiscoveredChainId == null &&
+        discoveredChains.isNotEmpty) {
+      _selectedDiscoveredChainId = discoveredChains.first.id;
     } else if (_selectedChainId != null &&
         chains.every((c) => c.id != _selectedChainId)) {
       _selectedChainId = chains.isNotEmpty ? chains.first.id : null;
     }
+    final selectedDiscovered = _selectedDiscoveredChainId == null
+        ? null
+        : discoveredChains
+              .where((c) => c.id == _selectedDiscoveredChainId)
+              .firstOrNull;
 
     final working = _getWorkingChain(chains, _selectedChainId);
     final applied = _getAppliedChain(chains, _selectedChainId);
@@ -717,6 +740,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                 context,
                 profile: profile,
                 chains: chains,
+                discoveredChains: discoveredChains,
                 chainsEnabled: chainsEnabled,
               ),
               Expanded(
@@ -742,6 +766,12 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                                 child: _loadingConfig
                                     ? const Center(
                                         child: CircularProgressIndicator(),
+                                      )
+                                    : selectedDiscovered != null
+                                    ? _buildManagedNativeChainView(
+                                        context,
+                                        selectedDiscovered,
+                                        liveGroups,
                                       )
                                     : working == null
                                     ? _buildEmptyState(
@@ -910,6 +940,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
     BuildContext context, {
     required Profile? profile,
     required List<ProxyChain> chains,
+    required List<DiscoveredSubscriptionChain> discoveredChains,
     required bool chainsEnabled,
   }) {
     final quanX = context.quanX;
@@ -991,14 +1022,130 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
             ),
           ),
           Expanded(
-            child: ListView.separated(
+            child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              itemCount: chains.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 3),
-              itemBuilder: (context, index) {
+              children: [
+                if (discoveredChains.isNotEmpty) ...[
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(
+                      () => _discoveredExpanded = !_discoveredExpanded,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '自动发现 · 订阅自带',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: quanX.textTertiary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${discoveredChains.length}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: quanX.textTertiary,
+                            ),
+                          ),
+                          const Spacer(),
+                          Icon(
+                            _discoveredExpanded
+                                ? QuanXIcons.chevronDown
+                                : QuanXIcons.chevronRight,
+                            size: 13,
+                            color: quanX.textTertiary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_discoveredExpanded)
+                    for (final dc in discoveredChains) ...[
+                      Material(
+                        color: _selectedDiscoveredChainId == dc.id
+                            ? quanX.accent.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () {
+                            setState(() {
+                              _selectedDiscoveredChainId = dc.id;
+                              _selectedChainId = null;
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 9,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: dc.hasDualExitSplit
+                                            ? quanX.warning
+                                            : quanX.success,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        dc.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: quanX.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 14),
+                                  child: Text(
+                                    '零克隆纳管 · ${dc.entryMemberCount} → ${dc.exitMemberCount}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: quanX.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                    ],
+                  const SizedBox(height: 8),
+                ],
+                for (var index = 0; index < chains.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 3),
+                  Builder(
+                    builder: (context) {
                 final c = chains[index];
                 final w = _getWorkingChain(chains, c.id) ?? c;
-                final selected = c.id == _selectedChainId;
+                final selected =
+                    _selectedDiscoveredChainId == null && c.id == _selectedChainId;
                 final dirty = _isDirty(chains, c.id);
                 final cIssues = validateSingleChain(
                   w,
@@ -1089,7 +1236,256 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                     ),
                   ),
                 );
-              },
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManagedNativeChainView(
+    BuildContext context,
+    DiscoveredSubscriptionChain chain,
+    List<Group> liveGroups,
+  ) {
+    final quanX = context.quanX;
+    final entryGroup = liveGroups.getGroup(chain.entryGroupName);
+    final exitGroup = liveGroups.getGroup(chain.exitGroupName);
+    final selectedMap = ref.watch(selectedMapProvider);
+    final entryNow = selectedMap[chain.entryGroupName] ?? entryGroup?.now ?? '';
+    final exitNow = selectedMap[chain.exitGroupName] ?? exitGroup?.now ?? '';
+    final entryMembers =
+        entryGroup?.all.map((p) => p.name).toList() ?? const <String>[];
+    final exitMembersAll =
+        exitGroup?.all.map((p) => p.name).toList() ?? const <String>[];
+    final q = _managedExitSearch.trim().toLowerCase();
+    final exitMembers = q.isEmpty
+        ? exitMembersAll
+        : exitMembersAll.where((n) => n.toLowerCase().contains(q)).toList();
+
+    void selectMember(String groupName, String member) {
+      ref
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap(groupName, member);
+      ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxyDebounce(groupName, member);
+      globalState.showNotifier('$groupName → $member');
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: quanX.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: quanX.separator),
+            ),
+            child: Row(
+              children: [
+                MobiusIcon(size: 20, color: quanX.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${chain.name}（订阅自带原生链）',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: quanX.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '直接复用原订阅 dialer-proxy 拓扑 · 零克隆不重复加载 · 不可直连保护已开启',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: quanX.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (chain.hasDualExitSplit)
+                  FilledButton.tonal(
+                    onPressed: () {
+                      ref
+                          .read(currentPageLabelProvider.notifier)
+                          .toPage(PageLabel.routing);
+                    },
+                    child: const Text('去智能路由统一出口'),
+                  ),
+              ],
+            ),
+          ),
+          if (chain.hasDualExitSplit) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: quanX.warning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: quanX.warning.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                '⚠️ 检测到 ${chain.dualExitRuleCount} 条规则直接指向前置「${chain.entryGroupName}」，可能导致不同网站出口 IP 不一致。可点击右上角切换到「智能路由 → 纯净统一出口」。',
+                style: TextStyle(fontSize: 12, color: quanX.warning),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: quanX.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: quanX.separator),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '前置入口 · ${chain.entryGroupName}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: quanX.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '当前：$entryNow',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: quanX.accent),
+                        ),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: entryMembers.length,
+                            itemBuilder: (_, idx) {
+                              final name = entryMembers[idx];
+                              final active = name == entryNow;
+                              final delay = _lookupDelay(name);
+                              return ListTile(
+                                dense: true,
+                                selected: active,
+                                title: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: delay != null && delay > 0
+                                    ? Text('${delay}ms')
+                                    : null,
+                                onTap: () =>
+                                    selectMember(chain.entryGroupName, name),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(QuanXIcons.chevronsRight, color: quanX.accent),
+                      const SizedBox(height: 4),
+                      Text(
+                        '严禁直连回退',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: quanX.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: quanX.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: quanX.separator),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '落地出口 · ${chain.exitGroupName}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: quanX.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '当前：$exitNow',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: quanX.accent),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '搜索落地节点 / 地区 / IP…',
+                            prefixIcon: Icon(QuanXIcons.search, size: 15),
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (v) =>
+                              setState(() => _managedExitSearch = v),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: exitMembers.length,
+                            itemBuilder: (_, idx) {
+                              final name = exitMembers[idx];
+                              final active = name == exitNow;
+                              final delay = _lookupDelay(name);
+                              return ListTile(
+                                dense: true,
+                                selected: active,
+                                title: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: delay != null && delay > 0
+                                    ? Text('${delay}ms')
+                                    : null,
+                                onTap: () =>
+                                    selectMember(chain.exitGroupName, name),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
