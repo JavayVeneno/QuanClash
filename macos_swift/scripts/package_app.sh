@@ -48,19 +48,145 @@ for CORE_CANDIDATE in \
   fi
 done
 
-# Optionally bundle Seraph Rust kernel when present (QuanClash stays valid without it)
-for SERAPH_CANDIDATE in \
-  "${SERAPH_BIN:-}" \
-  "$ROOT_DIR/libclash/macos/seraph" \
-  "$SWIFT_DIR/Resources/seraph" \
-  "$ROOT_DIR/../Seraph/target/release/seraph"; do
-  if [[ -n "$SERAPH_CANDIDATE" && -x "$SERAPH_CANDIDATE" ]]; then
-    echo "==> Embedding optional Seraph kernel from $SERAPH_CANDIDATE"
-    cp "$SERAPH_CANDIDATE" "$MACOS_DIR/seraph"
-    chmod +x "$MACOS_DIR/seraph"
-    break
+# Optionally bundle latest Seraph Rust kernel when present (QuanClash stays valid without it)
+for RUST_BIN_DIR in /opt/homebrew/opt/rustup/bin "$HOME/.cargo/bin"; do
+  if [[ -d "$RUST_BIN_DIR" && ":$PATH:" != *":$RUST_BIN_DIR:"* ]]; then
+    export PATH="$RUST_BIN_DIR:$PATH"
   fi
 done
+
+SERAPH_PULL_LATEST="${SERAPH_PULL_LATEST:-1}"
+SERAPH_REPO_URL="${SERAPH_REPO_URL:-https://github.com/JavayVeneno/Seraph.git}"
+SERAPH_REF="${SERAPH_REF:-main}"
+SERAPH_DIR="${SERAPH_DIR:-$ROOT_DIR/../Seraph}"
+SERAPH_FORCE_REBUILD="${SERAPH_FORCE_REBUILD:-0}"
+SERAPH_REQUIRED="${SERAPH_REQUIRED:-0}"
+
+HOST_UNAME_ARCH="$(uname -m)"
+if [[ "$HOST_UNAME_ARCH" == "arm64" || "$HOST_UNAME_ARCH" == "aarch64" ]]; then
+  HOST_ARCH="arm64"
+else
+  HOST_ARCH="amd64"
+fi
+
+pick_newest_exec() {
+  python3 - "$@" <<'PY'
+import os, sys
+best = ""
+best_mtime = -1.0
+for path in sys.argv[1:]:
+    if not path:
+        continue
+    if os.path.isfile(path) and os.access(path, os.X_OK):
+        mt = os.path.getmtime(path)
+        if mt > best_mtime:
+            best_mtime = mt
+            best = path
+print(best)
+PY
+}
+
+file_mtime_int() {
+  python3 - "$1" <<'PY'
+import os, sys
+p = sys.argv[1]
+print(int(os.path.getmtime(p)) if p and os.path.isfile(p) else 0)
+PY
+}
+
+SERAPH_COMMIT_SHA=""
+SERAPH_SRC_DIR=""
+if [[ -z "${SERAPH_BIN:-}" && "$SERAPH_PULL_LATEST" == "1" ]]; then
+  if [[ -d "$SERAPH_DIR/.git" ]]; then
+    SERAPH_SRC_DIR="$SERAPH_DIR"
+    if [[ -z "$(git -C "$SERAPH_SRC_DIR" status --porcelain 2>/dev/null || true)" ]]; then
+      echo "==> Pulling latest Seraph ($SERAPH_REF) in $SERAPH_SRC_DIR..."
+      if ! GIT_TERMINAL_PROMPT=0 git -C "$SERAPH_SRC_DIR" -c http.version=HTTP/1.1 pull --ff-only origin "$SERAPH_REF"; then
+        echo "==> Warning: failed to pull Seraph; continuing with local HEAD" >&2
+      fi
+    else
+      echo "==> Seraph working tree has local changes; skipping git pull"
+    fi
+  elif command -v git >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
+    FALLBACK_SERAPH_DIR="$OUT_DIR/seraph-src"
+    mkdir -p "$OUT_DIR"
+    CLONE_URL="$SERAPH_REPO_URL"
+    if [[ -n "${SERAPH_TOKEN:-}" && "$CLONE_URL" == https://github.com/* ]]; then
+      CLONE_URL="https://x-access-token:${SERAPH_TOKEN}@${CLONE_URL#https://}"
+    fi
+    if [[ -d "$FALLBACK_SERAPH_DIR/.git" ]]; then
+      echo "==> Updating Seraph clone ($SERAPH_REF) in $FALLBACK_SERAPH_DIR..."
+      if GIT_TERMINAL_PROMPT=0 git -C "$FALLBACK_SERAPH_DIR" -c http.version=HTTP/1.1 pull --ff-only origin "$SERAPH_REF"; then
+        SERAPH_SRC_DIR="$FALLBACK_SERAPH_DIR"
+      else
+        echo "==> Warning: failed to update Seraph clone; using cached commit if present" >&2
+        SERAPH_SRC_DIR="$FALLBACK_SERAPH_DIR"
+      fi
+    else
+      echo "==> Cloning Seraph ($SERAPH_REF) into $FALLBACK_SERAPH_DIR..."
+      if GIT_TERMINAL_PROMPT=0 git -c http.version=HTTP/1.1 clone --depth 1 --branch "$SERAPH_REF" "$CLONE_URL" "$FALLBACK_SERAPH_DIR"; then
+        SERAPH_SRC_DIR="$FALLBACK_SERAPH_DIR"
+      else
+        echo "==> Warning: failed to clone Seraph from $SERAPH_REPO_URL" >&2
+      fi
+    fi
+  fi
+
+  if [[ -n "$SERAPH_SRC_DIR" && -d "$SERAPH_SRC_DIR/.git" ]]; then
+    SERAPH_COMMIT_SHA="$(git -C "$SERAPH_SRC_DIR" rev-parse --short HEAD 2>/dev/null || true)"
+    SERAPH_COMMIT_EPOCH="$(git -C "$SERAPH_SRC_DIR" log -1 --format=%ct 2>/dev/null || echo 0)"
+    NEWEST_SRC_BIN="$(pick_newest_exec \
+      "$SERAPH_SRC_DIR/dist/macos-$HOST_ARCH/seraph" \
+      "$SERAPH_SRC_DIR/target/release/seraph")"
+    NEWEST_SRC_MTIME="$(file_mtime_int "$NEWEST_SRC_BIN")"
+    if [[ "$SERAPH_FORCE_REBUILD" == "1" || -z "$NEWEST_SRC_BIN" || "$NEWEST_SRC_MTIME" -lt "$SERAPH_COMMIT_EPOCH" ]]; then
+      if command -v cargo >/dev/null 2>&1; then
+        echo "==> Building latest Seraph release binary (${SERAPH_COMMIT_SHA:-unknown})..."
+        if ! (cd "$SERAPH_SRC_DIR" && cargo build --release --bin seraph); then
+          echo "==> Warning: cargo build --release --bin seraph failed" >&2
+        fi
+      else
+        echo "==> Warning: cargo not found; cannot rebuild stale Seraph binary" >&2
+      fi
+    else
+      echo "==> Seraph binary is up to date with HEAD (${SERAPH_COMMIT_SHA:-unknown})"
+    fi
+  fi
+fi
+
+SELECTED_SERAPH=""
+if [[ -n "${SERAPH_BIN:-}" && -x "${SERAPH_BIN:-}" ]]; then
+  SELECTED_SERAPH="$SERAPH_BIN"
+else
+  LATEST_FROM_SRC="$(pick_newest_exec \
+    "$SERAPH_DIR/dist/macos-$HOST_ARCH/seraph" \
+    "$SERAPH_DIR/target/release/seraph" \
+    "$OUT_DIR/seraph-src/target/release/seraph")"
+  if [[ -n "$LATEST_FROM_SRC" ]]; then
+    SELECTED_SERAPH="$LATEST_FROM_SRC"
+    mkdir -p "$ROOT_DIR/libclash/macos"
+    LIBCLASH_SERAPH="$ROOT_DIR/libclash/macos/seraph"
+    if [[ "$SELECTED_SERAPH" != "$LIBCLASH_SERAPH" ]]; then
+      cp "$SELECTED_SERAPH" "$LIBCLASH_SERAPH"
+      chmod +x "$LIBCLASH_SERAPH"
+    fi
+  else
+    SELECTED_SERAPH="$(pick_newest_exec \
+      "$ROOT_DIR/libclash/macos/seraph" \
+      "$SWIFT_DIR/Resources/seraph")"
+  fi
+fi
+
+if [[ -n "$SELECTED_SERAPH" && -x "$SELECTED_SERAPH" ]]; then
+  SERAPH_SIZE="$(wc -c < "$SELECTED_SERAPH" | tr -d ' ')"
+  SERAPH_SHA="$(shasum -a 256 "$SELECTED_SERAPH" | awk '{print $1}')"
+  echo "==> Embedding Seraph kernel from $SELECTED_SERAPH (commit=${SERAPH_COMMIT_SHA:-cached}, size=${SERAPH_SIZE}B, sha256=${SERAPH_SHA})"
+  cp "$SELECTED_SERAPH" "$MACOS_DIR/seraph"
+  chmod +x "$MACOS_DIR/seraph"
+elif [[ "$SERAPH_REQUIRED" == "1" ]]; then
+  echo "Error: SERAPH_REQUIRED=1 but no Seraph kernel binary could be found or built" >&2
+  exit 1
+fi
 
 # Bundle GeoIP / GeoSite / ASN databases so mihomo never blocks on GitHub downloads on first run
 GEO_SRC_DIR="$ROOT_DIR/assets/data"

@@ -246,58 +246,225 @@ List<String> _stageOptionalSeraphBinaries(
   ensureDir(destDir);
   final staged = <String>[];
 
-  String? copyFirstExisting(String destName, List<String> candidates) {
-    final destPath = p.join(destDir, destName);
-    for (final candidate in candidates) {
-      if (candidate.trim().isEmpty) continue;
-      final file = File(candidate);
-      if (!file.existsSync()) continue;
-      if (p.normalize(p.absolute(file.path)) !=
-          p.normalize(p.absolute(destPath))) {
-        copyFile(file.path, destPath);
-      }
-      _log.info('Staged optional artifact: $destPath');
-      return destPath;
-    }
-    return null;
+  final envSeraph = (Platform.environment['SERAPH_BIN'] ?? '').trim();
+  final pullLatest = Platform.environment['SERAPH_PULL_LATEST'] != '0';
+  if (envSeraph.isEmpty && pullLatest) {
+    _ensureLatestSiblingSeraph(rootDir, platform);
   }
 
-  final envSeraph = Platform.environment['SERAPH_BIN'] ?? '';
+  String? copyNewestExisting(
+    String destName,
+    List<String> candidates, {
+    String? explicitPath,
+    String? syncCachePath,
+  }) {
+    final destPath = p.join(destDir, destName);
+    String? selectedPath;
+    if (explicitPath != null &&
+        explicitPath.trim().isNotEmpty &&
+        File(explicitPath).existsSync()) {
+      selectedPath = explicitPath;
+    } else {
+      DateTime? bestModified;
+      for (final candidate in candidates) {
+        if (candidate.trim().isEmpty) continue;
+        final file = File(candidate);
+        if (!file.existsSync()) continue;
+        final modified = file.statSync().modified;
+        if (bestModified == null || modified.isAfter(bestModified)) {
+          bestModified = modified;
+          selectedPath = file.path;
+        }
+      }
+    }
+    if (selectedPath == null) return null;
+
+    if (p.normalize(p.absolute(selectedPath)) !=
+        p.normalize(p.absolute(destPath))) {
+      copyFile(selectedPath, destPath);
+    }
+    if (syncCachePath != null &&
+        syncCachePath.trim().isNotEmpty &&
+        p.normalize(p.absolute(selectedPath)) !=
+            p.normalize(p.absolute(syncCachePath))) {
+      final cacheFile = File(syncCachePath);
+      final srcModified = File(selectedPath).statSync().modified;
+      if (!cacheFile.existsSync() ||
+          srcModified.isAfter(cacheFile.statSync().modified)) {
+        ensureDir(p.dirname(syncCachePath));
+        copyFile(selectedPath, syncCachePath);
+      }
+    }
+    _log.info('Staged optional artifact: $destPath (from $selectedPath)');
+    return destPath;
+  }
+
   if (platform == 'windows') {
-    final seraphDest = copyFirstExisting('seraph.exe', [
-      envSeraph,
-      p.join(destDir, 'seraph.exe'),
-      p.join(rootDir, 'libclash', 'windows', 'seraph.exe'),
-      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64-msvc', 'seraph.exe'),
-      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64', 'seraph.exe'),
-    ]);
+    final seraphCache = p.join(rootDir, 'libclash', 'windows', 'seraph.exe');
+    final seraphDest = copyNewestExisting(
+      'seraph.exe',
+      [
+        p.join(rootDir, '..', 'Seraph', 'target', 'release', 'seraph.exe'),
+        p.join(
+          rootDir,
+          '..',
+          'Seraph',
+          'dist',
+          'windows-amd64-msvc',
+          'seraph.exe',
+        ),
+        p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64', 'seraph.exe'),
+        seraphCache,
+        p.join(destDir, 'seraph.exe'),
+      ],
+      explicitPath: envSeraph,
+      syncCachePath: seraphCache,
+    );
     if (seraphDest != null) staged.add(seraphDest);
 
-    final slimDest = copyFirstExisting('seraph-slim.exe', [
-      p.join(destDir, 'seraph-slim.exe'),
-      p.join(rootDir, 'libclash', 'windows', 'seraph-slim.exe'),
-      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64-msvc', 'seraph-slim.exe'),
-      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64', 'seraph-slim.exe'),
-    ]);
+    final slimCache = p.join(rootDir, 'libclash', 'windows', 'seraph-slim.exe');
+    final slimDest = copyNewestExisting(
+      'seraph-slim.exe',
+      [
+        p.join(
+          rootDir,
+          '..',
+          'Seraph',
+          'dist',
+          'windows-amd64-msvc',
+          'seraph-slim.exe',
+        ),
+        p.join(
+          rootDir,
+          '..',
+          'Seraph',
+          'dist',
+          'windows-amd64',
+          'seraph-slim.exe',
+        ),
+        slimCache,
+        p.join(destDir, 'seraph-slim.exe'),
+      ],
+      syncCachePath: slimCache,
+    );
     if (slimDest != null) staged.add(slimDest);
 
-    final envWintun = Platform.environment['SERAPH_WINTUN_DLL'] ?? '';
-    copyFirstExisting('wintun.dll', [
-      envWintun,
-      p.join(destDir, 'wintun.dll'),
-      p.join(rootDir, 'libclash', 'windows', 'wintun.dll'),
-      p.join(rootDir, '..', 'Seraph', 'wintun.dll'),
-    ]);
+    final envWintun = (Platform.environment['SERAPH_WINTUN_DLL'] ?? '').trim();
+    final wintunCache = p.join(rootDir, 'libclash', 'windows', 'wintun.dll');
+    copyNewestExisting(
+      'wintun.dll',
+      [
+        p.join(rootDir, '..', 'Seraph', 'wintun.dll'),
+        wintunCache,
+        p.join(destDir, 'wintun.dll'),
+      ],
+      explicitPath: envWintun,
+      syncCachePath: wintunCache,
+    );
   } else {
-    final seraphDest = copyFirstExisting('seraph', [
-      envSeraph,
-      p.join(destDir, 'seraph'),
-      p.join(rootDir, 'libclash', platform, 'seraph'),
-      p.join(rootDir, '..', 'Seraph', 'target', 'release', 'seraph'),
-    ]);
+    final seraphCache = p.join(rootDir, 'libclash', platform, 'seraph');
+    final seraphDest = copyNewestExisting(
+      'seraph',
+      [
+        if (platform == 'macos')
+          p.join(rootDir, '..', 'Seraph', 'dist', 'macos-arm64', 'seraph'),
+        p.join(rootDir, '..', 'Seraph', 'target', 'release', 'seraph'),
+        seraphCache,
+        p.join(destDir, 'seraph'),
+      ],
+      explicitPath: envSeraph,
+      syncCachePath: seraphCache,
+    );
     if (seraphDest != null) staged.add(seraphDest);
   }
   return staged;
+}
+
+void _ensureLatestSiblingSeraph(String rootDir, String platform) {
+  final seraphDir = p.join(rootDir, '..', 'Seraph');
+  if (!Directory(p.join(seraphDir, '.git')).existsSync()) {
+    return;
+  }
+  final env = <String, String>{
+    ...Platform.environment,
+    'GIT_TERMINAL_PROMPT': '0',
+  };
+  try {
+    final status = Process.runSync(
+      'git',
+      ['-C', seraphDir, 'status', '--porcelain'],
+      environment: env,
+    );
+    if (status.exitCode == 0 && (status.stdout as String).trim().isEmpty) {
+      _log.info('Pulling latest Seraph kernel source from origin/main...');
+      final pull = Process.runSync(
+        'git',
+        ['-C', seraphDir, '-c', 'http.version=HTTP/1.1', 'pull', '--ff-only', 'origin', 'main'],
+        environment: env,
+      );
+      if (pull.exitCode != 0) {
+        _log.warning('Failed to pull Seraph (continuing with local HEAD): ${pull.stderr}');
+      }
+    } else {
+      _log.info('Seraph working tree is dirty; skipping git pull.');
+    }
+
+    final headLog = Process.runSync(
+      'git',
+      ['-C', seraphDir, 'log', '-1', '--format=%ct'],
+      environment: env,
+    );
+    final commitEpoch = int.tryParse((headLog.stdout as String).trim()) ?? 0;
+
+    final candidatePaths = platform == 'windows'
+        ? [
+            p.join(seraphDir, 'target', 'release', 'seraph.exe'),
+            p.join(seraphDir, 'dist', 'windows-amd64-msvc', 'seraph.exe'),
+            p.join(seraphDir, 'dist', 'windows-amd64', 'seraph.exe'),
+          ]
+        : [
+            if (platform == 'macos')
+              p.join(seraphDir, 'dist', 'macos-arm64', 'seraph'),
+            p.join(seraphDir, 'target', 'release', 'seraph'),
+          ];
+    DateTime? newestModified;
+    for (final candidate in candidatePaths) {
+      final f = File(candidate);
+      if (!f.existsSync()) continue;
+      final modified = f.statSync().modified;
+      if (newestModified == null || modified.isAfter(newestModified)) {
+        newestModified = modified;
+      }
+    }
+    final newestEpoch = newestModified == null
+        ? 0
+        : newestModified.millisecondsSinceEpoch ~/ 1000;
+    if (newestModified == null || newestEpoch < commitEpoch) {
+      final cargoCheck = Process.runSync(
+        'cargo',
+        ['--version'],
+        environment: env,
+        runInShell: Platform.isWindows,
+      );
+      if (cargoCheck.exitCode == 0) {
+        _log.info('Building latest Seraph release binary in $seraphDir...');
+        final build = Process.runSync(
+          'cargo',
+          ['build', '--release', '--bin', 'seraph'],
+          workingDirectory: seraphDir,
+          environment: env,
+          runInShell: Platform.isWindows,
+        );
+        if (build.exitCode != 0) {
+          _log.warning('cargo build for Seraph failed: ${build.stderr}');
+        }
+      } else {
+        _log.warning('cargo not found; cannot rebuild stale Seraph binary.');
+      }
+    }
+  } catch (e) {
+    _log.warning('Failed checking latest Seraph kernel: $e');
+  }
 }
 
 Future<void> runMain(List<String> args) async {
