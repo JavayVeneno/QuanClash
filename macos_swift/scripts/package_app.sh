@@ -48,6 +48,20 @@ for CORE_CANDIDATE in \
   fi
 done
 
+# Optionally bundle Seraph Rust kernel when present (QuanClash stays valid without it)
+for SERAPH_CANDIDATE in \
+  "${SERAPH_BIN:-}" \
+  "$ROOT_DIR/libclash/macos/seraph" \
+  "$SWIFT_DIR/Resources/seraph" \
+  "$ROOT_DIR/../Seraph/target/release/seraph"; do
+  if [[ -n "$SERAPH_CANDIDATE" && -x "$SERAPH_CANDIDATE" ]]; then
+    echo "==> Embedding optional Seraph kernel from $SERAPH_CANDIDATE"
+    cp "$SERAPH_CANDIDATE" "$MACOS_DIR/seraph"
+    chmod +x "$MACOS_DIR/seraph"
+    break
+  fi
+done
+
 # Bundle GeoIP / GeoSite / ASN databases so mihomo never blocks on GitHub downloads on first run
 GEO_SRC_DIR="$ROOT_DIR/assets/data"
 if [[ -d "$GEO_SRC_DIR" ]]; then

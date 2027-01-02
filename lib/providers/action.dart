@@ -614,9 +614,13 @@ class CoreAction extends _$CoreAction {
     if (!isInit) {
       final res = await coreController.init(version);
       commonPrint.log('init result: $res');
+      if (res && ref.read(appSettingProvider).openLogs) {
+        coreController.startLog();
+      }
     } else {
       await ref.read(proxiesActionProvider.notifier).updateGroups();
     }
+    ref.invalidate(coreRuntimeVersionProvider);
   }
 
   Future<void> connectCore() async {
@@ -632,6 +636,7 @@ class CoreAction extends _$CoreAction {
       return;
     }
     ref.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    ref.invalidate(coreRuntimeVersionProvider);
   }
 
   Future<Result<bool>> requestAdmin(bool enableTun) async {
@@ -660,6 +665,9 @@ class CoreAction extends _$CoreAction {
     await ref.read(appFlowSessionsProvider.notifier).handleCoreDisconnected();
     await coreController.shutdown(!isDisconnected);
     await connectCore();
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
     await initCore();
     if (start || ref.read(isStartProvider)) {
       await ref
@@ -668,6 +676,53 @@ class CoreAction extends _$CoreAction {
     } else {
       await ref.read(setupActionProvider.notifier).applyProfile(force: true);
     }
+  }
+
+  Future<bool> switchCoreEngine(
+    CoreEngine engine, {
+    String? customPath,
+    bool clearCustomPath = false,
+  }) async {
+    final currentSetting = ref.read(appSettingProvider);
+    final nextPaths = Map<String, String>.from(currentSetting.customCorePaths);
+    if (clearCustomPath) {
+      nextPaths.remove(engine.name);
+    } else if (customPath != null && customPath.trim().isNotEmpty) {
+      nextPaths[engine.name] = customPath.trim();
+    }
+    ref
+        .read(appSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            coreEngine: engine,
+            customCorePaths: nextPaths,
+          ),
+        );
+
+    final resolved = appPath.resolveCorePath(
+      engine,
+      customPath: nextPaths[engine.name],
+    );
+    if (resolved == null) {
+      if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+        await ref.read(appFlowSessionsProvider.notifier).handleCoreDisconnected();
+        await coreController.shutdown(true);
+      }
+      coreController.configureEngine(engine);
+      ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+      ref.read(realTunEnableProvider.notifier).value = false;
+      ref.invalidate(coreRuntimeVersionProvider);
+      globalState.showNotifier(currentAppLocalizations.settingsCoreBinaryNotFound);
+      return false;
+    }
+
+    globalState.showNotifier(currentAppLocalizations.settingsCoreSwitching);
+    coreController.configureEngine(engine, corePath: resolved);
+    globalState.lastConfigMd5 = null;
+    ref.read(realTunEnableProvider.notifier).value = false;
+    await restartCore();
+    ref.invalidate(coreRuntimeVersionProvider);
+    return ref.read(coreStatusProvider) == CoreStatus.connected;
   }
 
   Future<bool> tryStartCore([bool start = false]) async {

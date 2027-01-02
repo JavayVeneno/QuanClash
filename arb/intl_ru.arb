@@ -828,7 +828,7 @@
   "proxyChainErrExitEmpty": "Выход пуст: добавьте хотя бы 1 узел",
   "proxyChainErrBuiltin": "«{name}» — встроенная политика, нельзя добавить в цепочку",
   "proxyChainErrBothSides": "«{name}» не может быть одновременно на входе и выходе",
-  "proxyChainErrExitDialer": "У выхода «{name}» уже задан dialer-proxy «{dialer}»",
+  "proxyChainErrExitDialer": "У выхода «{name}» уже задан dialer-proxy «{dialer}»; в клоне цепочки он будет заменён на вход этой цепочки",
   "proxyChainErrCycle": "Обнаружена циклическая ссылка",
   "proxyChainErrProviderStrict": "Узлы провайдеров запрещены в строгом режиме DNS",
   "proxyChainErrMissingNode": "Узел «{name}» не найден в текущем профиле",
@@ -1015,5 +1015,13 @@
   "proxiesBatchPurityProgress": "Тест чистоты ({completed}/{total}) · Нажмите для отмены",
   "proxiesBatchPurityEmpty": "В текущей группе нет узлов для проверки",
   "proxiesBatchPurityDone": "Проверка чистоты завершена: {succeeded}/{total} оценено",
-  "proxiesBatchPurityCancelled": "Проверка чистоты отменена ({succeeded}/{completed})"
+  "proxiesBatchPurityCancelled": "Проверка чистоты отменена ({succeeded}/{completed})",
+  "settingsCoreEngine": "Движок ядра",
+  "settingsCoreEngineDesc": "Переключение между Mihomo и опциональным Rust-ядром Seraph",
+  "settingsCoreBinary": "Файл ядра",
+  "settingsCoreSelectBinary": "Выбрать…",
+  "settingsCoreResetBinary": "Встроенное",
+  "settingsCoreBinaryNotFound": "Исполняемый файл выбранного ядра не найден",
+  "settingsCoreBundled": "Встроенное",
+  "settingsCoreSwitching": "Переключение ядра…"
 }

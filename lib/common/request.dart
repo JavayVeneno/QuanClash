@@ -217,12 +217,12 @@ class Request {
     }
   }
 
-  Future<bool> startCoreByHelper(String arg) async {
+  Future<bool> startCoreByHelper(String arg, {String? corePath}) async {
     try {
       final response = await dio
           .post(
             'http://$localhost:$helperPort/start',
-            data: json.encode({'path': appPath.corePath, 'arg': arg}),
+            data: json.encode({'path': corePath ?? appPath.corePath, 'arg': arg}),
             options: Options(responseType: ResponseType.plain),
           )
           .timeout(const Duration(milliseconds: 2000));

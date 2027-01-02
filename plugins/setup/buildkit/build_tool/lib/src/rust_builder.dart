@@ -19,13 +19,20 @@ class RustBuilder {
   String get _helperPath => p.join(rootDir, config.helperDir);
   String get _outputPath => p.join(rootDir, config.outputDir);
 
-  Future<String> build(Target target, String token,
-      {bool release = true}) async {
+  Future<String> build(
+    Target target,
+    String token, {
+    List<String> extraTokens = const [],
+    bool release = true,
+  }) async {
     final args = ['build'];
     if (release) {
       args.addAll(['--release', '--features', 'windows-service']);
     }
-    final env = {'TOKEN': token};
+    final env = {
+      'TOKEN': token,
+      'EXTRA_TOKENS': extraTokens.join(','),
+    };
 
     _log.info(kDoubleSeparator);
     _log.info('Building Rust helper: $target');

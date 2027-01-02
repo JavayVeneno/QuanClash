@@ -40,6 +40,10 @@ class CoreController {
 
   int? get coreProcessPid => _interface.coreProcessPid;
 
+  void configureEngine(CoreEngine engine, {String? corePath}) {
+    coreService?.configureEngine(engine, corePath: corePath);
+  }
+
   Future<String> preload() {
     return _interface.preload();
   }
@@ -330,8 +334,10 @@ class CoreController {
     final res = await _interface.getConfig(path);
     if (res.isSuccess) {
       final data = Map<String, dynamic>.from(res.data);
-      data['rules'] = data['rule'];
-      data.remove('rule');
+      if (data.containsKey('rule')) {
+        data['rules'] ??= data['rule'];
+        data.remove('rule');
+      }
       return data;
     } else {
       throw res.message;

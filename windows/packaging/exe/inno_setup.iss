@@ -25,7 +25,7 @@ var
   i: Integer;
   ResultCode: Integer;
 begin
-  Processes := ['QuanClash.exe', 'QuanClashCore.exe', 'QuanClashHelperService.exe'];
+  Processes := ['QuanClash.exe', 'QuanClashCore.exe', 'seraph.exe', 'seraph-slim.exe', 'QuanClashHelperService.exe'];
 
   for i := 0 to GetArrayLength(Processes)-1 do
   begin

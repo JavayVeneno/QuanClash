@@ -130,6 +130,18 @@ void main() {
         find.byKey(const ValueKey('settings-webrtc-segment')),
         findsOneWidget,
       );
+
+      // Switch to Core & DNS and verify optional core engine selector on desktop.
+      await tester.tap(find.byKey(const ValueKey('settings-nav-core')));
+      await tester.pumpAndSettle();
+      if (system.isDesktop) {
+        expect(
+          find.byKey(const ValueKey('settings-core-engine-segment')),
+          findsOneWidget,
+        );
+        expect(find.text(CoreEngine.mihomo.displayName), findsOneWidget);
+        expect(find.text(CoreEngine.seraph.displayName), findsOneWidget);
+      }
     },
   );
 }

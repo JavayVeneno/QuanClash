@@ -828,7 +828,7 @@
   "proxyChainErrExitEmpty": "出口为空：请至少放入 1 个节点",
   "proxyChainErrBuiltin": "「{name}」是内置策略，不能作为链成员",
   "proxyChainErrBothSides": "「{name}」不能同时在入口和出口",
-  "proxyChainErrExitDialer": "出口「{name}」已有前置代理「{dialer}」",
+  "proxyChainErrExitDialer": "出口「{name}」已有前置代理「{dialer}」，应用后将克隆副本并覆盖为当前链入口（原节点不受影响）",
   "proxyChainErrCycle": "检测到循环引用",
   "proxyChainErrProviderStrict": "严格 DNS 模式下不支持订阅节点",
   "proxyChainErrMissingNode": "找不到节点「{name}」（订阅或配置更新后丢失）",
@@ -1015,5 +1015,13 @@
   "proxiesBatchPurityProgress": "纯净测试中 ({completed}/{total}) · 点击取消",
   "proxiesBatchPurityEmpty": "当前分组没有可检测的节点",
   "proxiesBatchPurityDone": "纯净测试完成：{succeeded}/{total} 个节点获得评分",
-  "proxiesBatchPurityCancelled": "已取消纯净测试（已评分 {succeeded}/{completed}）"
+  "proxiesBatchPurityCancelled": "已取消纯净测试（已评分 {succeeded}/{completed}）",
+  "settingsCoreEngine": "内核引擎",
+  "settingsCoreEngineDesc": "在 Mihomo 与可选的 Seraph Rust 内核之间切换",
+  "settingsCoreBinary": "内核文件",
+  "settingsCoreSelectBinary": "选择…",
+  "settingsCoreResetBinary": "恢复内置",
+  "settingsCoreBinaryNotFound": "未找到所选内核的可执行文件",
+  "settingsCoreBundled": "内置",
+  "settingsCoreSwitching": "正在切换内核…"
 }

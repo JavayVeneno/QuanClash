@@ -876,13 +876,14 @@ proxy-groups:
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundledCore.path)
     #expect(AppState.resolveCoreBinarySelection(appBundle, engine: .mihomo)?.path == bundledCore.resolvingSymlinksInPath().path)
 
-    let bundledQuanCore = macOSDir.appendingPathComponent("QuanCore")
-    try "#!/bin/sh\nexit 0\n".write(to: bundledQuanCore, atomically: true, encoding: .utf8)
-    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundledQuanCore.path)
-    #expect(AppState.resolveCoreBinarySelection(appBundle, engine: .quanCore)?.path == bundledQuanCore.resolvingSymlinksInPath().path)
-    #expect(CoreEngineKind.quanCore.title == "Quan Core")
-    #expect(CoreEngineKind.showExperimentalEngineSwitcher == false)
-    #expect(CoreEngineKind(persistedRawValue: "rust") == .quanCore)
+    let bundledSeraph = macOSDir.appendingPathComponent("seraph")
+    try "#!/bin/sh\nexit 0\n".write(to: bundledSeraph, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundledSeraph.path)
+    #expect(AppState.resolveCoreBinarySelection(appBundle, engine: .seraph)?.path == bundledSeraph.resolvingSymlinksInPath().path)
+    #expect(CoreEngineKind.seraph.title == "Seraph")
+    #expect(CoreEngineKind.showExperimentalEngineSwitcher == true)
+    #expect(CoreEngineKind(persistedRawValue: "rust") == .seraph)
+    #expect(CoreEngineKind(persistedRawValue: "quancore") == .seraph)
 
     // 3. Non-executable file and plain directory are rejected
     let nonExec = tmpDir.appendingPathComponent("notes.txt")
@@ -890,12 +891,14 @@ proxy-groups:
     #expect(AppState.resolveCoreBinarySelection(nonExec) == nil)
     #expect(AppState.resolveCoreBinarySelection(tmpDir) == nil)
 
-    // 4. TUN error extraction from Mihomo logrus output
+    // 4. TUN error extraction from Mihomo logrus output and Seraph `[TUN]` output
     let logs = """
     time="2026-12-27T20:15:05+08:00" level=info msg="Initial configuration complete"
     time="2026-12-27T20:15:06+08:00" level=error msg="Start TUN listening error: configure tun interface: file exists"
     """
     #expect(AppState.extractTunStartupError(from: logs) == "configure tun interface: file exists")
+    let seraphLogs = "[WARNING] [TUN] open_macos_utun requires root privileges: Operation not permitted (os error 1)\n"
+    #expect(AppState.extractTunStartupError(from: seraphLogs) == "open_macos_utun requires root privileges: Operation not permitted (os error 1)")
     #expect(AppState.extractTunStartupError(from: "level=info msg=\"ok\"") == nil)
 
     // 5. Subscription `log-level: silent` is overridden to `log-level: warning` so TUN errors surface
@@ -1147,6 +1150,502 @@ proxy-groups:
     let applied = DynamicBrandIconRenderer.applyCustomIcon(accentHex: "#10B981", toBundleURL: tmpApp)
     #expect(applied)
     #expect(FileManager.default.fileExists(atPath: tmpApp.appendingPathComponent("Icon\r").path))
+}
+
+@Test func proxyChainOverridesExistingExitDialerProxyCleanlyWithoutBlocking() {
+    let ispYAML = """
+    mixed-port: 7890
+    mode: rule
+
+    proxies:
+      - { name: "🆓无敌前置-前置-35", type: http, server: 10.0.0.1, port: 8080 }
+      - name: "JP-静态142🇯🇵「东京」51.241.83.124"
+        type: http
+        server: 51.241.83.124
+        port: 10000
+        dialer-proxy: "前置-机场"
+      - { name: "US-静态Inline", type: socks5, server: 52.1.2.3, port: 1080, dialer-proxy: "前置-机场" }
+      - dialer-proxy: "前置-机场"
+        name: "BlockDialerFirst"
+        type: http
+        server: 53.1.2.3
+        port: 8080
+      - name: "EntryWithDialer"
+        type: vless
+        server: 10.0.0.2
+        port: 443
+        dialer-proxy: "前置-机场"
+
+    proxy-groups:
+      - name: "前置-机场"
+        type: select
+        proxies:
+          - "🆓无敌前置-前置-35"
+      - name: "落地-US-ISP"
+        type: select
+        proxies:
+          - "JP-静态142🇯🇵「东京」51.241.83.124"
+          - "US-静态Inline"
+
+    rules:
+      - MATCH,落地-US-ISP
+    """
+
+    let parsed = ClashConfigParser.parse(yaml: ispYAML)
+    let knownNodes = Dictionary(uniqueKeysWithValues: parsed.nodes.map { ($0.name, $0) })
+
+    // 1. Exit node with existing dialer-proxy produces a non-blocking warning (no errors)
+    let chain = ProxyChainModel(
+        profileId: UUID(),
+        name: "新建链 1",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["🆓无敌前置-前置-35"],
+        exitNodes: ["JP-静态142🇯🇵「东京」51.241.83.124"],
+        failurePolicy: .block
+    )
+    let issues = ProxyChainYAMLGenerator.validate(chain: chain, knownNodes: knownNodes, strictDNS: true)
+    #expect(!issues.contains(where: { $0.isError }))
+    #expect(issues.contains(where: { !$0.isError && $0.side == .exit && $0.nodeName == "JP-静态142🇯🇵「东京」51.241.83.124" }))
+
+    // 2. Merged YAML clones exit node, overrides dialer-proxy, and leaves original node intact
+    let merged = ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: ispYAML, chains: [chain])
+    let reparsed = ClashConfigParser.parse(yaml: merged)
+    let originalExit = reparsed.nodes.first(where: { $0.name == "JP-静态142🇯🇵「东京」51.241.83.124" })
+    let clonedExit = reparsed.nodes.first(where: { $0.name == "新建链 1" })
+    #expect(originalExit?.existingDialer == "前置-机场")
+    #expect(clonedExit?.server == "51.241.83.124")
+    #expect(clonedExit?.existingDialer == "🆓无敌前置-前置-35")
+
+    // Ensure no duplicate dialer-proxy key on the cloned block
+    let dialerLinesAfterClone = merged
+        .components(separatedBy: .newlines)
+        .filter { $0.contains("dialer-proxy:") }
+    #expect(dialerLinesAfterClone.count == 5) // 4 original proxies + 1 cloned proxy
+
+    // 3. Direct-fallback on exits with existing dialer-proxy (both inline & dialer-first block) strips dialer-proxy cleanly
+    let fallbackChain = ProxyChainModel(
+        profileId: UUID(),
+        name: "回退测试链",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["🆓无敌前置-前置-35"],
+        exitNodes: ["US-静态Inline", "BlockDialerFirst"],
+        failurePolicy: .directFallback
+    )
+    let mergedFallback = ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: ispYAML, chains: [fallbackChain])
+    let reparsedFallback = ClashConfigParser.parse(yaml: mergedFallback)
+
+    let inlineChainClone = reparsedFallback.nodes.first(where: { $0.name == "回退测试链 / US-静态Inline" })
+    let inlineDirectClone = reparsedFallback.nodes.first(where: { $0.name == "回退测试链 / US-静态Inline · 直连" })
+    let blockDirectClone = reparsedFallback.nodes.first(where: { $0.name == "回退测试链 / BlockDialerFirst · 直连" })
+    #expect(inlineChainClone?.existingDialer == "🆓无敌前置-前置-35")
+    #expect(inlineDirectClone != nil && inlineDirectClone?.existingDialer == nil)
+    #expect(blockDirectClone != nil && blockDirectClone?.existingDialer == nil && blockDirectClone?.server == "53.1.2.3")
+
+    let fallbackGroup = reparsedFallback.groups.first(where: { $0.name == "回退测试链" })
+    #expect(fallbackGroup?.memberNames == [
+        "回退测试链 / US-静态Inline",
+        "回退测试链 / BlockDialerFirst",
+        "回退测试链 / US-静态Inline · 直连",
+        "回退测试链 / BlockDialerFirst · 直连",
+    ])
+
+    // 4. When entry itself dials through `前置-机场`, never inject the chain back into `前置-机场` (prevents cycle)
+    let upstreamDialerChain = ProxyChainModel(
+        profileId: UUID(),
+        name: "三跳链",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["EntryWithDialer"],
+        exitNodes: ["US-静态Inline"],
+        failurePolicy: .block
+    )
+    let mergedUpstream = ProxyChainYAMLGenerator.mergeIntoBaseYAML(baseYAML: ispYAML, chains: [upstreamDialerChain])
+    let reparsedUpstream = ClashConfigParser.parse(yaml: mergedUpstream)
+    let frontGroup = reparsedUpstream.groups.first(where: { $0.name == "前置-机场" })
+    let landingGroup = reparsedUpstream.groups.first(where: { $0.name == "落地-US-ISP" })
+    #expect(frontGroup?.memberNames.contains("三跳链") == false)
+    #expect(frontGroup?.memberNames.contains(chainAggregateGroupName) == false)
+    #expect(landingGroup?.memberNames.contains("三跳链") == true)
+
+    // 5. Validation catches dialer-proxy cycles referencing the generated chain name
+    let cyclicChain = ProxyChainModel(
+        profileId: UUID(),
+        name: "前置-机场",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["EntryWithDialer"],
+        exitNodes: ["US-静态Inline"],
+        failurePolicy: .block
+    )
+    let cycleIssues = ProxyChainYAMLGenerator.validate(chain: cyclicChain, knownNodes: knownNodes, strictDNS: true)
+    #expect(cycleIssues.first?.isError == true)
+    #expect(cycleIssues.contains(where: { $0.isError && $0.side == .entry }))
+}
+
+@Test func proxyChainYAMLMergePreservesZeroIndentSequencesForMihomo() throws {
+    // Reproduces PyYAML / yaml.v3 / subconverter style where top-level `proxies:` and
+    // `proxy-groups:` sequence items have 0-space indent while nested `proxies:` lists
+    // inside each group sit at 2-space indent (`  - node`).
+    let zeroIndentYAML = """
+    mixed-port: 7890
+    mode: rule
+    proxies:
+    - name: "🆓无敌前置-前置-15"
+      type: http
+      server: 10.0.0.15
+      port: 8080
+    - { name: "前置-15", type: http, server: 10.0.0.16, port: 8080 }
+    - name: "JP-静态208🇯🇵「东京」51.241.97.180"
+      type: http
+      server: 51.241.97.180
+      port: 10000
+      dialer-proxy: "前置-机场"
+    proxy-groups:
+    - name: 前置-机场
+      type: select
+      proxies:
+      - 🆓无敌前置-前置-15
+      - 前置-15
+    - name: 落地-US-ISP
+      type: select
+      proxies:
+      - JP-静态208🇯🇵「东京」51.241.97.180
+      use:
+      - external-provider
+    rules:
+    - MATCH,落地-US-ISP
+    """
+
+    let chain = ProxyChainModel(
+        profileId: UUID(),
+        name: "新建链 1",
+        enabled: true,
+        entryStrategy: .fallback,
+        exitStrategy: .fallback,
+        entryNodes: ["🆓无敌前置-前置-15", "前置-15"],
+        exitNodes: ["JP-静态208🇯🇵「东京」51.241.97.180"],
+        failurePolicy: .block
+    )
+
+    let runtimeYAML = ProxyChainYAMLGenerator.prepareRuntimeYAML(
+        baseYAML: zeroIndentYAML,
+        chains: [chain]
+    )
+
+    // 1. Appended proxy-groups MUST use 0-space `- name:` indent (never 2-space `  - name:`,
+    //    which YAML would attach inside the preceding group's `proxies:` list as a map!).
+    let yamlLines = runtimeYAML.components(separatedBy: "\n")
+    #expect(yamlLines.contains("- name: \"新建链 1 · 入口\""))
+    #expect(!yamlLines.contains("  - name: \"新建链 1 · 入口\""))
+    #expect(yamlLines.contains("- name: \"\(chainAggregateGroupName)\""))
+    #expect(!yamlLines.contains("  - name: \"\(chainAggregateGroupName)\""))
+    #expect(yamlLines.contains("- name: \"新建链 1\""))
+
+    // 2. Chain names injected into `落地-US-ISP` must land inside `proxies:` (NOT after `use:`)
+    let useLineIdx = try #require(yamlLines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "use:" }))
+    let injectedInLandingIdx = try #require(yamlLines.firstIndex(where: { $0 == "  - \"新建链 1\"" && $0.hasPrefix("  -") }))
+    let lastInjectedIdx = try #require(yamlLines.lastIndex(where: { $0 == "  - \"新建链 1\"" }))
+    #expect(injectedInLandingIdx < useLineIdx)
+    #expect(lastInjectedIdx < useLineIdx)
+
+    // 3. Reparse with ClashConfigParser and verify clean groups & cloned proxy
+    let reparsed = ClashConfigParser.parse(yaml: runtimeYAML)
+    #expect(reparsed.matchRuleTarget == "落地-US-ISP")
+
+    let front = try #require(reparsed.groups.first(where: { $0.name == "前置-机场" }))
+    #expect(!front.memberNames.contains("新建链 1"))
+    #expect(!front.memberNames.contains(chainAggregateGroupName))
+
+    let landing = try #require(reparsed.groups.first(where: { $0.name == "落地-US-ISP" }))
+    #expect(landing.memberNames.contains("新建链 1"))
+    #expect(landing.memberNames.contains(chainAggregateGroupName))
+    #expect(!landing.memberNames.contains("新建链 1 · 入口"))
+
+    let entryGroup = try #require(reparsed.groups.first(where: { $0.name == "新建链 1 · 入口" }))
+    #expect(entryGroup.memberNames == ["🆓无敌前置-前置-15", "前置-15"])
+
+    let clonedExit = try #require(reparsed.nodes.first(where: { $0.name == "新建链 1" }))
+    #expect(clonedExit.existingDialer == "新建链 1 · 入口")
+}
+
+@Test @MainActor func setChainAsCurrentEgressTargetsMatchGroupAndNeverHijacksDialerRelayGroup() throws {
+    let ispYAML = """
+    mixed-port: 7890
+    mode: rule
+    proxies:
+    - name: "🆓无敌前置-前置-15"
+      type: http
+      server: 82.66.235.221
+      port: 443
+      tls: true
+    - name: "JP-静态157"
+      type: http
+      server: brd.superproxy.io
+      port: 44445
+      dialer-proxy: 前置-机场
+    - name: "JP-静态208"
+      type: http
+      server: brd.superproxy.io
+      port: 44445
+      dialer-proxy: 前置-机场
+    proxy-groups:
+    - name: 前置-机场
+      type: select
+      proxies:
+      - 🆓无敌前置-前置-15
+    - name: 落地-US-ISP
+      type: select
+      proxies:
+      - JP-静态157
+      - JP-静态208
+    rules:
+    - DOMAIN-SUFFIX,google.com,前置-机场
+    - MATCH,落地-US-ISP
+    """
+
+    let tmpDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("qc-match-egress-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+    let yamlURL = tmpDir.appendingPathComponent("isp.yaml")
+    try ispYAML.write(to: yamlURL, atomically: true, encoding: .utf8)
+
+    let store = ProfileStorage(customBaseDirectory: tmpDir.appendingPathComponent("store", isDirectory: true))
+    let state = AppState(storage: store, startBackgroundTasks: false)
+    #expect(state.importLocalYAMLFile(from: yamlURL, customLabel: "虾佬"))
+
+    // Even if user was viewing `前置-机场` on Proxies page, MATCH target `落地-US-ISP` must be primary egress
+    state.selectGroup("前置-机场")
+    #expect(state.primarySelectorGroup?.name == "落地-US-ISP")
+    #expect(state.preferredGlobalTarget() == "落地-US-ISP")
+
+    // Create & apply chain, then set as current egress
+    let chain = try #require(state.createNewChain())
+    state.updateChainDraft(id: chain.id) { $0.name = "测试链式1" }
+    #expect(state.addOrMoveChainNode(chainId: chain.id, nodeName: "🆓无敌前置-前置-15", to: .entry, from: .pool))
+    #expect(state.addOrMoveChainNode(chainId: chain.id, nodeName: "JP-静态208", to: .exit, from: .pool))
+    #expect(state.setChainAsCurrentEgress(id: chain.id))
+
+    // `落地-US-ISP` switches to `测试链式1`, while `前置-机场` stays untouched and never contains the chain
+    #expect(state.activeProfile?.selectedMap["落地-US-ISP"] == "测试链式1")
+    #expect(state.activeProfile?.selectedMap["前置-机场"] != "测试链式1")
+    let frontGroup = try #require(state.proxyGroups.first(where: { $0.name == "前置-机场" }))
+    #expect(!frontGroup.memberNames.contains("测试链式1"))
+    #expect(!frontGroup.memberNames.contains(chainAggregateGroupName))
+
+    // Simulate legacy poisoned `selectedMap["前置-机场"] = "测试链式1"` and ensure rebuild prunes it
+    if let idx = state.profiles.firstIndex(where: { $0.id == state.activeProfileId }) {
+        state.profiles[idx].selectedMap["前置-机场"] = "测试链式1"
+    }
+    state.rebuildActiveProfileGraph()
+    #expect(state.activeProfile?.selectedMap["前置-机场"] == nil)
+    #expect(state.proxyGroups.first(where: { $0.name == "前置-机场" })?.now == "🆓无敌前置-前置-15")
+}
+
+@Test func liveSeraphAndMihomoIPCIntegrationAndHotSwitch() async throws {
+    let seraphURL = CoreIPCClient.discoverCoreBinary(engine: .seraph)
+    let mihomoURL = CoreIPCClient.discoverCoreBinary(engine: .mihomo)
+    guard let seraphBin = seraphURL else {
+        return
+    }
+
+    let tmpDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("qc-seraph-e2e-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+
+    // Pick an ephemeral free TCP port for mixed-port so the test never collides with a running proxy.
+    let probeFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+    #expect(probeFD >= 0)
+    var sin = sockaddr_in()
+    sin.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    sin.sin_family = sa_family_t(AF_INET)
+    sin.sin_port = 0
+    sin.sin_addr.s_addr = inet_addr("127.0.0.1")
+    let bindRC = withUnsafePointer(to: &sin) { ptr in
+        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(probeFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+    }
+    #expect(bindRC == 0)
+    var boundLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &sin) { ptr in
+        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.getsockname(probeFD, $0, &boundLen) }
+    }
+    let mixedPort = Int(UInt16(bigEndian: sin.sin_port))
+    Darwin.close(probeFD)
+    #expect(mixedPort > 0)
+
+    let yaml = """
+    mixed-port: \(mixedPort)
+    allow-lan: false
+    mode: rule
+    log-level: info
+    unified-delay: true
+    proxies:
+      - name: "Node-SS"
+        type: ss
+        server: 127.0.0.1
+        port: 18388
+        cipher: aes-128-gcm
+        password: test-password
+      - name: "Node-Trojan"
+        type: trojan
+        server: 127.0.0.1
+        port: 18443
+        password: test-password
+    proxy-groups:
+      - name: "Proxy"
+        type: select
+        proxies:
+          - DIRECT
+          - Node-SS
+          - Node-Trojan
+    rules:
+      - MATCH,Proxy
+    """
+    try yaml.write(to: tmpDir.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+
+    final class DisconnectTracker: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func inc() {
+            lock.lock()
+            count += 1
+            lock.unlock()
+        }
+        var value: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return count
+        }
+    }
+
+    let tracker = DisconnectTracker()
+    let client = CoreIPCClient()
+    defer { client.stop() }
+    client.onConnectionStateChanged = { connected, _ in
+        if !connected { tracker.inc() }
+    }
+
+    // 1. Boot real Seraph binary and exercise full QuanClash IPC lifecycle
+    try await client.start(coreBinaryURL: seraphBin, connectTimeoutSeconds: 6.0)
+    #expect(client.isConnected)
+
+    let initRaw = try await client.invokeJSONString(
+        method: .initClash,
+        encodable: CoreInitParams(homeDir: tmpDir.path, version: 1)
+    )
+    let initObj = try JSONSerialization.jsonObject(with: initRaw) as? [String: Any]
+    #expect(initObj?["data"] as? Bool == true)
+
+    let verRaw = try await client.invoke(method: .getVersion)
+    let verObj = try JSONSerialization.jsonObject(with: verRaw) as? [String: Any]
+    let seraphVer = try #require(verObj?["data"] as? String)
+    #expect(seraphVer.contains("Seraph"))
+
+    _ = try await client.invoke(method: .startLog)
+
+    let setupRaw = try await client.invokeJSONString(
+        method: .setupConfig,
+        encodable: CoreSetupParams(selectedMap: [:], testURL: "https://www.gstatic.com/generate_204"),
+        timeoutSeconds: 10.0
+    )
+    let setupObj = try JSONSerialization.jsonObject(with: setupRaw) as? [String: Any]
+    #expect(setupObj?["data"] as? String == "")
+
+    let startRaw = try await client.invoke(method: .startListener)
+    let startObj = try JSONSerialization.jsonObject(with: startRaw) as? [String: Any]
+    #expect(startObj?["data"] as? Bool == true)
+
+    try await Task.sleep(nanoseconds: 120_000_000)
+    let logs = client.recentLogsSnapshot()
+    #expect(logs.contains("[Inbound]") || logs.contains("Mixed listening"))
+
+    let proxiesRaw = try await client.invoke(method: .getProxies)
+    let proxiesObj = try JSONSerialization.jsonObject(with: proxiesRaw) as? [String: Any]
+    let proxiesData = try #require(proxiesObj?["data"] as? [String: Any])
+    let proxiesMap = try #require(proxiesData["proxies"] as? [String: Any])
+    #expect(proxiesMap["Node-SS"] != nil)
+    #expect(proxiesMap["Node-Trojan"] != nil)
+    #expect(proxiesMap["Proxy"] != nil)
+    #expect(proxiesMap["GLOBAL"] != nil)
+
+    let chgRaw = try await client.invokeJSONString(
+        method: .changeProxy,
+        encodable: CoreChangeProxyParams(groupName: "Proxy", proxyName: "Node-Trojan")
+    )
+    let chgObj = try JSONSerialization.jsonObject(with: chgRaw) as? [String: Any]
+    #expect(chgObj?["data"] as? String == "")
+
+    let trafficRaw = try await client.invoke(method: .getTraffic, data: false)
+    let trafficObj = try JSONSerialization.jsonObject(with: trafficRaw) as? [String: Any]
+    #expect((trafficObj?["data"] as? String)?.contains("up") == true)
+
+    let memRaw = try await client.invoke(method: .getMemory)
+    let memObj = try JSONSerialization.jsonObject(with: memRaw) as? [String: Any]
+    let memBytes = Int64((memObj?["data"] as? String) ?? "0") ?? 0
+    #expect(memBytes > 0)
+
+    let connRaw = try await client.invoke(method: .getConnections)
+    let connObj = try JSONSerialization.jsonObject(with: connRaw) as? [String: Any]
+    let connStr = try #require(connObj?["data"] as? String)
+    _ = try JSONDecoder().decode(CoreConnectionsSnapshot.self, from: Data(connStr.utf8))
+
+    let afReq = CoreSetAppFlowRulesRequest(rules: [
+        CoreAppFlowRuleSpec(
+            sessionId: "safari-e2e",
+            appName: "Safari",
+            bundlePath: "/Applications/Safari.app",
+            executablePath: "/Applications/Safari.app/Contents/MacOS/Safari",
+            targetProxy: "Proxy",
+            includeChildren: true,
+            enabled: true
+        )
+    ])
+    let afData = try JSONEncoder().encode(afReq)
+    let afObj = try JSONSerialization.jsonObject(with: afData)
+    let afSetRaw = try await client.invoke(method: .setAppFlowRules, data: afObj)
+    let afSetObj = try JSONSerialization.jsonObject(with: afSetRaw) as? [String: Any]
+    #expect(afSetObj?["code"] as? Int == 0)
+
+    let afGetRaw = try await client.invoke(method: .getAppFlowRules)
+    let afGetObj = try JSONSerialization.jsonObject(with: afGetRaw) as? [String: Any]
+    let afGetData = try #require(afGetObj?["data"] as? [String: Any])
+    let afBytes = try JSONSerialization.data(withJSONObject: afGetData)
+    let afSnap = try JSONDecoder().decode(CoreAppFlowRulesSnapshot.self, from: afBytes)
+    #expect(afSnap.rules?.count == 1)
+
+    // 2. If Mihomo binary is also present, verify zero-race hot-switch: Seraph -> Mihomo -> Seraph -> Mihomo
+    if let mihomoBin = mihomoURL {
+        try await client.start(coreBinaryURL: mihomoBin, connectTimeoutSeconds: 6.0)
+        #expect(client.isConnected)
+        let mVer1 = try await client.invoke(method: .getVersion)
+        let mVerStr1 = (try JSONSerialization.jsonObject(with: mVer1) as? [String: Any])?["data"] as? String ?? ""
+        #expect(!mVerStr1.isEmpty && !mVerStr1.contains("Seraph"))
+
+        try await client.start(coreBinaryURL: seraphBin, connectTimeoutSeconds: 6.0)
+        #expect(client.isConnected)
+        let sVer2 = try await client.invoke(method: .getVersion)
+        let sVerStr2 = (try JSONSerialization.jsonObject(with: sVer2) as? [String: Any])?["data"] as? String ?? ""
+        #expect(sVerStr2.contains("Seraph"))
+
+        try await client.start(coreBinaryURL: mihomoBin, connectTimeoutSeconds: 6.0)
+        #expect(client.isConnected)
+        let mVer2 = try await client.invoke(method: .getVersion)
+        let mVerStr2 = (try JSONSerialization.jsonObject(with: mVer2) as? [String: Any])?["data"] as? String ?? ""
+        #expect(!mVerStr2.isEmpty && !mVerStr2.contains("Seraph"))
+        #expect(tracker.value == 0)
+    }
+
+    let sdRaw = try await client.invoke(method: .shutdown)
+    let sdObj = try JSONSerialization.jsonObject(with: sdRaw) as? [String: Any]
+    #expect(sdObj?["data"] as? Bool == true)
 }
 
 #endif

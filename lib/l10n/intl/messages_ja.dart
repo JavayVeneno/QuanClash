@@ -155,7 +155,7 @@ class MessageLookup extends MessageLookupByLibrary {
   static String m62(name) => "「${name}」は組み込みポリシーのため使用できません";
 
   static String m63(name, dialer) =>
-      "出口「${name}」には既に dialer-proxy「${dialer}」があります";
+      "出口「${name}」の既存 dialer-proxy「${dialer}」は複製ノード上でこのチェーンの入口に上書きされます（元ノードは変更されません）";
 
   static String m64(name) => "ノード「${name}」が見つかりません";
 
@@ -1564,6 +1564,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsBackupNow": MessageLookupByLibrary.simpleMessage("今すぐバックアップ"),
     "settingsBackupRemote": MessageLookupByLibrary.simpleMessage("WebDAV"),
     "settingsBindDav": MessageLookupByLibrary.simpleMessage("連携"),
+    "settingsCoreBinary": MessageLookupByLibrary.simpleMessage("コアバイナリ"),
+    "settingsCoreBinaryNotFound": MessageLookupByLibrary.simpleMessage(
+      "選択したコアの実行ファイルが見つかりません",
+    ),
+    "settingsCoreBundled": MessageLookupByLibrary.simpleMessage("内蔵"),
+    "settingsCoreEngine": MessageLookupByLibrary.simpleMessage("コアエンジン"),
+    "settingsCoreEngineDesc": MessageLookupByLibrary.simpleMessage(
+      "Mihomo とオプションの Seraph Rust コアを切り替えます",
+    ),
+    "settingsCoreResetBinary": MessageLookupByLibrary.simpleMessage("内蔵を使用"),
+    "settingsCoreSelectBinary": MessageLookupByLibrary.simpleMessage("選択…"),
+    "settingsCoreSwitching": MessageLookupByLibrary.simpleMessage(
+      "コアを切り替えています…",
+    ),
     "settingsCurrentCore": MessageLookupByLibrary.simpleMessage("現在のコア"),
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage("カスタムアクセントカラー"),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("適用"),

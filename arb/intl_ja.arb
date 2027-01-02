@@ -828,7 +828,7 @@
   "proxyChainErrExitEmpty": "出口が空です：1 つ以上追加してください",
   "proxyChainErrBuiltin": "「{name}」は組み込みポリシーのため使用できません",
   "proxyChainErrBothSides": "「{name}」を入口と出口の両方に指定できません",
-  "proxyChainErrExitDialer": "出口「{name}」には既に dialer-proxy「{dialer}」があります",
+  "proxyChainErrExitDialer": "出口「{name}」の既存 dialer-proxy「{dialer}」は複製ノード上でこのチェーンの入口に上書きされます（元ノードは変更されません）",
   "proxyChainErrCycle": "循環参照が検出されました",
   "proxyChainErrProviderStrict": "厳格 DNS モードではプロバイダーノードを使用できません",
   "proxyChainErrMissingNode": "ノード「{name}」が見つかりません",
@@ -1015,5 +1015,13 @@
   "proxiesBatchPurityProgress": "純度テスト中 ({completed}/{total}) · クリックで中止",
   "proxiesBatchPurityEmpty": "現在のグループに測定可能なノードがありません",
   "proxiesBatchPurityDone": "純度一括測定が完了：{succeeded}/{total} 件取得",
-  "proxiesBatchPurityCancelled": "純度測定を中止しました（{succeeded}/{completed} 件取得）"
+  "proxiesBatchPurityCancelled": "純度測定を中止しました（{succeeded}/{completed} 件取得）",
+  "settingsCoreEngine": "コアエンジン",
+  "settingsCoreEngineDesc": "Mihomo とオプションの Seraph Rust コアを切り替えます",
+  "settingsCoreBinary": "コアバイナリ",
+  "settingsCoreSelectBinary": "選択…",
+  "settingsCoreResetBinary": "内蔵を使用",
+  "settingsCoreBinaryNotFound": "選択したコアの実行ファイルが見つかりません",
+  "settingsCoreBundled": "内蔵",
+  "settingsCoreSwitching": "コアを切り替えています…"
 }

@@ -38,11 +38,40 @@ static LOGS: Lazy<Arc<Mutex<VecDeque<String>>>> =
 static PROCESS: Lazy<Arc<Mutex<Option<std::process::Child>>>> =
     Lazy::new(|| Arc::new(Mutex::new(None)));
 
+fn parse_allowed_tokens(primary: &str, extra: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    for raw in primary
+        .split([',', ';'])
+        .chain(extra.split([',', ';']))
+    {
+        let normalized = raw.trim().to_ascii_lowercase();
+        if normalized.is_empty() || tokens.iter().any(|t| t == &normalized) {
+            continue;
+        }
+        tokens.push(normalized);
+    }
+    tokens
+}
+
+fn is_hash_allowed(sha256: &str, allowed: &[String]) -> bool {
+    let normalized = sha256.trim().to_ascii_lowercase();
+    !normalized.is_empty() && allowed.iter().any(|token| token == &normalized)
+}
+
+fn ping_token_value(primary: &str, extra: &str) -> String {
+    parse_allowed_tokens(primary, extra).join(",")
+}
+
 fn start(start_params: StartParams) -> impl Reply {
     if !cfg!(debug_assertions) {
-        let sha256 = sha256_file(start_params.path.as_str()).unwrap_or("".to_string());
-        if sha256 != env!("TOKEN") {
-            return format!("The SHA256 hash of the program requesting execution is: {}. The helper program only allows execution of applications with the SHA256 hash: {}.", sha256,  env!("TOKEN"),);
+        let sha256 = sha256_file(start_params.path.as_str()).unwrap_or_default();
+        let allowed = parse_allowed_tokens(env!("TOKEN"), env!("EXTRA_TOKENS"));
+        if !is_hash_allowed(&sha256, &allowed) {
+            return format!(
+                "The SHA256 hash of the program requesting execution is: {}. The helper program only allows execution of applications with SHA256 hash in: [{}].",
+                sha256,
+                allowed.join(", "),
+            );
         }
     }
     stop();
@@ -108,7 +137,9 @@ fn get_logs() -> impl Reply {
 }
 
 pub async fn run_service() -> anyhow::Result<()> {
-    let api_ping = warp::get().and(warp::path("ping")).map(|| env!("TOKEN"));
+    let api_ping = warp::get()
+        .and(warp::path("ping"))
+        .map(|| ping_token_value(env!("TOKEN"), env!("EXTRA_TOKENS")));
 
     let api_start = warp::post()
         .and(warp::path("start"))
@@ -124,4 +155,56 @@ pub async fn run_service() -> anyhow::Result<()> {
         .await;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIHOMO_HASH: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+    const SERAPH_MSVC_HASH: &str =
+        "33a2fbf47de9719625b34e61dc3ee01961d323f962f814e9995b905484d5dfa4";
+    const SERAPH_SLIM_HASH: &str =
+        "4fbefbbb7cd4eafa2c1a2413bd75ffb67efd57ac185578ba10ab9e3111af1e4b";
+
+    #[test]
+    fn single_token_preserves_legacy_ping_value_and_matching() {
+        let allowed = parse_allowed_tokens(MIHOMO_HASH, "");
+        assert_eq!(allowed, vec![MIHOMO_HASH.to_string()]);
+        assert_eq!(ping_token_value(MIHOMO_HASH, ""), MIHOMO_HASH);
+        assert!(is_hash_allowed(MIHOMO_HASH, &allowed));
+        assert!(is_hash_allowed(&MIHOMO_HASH.to_ascii_uppercase(), &allowed));
+        assert!(!is_hash_allowed("", &allowed));
+        assert!(!is_hash_allowed(SERAPH_MSVC_HASH, &allowed));
+    }
+
+    #[test]
+    fn multi_token_allows_mihomo_and_seraph_with_dedup_and_case_folding() {
+        let extra = format!(
+            " {} ; {} , {} , ",
+            SERAPH_MSVC_HASH.to_ascii_uppercase(),
+            SERAPH_SLIM_HASH,
+            MIHOMO_HASH.to_ascii_uppercase(),
+        );
+        let allowed = parse_allowed_tokens(MIHOMO_HASH, &extra);
+        assert_eq!(
+            allowed,
+            vec![
+                MIHOMO_HASH.to_string(),
+                SERAPH_MSVC_HASH.to_string(),
+                SERAPH_SLIM_HASH.to_string(),
+            ]
+        );
+        assert_eq!(
+            ping_token_value(MIHOMO_HASH, &extra),
+            format!("{MIHOMO_HASH},{SERAPH_MSVC_HASH},{SERAPH_SLIM_HASH}")
+        );
+        assert!(is_hash_allowed(MIHOMO_HASH, &allowed));
+        assert!(is_hash_allowed(SERAPH_MSVC_HASH, &allowed));
+        assert!(is_hash_allowed(SERAPH_SLIM_HASH, &allowed));
+        assert!(!is_hash_allowed(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            &allowed
+        ));
+    }
 }

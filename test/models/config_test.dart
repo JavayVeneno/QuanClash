@@ -110,6 +110,8 @@ void main() {
       expect(restored.restoreStrategy, RestoreStrategy.compatible);
       expect(restored.customUserAgent, '');
       expect(restored.testUrl, defaultTestUrl);
+      expect(restored.coreEngine, CoreEngine.mihomo);
+      expect(restored.customCorePaths, isEmpty);
     });
 
     test('custom values survive round-trip', () {
@@ -120,6 +122,8 @@ void main() {
         closeConnections: false,
         testUrl: 'https://custom.test',
         customUserAgent: 'CustomUA/1.0',
+        coreEngine: CoreEngine.seraph,
+        customCorePaths: {'seraph': r'C:\tools\seraph.exe'},
       );
       final restored = roundTrip(
         () => props.toJson(),
@@ -131,6 +135,16 @@ void main() {
       expect(restored.closeConnections, false);
       expect(restored.testUrl, 'https://custom.test');
       expect(restored.customUserAgent, 'CustomUA/1.0');
+      expect(restored.coreEngine, CoreEngine.seraph);
+      expect(restored.customCorePaths, {'seraph': r'C:\tools\seraph.exe'});
+    });
+
+    test('legacy JSON without coreEngine defaults to mihomo', () {
+      final restored = AppSettingProps.fromJson(const {
+        'locale': 'en',
+      });
+      expect(restored.coreEngine, CoreEngine.mihomo);
+      expect(restored.customCorePaths, isEmpty);
     });
 
     test('safeFromJson returns default on null', () {

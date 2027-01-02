@@ -3,18 +3,33 @@ import Foundation
 struct ParsedClashConfig {
     let nodes: [ProxyNodeItem]
     let groups: [ProxyGroupItem]
+    let matchRuleTarget: String?
+
+    init(
+        nodes: [ProxyNodeItem],
+        groups: [ProxyGroupItem],
+        matchRuleTarget: String? = nil
+    ) {
+        self.nodes = nodes
+        self.groups = groups
+        self.matchRuleTarget = matchRuleTarget
+    }
 }
 
 /// Pure-Swift Clash / Mihomo YAML parser that handles both block mappings and inline `{ ... }`
 /// syntax for `proxies:` and `proxy-groups:`, plus `Subscription-Userinfo` header decoding.
 enum ClashConfigParser {
     static func parse(yaml: String) -> ParsedClashConfig {
-        let cleaned = yaml.replacingOccurrences(of: "\u{FEFF}", with: "")
-        let lines = cleaned.components(separatedBy: .newlines)
+        let cleaned = yaml
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let lines = cleaned.components(separatedBy: "\n")
         var rawProxies: [[String: String]] = []
         var rawGroups: [(fields: [String: String], proxies: [String])] = []
+        var matchRuleTarget: String? = nil
 
-        enum Section { case none, proxies, proxyGroups }
+        enum Section { case none, proxies, proxyGroups, rules }
         var section: Section = .none
 
         var currentProxy: [String: String]? = nil
@@ -61,6 +76,8 @@ enum ClashConfigParser {
                     section = .proxies
                 } else if trimmed.hasPrefix("proxy-groups:") {
                     section = .proxyGroups
+                } else if trimmed.hasPrefix("rules:") {
+                    section = .rules
                 } else {
                     section = .none
                 }
@@ -69,6 +86,17 @@ enum ClashConfigParser {
 
             switch section {
             case .none:
+                continue
+
+            case .rules:
+                if trimmed.hasPrefix("- ") {
+                    let ruleStr = unquote(String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces))
+                    let parts = ruleStr.split(separator: ",", omittingEmptySubsequences: false)
+                        .map { $0.trimmingCharacters(in: .whitespaces) }
+                    if parts.count >= 2 && parts[0].uppercased() == "MATCH" && !parts[1].isEmpty {
+                        matchRuleTarget = parts[1]
+                    }
+                }
                 continue
 
             case .proxies:
@@ -219,7 +247,11 @@ enum ClashConfigParser {
             ))
         }
 
-        return ParsedClashConfig(nodes: nodes, groups: groups)
+        return ParsedClashConfig(
+            nodes: nodes,
+            groups: groups,
+            matchRuleTarget: matchRuleTarget
+        )
     }
 
     /// Parses standard Clash `Subscription-Userinfo: upload=123; download=456; total=789; expire=1799999999` header.

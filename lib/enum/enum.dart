@@ -573,6 +573,15 @@ enum LoadingTag {
 
 enum CoreStatus { connecting, connected, disconnected }
 
+enum CoreEngine { mihomo, seraph }
+
+extension CoreEngineExt on CoreEngine {
+  String get displayName => switch (this) {
+    CoreEngine.mihomo => 'Mihomo',
+    CoreEngine.seraph => 'Seraph',
+  };
+}
+
 enum RuleScene { added, disabled, custom }
 
 enum ItemPosition {

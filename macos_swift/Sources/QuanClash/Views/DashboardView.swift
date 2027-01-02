@@ -480,7 +480,7 @@ struct DashboardView: View {
                             .fill(p.accent.opacity(0.24))
                             .frame(height: 1.5)
                             .padding(.horizontal, 4)
-                        Text(state.coreConnected ? "正在采集实时网速…" : "未连接内核，连接 QuanClashCore 后显示实时曲线")
+                        Text(state.coreConnected ? "正在采集实时网速…" : "未连接内核，连接 \(state.coreEngine.title) 后显示实时曲线")
                             .font(.system(size: 11.5))
                             .foregroundStyle(p.ink3)
                     }

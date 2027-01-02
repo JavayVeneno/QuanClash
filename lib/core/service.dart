@@ -21,6 +21,23 @@ class CoreService extends CoreHandlerInterface {
 
   Process? _process;
 
+  CoreEngine _activeEngine = CoreEngine.mihomo;
+
+  String? _activeCorePath;
+
+  CoreEngine get activeEngine => _activeEngine;
+
+  String get activeCorePath => _activeCorePath ?? appPath.defaultCorePath;
+
+  void configureEngine(CoreEngine engine, {String? corePath}) {
+    _activeEngine = engine;
+    if (corePath != null && corePath.trim().isNotEmpty) {
+      _activeCorePath = corePath.trim();
+    } else {
+      _activeCorePath = appPath.resolveCorePath(engine) ?? appPath.defaultCorePath;
+    }
+  }
+
   factory CoreService() {
     _instance ??= CoreService._internal();
     return _instance!;
@@ -91,35 +108,87 @@ class CoreService extends CoreHandlerInterface {
     );
   }
 
-  Future<void> start() async {
+  Future<String> start() async {
     if (_process != null) {
       await shutdown(false);
     }
+    final binaryPath = activeCorePath;
+    if (!File(binaryPath).existsSync()) {
+      final msg = 'Core binary not found: $binaryPath';
+      commonPrint.log(msg, logLevel: LogLevel.error);
+      _handleInvokeCrashEvent();
+      return msg;
+    }
     if (system.isWindows && await system.checkIsAdmin()) {
-      final isSuccess = await request.startCoreByHelper(_transport.address);
+      final isSuccess = await request.startCoreByHelper(
+        _transport.address,
+        corePath: binaryPath,
+      );
       if (isSuccess) {
-        await _transport.connectionCompleter.future;
-        return;
+        try {
+          await _transport.connectionCompleter.future.timeout(
+            const Duration(seconds: 10),
+          );
+          return '';
+        } on TimeoutException {
+          commonPrint.log(
+            'Helper started core but IPC connection timed out',
+            logLevel: LogLevel.warning,
+          );
+          await request.stopCoreByHelper();
+        }
+      } else {
+        commonPrint.log(
+          'Helper rejected $binaryPath; falling back to direct process start',
+          logLevel: LogLevel.warning,
+        );
       }
     }
     try {
-      _process = await Process.start(appPath.corePath, [_transport.address]);
+      _process = await Process.start(binaryPath, [_transport.address]);
     } catch (e) {
-      commonPrint.log(
-        'Failed to start core process: $e',
-        logLevel: LogLevel.error,
-      );
+      final msg = 'Failed to start core process ($binaryPath): $e';
+      commonPrint.log(msg, logLevel: LogLevel.error);
       _handleInvokeCrashEvent();
-      return;
+      return msg;
     }
-    _process?.stdout.listen((_) {});
-    _process?.stderr.listen((e) {
-      final error = utf8.decode(e);
+    final proc = _process!;
+    proc.stdout.listen((_) {});
+    proc.stderr.listen((e) {
+      final error = utf8.decode(e, allowMalformed: true);
       if (error.isNotEmpty) {
         commonPrint.log(error, logLevel: LogLevel.warning);
       }
     });
-    await _transport.connectionCompleter.future;
+    final exitCompleter = Completer<int>();
+    unawaited(
+      proc.exitCode.then((code) {
+        if (!exitCompleter.isCompleted) {
+          exitCompleter.complete(code);
+        }
+      }),
+    );
+    try {
+      final result = await Future.any<Object?>([
+        _transport.connectionCompleter.future.then<Object?>((_) => 'ok'),
+        exitCompleter.future.then<Object?>((code) => code),
+      ]).timeout(const Duration(seconds: 10));
+      if (result is int) {
+        final msg = 'Core process exited before IPC connect (code: $result)';
+        commonPrint.log(msg, logLevel: LogLevel.error);
+        _process = null;
+        _handleInvokeCrashEvent();
+        return msg;
+      }
+      return '';
+    } on TimeoutException {
+      final msg = 'Timed out waiting for core IPC connection: $binaryPath';
+      commonPrint.log(msg, logLevel: LogLevel.error);
+      _process?.kill();
+      _process = null;
+      _handleInvokeCrashEvent();
+      return msg;
+    }
   }
 
   @override
@@ -137,6 +206,14 @@ class CoreService extends CoreHandlerInterface {
   @override
   Future<bool> shutdown(bool isUser) async {
     _shutdownCompleter = Completer();
+    if (_transport.connectionCompleter.isCompleted) {
+      try {
+        await invoke<bool>(
+          method: ActionMethod.shutdown,
+          timeout: const Duration(milliseconds: 600),
+        );
+      } catch (_) {}
+    }
     if (system.isWindows) {
       await request.stopCoreByHelper();
     }
@@ -159,9 +236,8 @@ class CoreService extends CoreHandlerInterface {
   }
 
   @override
-  Future<String> preload() async {
-    await start();
-    return '';
+  Future<String> preload() {
+    return start();
   }
 
   @override

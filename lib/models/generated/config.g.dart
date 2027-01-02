@@ -37,6 +37,14 @@ _AppSettingProps _$AppSettingPropsFromJson(Map<String, dynamic> json) =>
       showTrayTitle: json['showTrayTitle'] as bool? ?? true,
       customUserAgent: json['customUserAgent'] as String? ?? '',
       riskApiUrl: json['riskApiUrl'] as String? ?? '',
+      coreEngine:
+          $enumDecodeNullable(_$CoreEngineEnumMap, json['coreEngine']) ??
+          CoreEngine.mihomo,
+      customCorePaths:
+          (json['customCorePaths'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(k, e as String),
+          ) ??
+          const {},
     );
 
 Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
@@ -65,7 +73,14 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'showTrayTitle': instance.showTrayTitle,
       'customUserAgent': instance.customUserAgent,
       'riskApiUrl': instance.riskApiUrl,
+      'coreEngine': _$CoreEngineEnumMap[instance.coreEngine]!,
+      'customCorePaths': instance.customCorePaths,
     };
+
+const _$CoreEngineEnumMap = {
+  CoreEngine.mihomo: 'mihomo',
+  CoreEngine.seraph: 'seraph',
+};
 
 const _$RestoreStrategyEnumMap = {
   RestoreStrategy.compatible: 'compatible',

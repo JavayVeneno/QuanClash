@@ -242,13 +242,13 @@ enum CoreIPCError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .binaryNotFound:
-            return "未检测到 QuanClashCore 二进制，当前以本地预览引擎运行"
+            return "未检测到代理内核二进制，当前以本地预览引擎运行"
         case .socketCreationFailed(let code):
             return "Unix Socket 创建失败 (errno=\(code))"
         case .socketBindFailed(let code):
             return "Unix Socket 绑定失败 (errno=\(code))"
         case .notConnected:
-            return "Mihomo 内核未连接"
+            return "代理内核未连接"
         case .timeout(let method):
             return "内核调用超时：\(method)"
         case .coreReturnedError(let msg):

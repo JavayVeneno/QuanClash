@@ -15,6 +15,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'common/common.dart';
+import 'core/core.dart';
 import 'database/database.dart';
 import 'enum/enum.dart';
 import 'l10n/l10n.dart';
@@ -330,6 +331,31 @@ class GlobalState {
     container.read(profilesActionProvider.notifier).autoUpdateProfiles();
     container.read(commonActionProvider.notifier).autoCheckUpdate();
     autoLaunch?.updateStatus(container.read(appSettingProvider).autoLaunch);
+    if (system.isDesktop) {
+      final appSetting = container.read(appSettingProvider);
+      final selectedEngine = appSetting.coreEngine;
+      final customPath = appSetting.customCorePaths[selectedEngine.name];
+      final resolved = appPath.resolveCorePath(
+        selectedEngine,
+        customPath: customPath,
+      );
+      if (resolved != null) {
+        coreController.configureEngine(selectedEngine, corePath: resolved);
+      } else if (selectedEngine != CoreEngine.mihomo) {
+        final fallback = appPath.resolveCorePath(CoreEngine.mihomo);
+        if (fallback != null) {
+          coreController.configureEngine(CoreEngine.mihomo, corePath: fallback);
+          container
+              .read(appSettingProvider.notifier)
+              .update((state) => state.copyWith(coreEngine: CoreEngine.mihomo));
+          showNotifier(currentAppLocalizations.settingsCoreBinaryNotFound);
+        } else {
+          coreController.configureEngine(selectedEngine);
+        }
+      } else {
+        coreController.configureEngine(CoreEngine.mihomo);
+      }
+    }
     await container.read(coreActionProvider.notifier).connectCore();
     await container.read(coreActionProvider.notifier).initCore();
     await container.read(setupActionProvider.notifier).initStatus();

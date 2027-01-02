@@ -28,6 +28,7 @@ class NodeQualityProbe {
   factory NodeQualityProbe.fromJson(
     Map<String, dynamic> json, {
     required String provider,
+    bool allowSeraphCompat = false,
   }) {
     if (json['provider'] != provider) {
       throw const FormatException('Unexpected node quality provider');
@@ -38,6 +39,7 @@ class NodeQualityProbe {
       'timeout' => NodeQualityStatus.timeout,
       'unavailable' => NodeQualityStatus.unavailable,
       'not-requested' => NodeQualityStatus.notRequested,
+      'skipped' when allowSeraphCompat => NodeQualityStatus.notRequested,
       _ => throw const FormatException('Invalid node quality status'),
     };
     final ip = json['egressIp'] as String?;
@@ -49,16 +51,25 @@ class NodeQualityProbe {
             address.rawAddress.every((byte) => byte == 0))) {
       throw const FormatException('Invalid node quality IP');
     }
-    final ttfb = json['ttfbMs'] as int?;
+    var ttfb = json['ttfbMs'] as int?;
     final score = json['riskScore'] as int?;
     final residential = json['isResidential'] as bool?;
     final colo = json['colo'] as String?;
-    final country = json['country'] as String?;
+    var country = json['country'] as String?;
     if ((ttfb != null && (ttfb < 0 || ttfb > 12000)) ||
         (score != null && (score < 0 || score > 100)) ||
         (colo != null && !RegExp(r'^[A-Z]{3}$').hasMatch(colo)) ||
         (country != null && !RegExp(r'^[A-Z]{2}$').hasMatch(country))) {
       throw const FormatException('Invalid node quality metrics');
+    }
+    if (allowSeraphCompat) {
+      if (status != NodeQualityStatus.ok) {
+        ttfb = null;
+      }
+      if (provider != 'cloudflare') {
+        ttfb = null;
+        country = null;
+      }
     }
     // A custom service may return only a score; the network probe already
     // established the egress IP, so an echoed IP is optional there.
@@ -131,11 +142,13 @@ class NodeQualityResult {
           : quality.status == NodeQualityStatus.notRequested);
 
   factory NodeQualityResult.fromJson(Map<String, dynamic> json) {
+    final source = json['source'];
     if (json['schemaVersion'] is! int ||
         json['schemaVersion'] != 1 ||
-        json['source'] != 'selected-proxy') {
+        (source != 'selected-proxy' && source != 'seraph-core')) {
       throw const FormatException('Unsupported node quality schema');
     }
+    final allowSeraphCompat = source == 'seraph-core';
     final name = json['proxyName'] as String;
     final sampledAt = DateTime.tryParse(json['sampledAt'] as String);
     if (name.isEmpty || sampledAt == null || !sampledAt.isUtc) {
@@ -152,10 +165,12 @@ class NodeQualityResult {
       network: NodeQualityProbe.fromJson(
         Map<String, dynamic>.from(json['network'] as Map),
         provider: 'cloudflare',
+        allowSeraphCompat: allowSeraphCompat,
       ),
       quality: NodeQualityProbe.fromJson(
         qualityJson,
         provider: qualityProvider as String,
+        allowSeraphCompat: allowSeraphCompat,
       ),
     );
   }

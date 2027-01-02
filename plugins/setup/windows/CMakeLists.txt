@@ -17,8 +17,17 @@ add_dependencies(${BINARY_NAME} setup_buildkit_build)
 get_filename_component(PROJECT_ROOT "${CMAKE_SOURCE_DIR}" DIRECTORY)
 buildkit_output_root(BUILDKIT_ARTIFACT_ROOT)
 
-set(setup_bundled_libraries
+set(_setup_bundled_libraries
   "${BUILDKIT_ARTIFACT_ROOT}/windows/QuanClashCore.exe"
   "${BUILDKIT_ARTIFACT_ROOT}/windows/QuanClashHelperService.exe"
+)
+foreach(_optional_lib seraph.exe seraph-slim.exe wintun.dll)
+  if(EXISTS "${BUILDKIT_ARTIFACT_ROOT}/windows/${_optional_lib}")
+    list(APPEND _setup_bundled_libraries "${BUILDKIT_ARTIFACT_ROOT}/windows/${_optional_lib}")
+  endif()
+endforeach()
+
+set(setup_bundled_libraries
+  ${_setup_bundled_libraries}
   PARENT_SCOPE
 )

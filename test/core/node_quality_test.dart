@@ -157,6 +157,52 @@ void main() {
     }
   });
 
+  test('accepts seraph-core source with skipped and extra quality probe metadata', () {
+    final report = NodeQualityResult.fromJson({
+      'schemaVersion': 1,
+      'source': 'seraph-core',
+      'proxyName': 'node',
+      'sampledAt': '2026-10-30T01:02:03Z',
+      'network': {
+        'provider': 'cloudflare',
+        'status': 'failed',
+        'reason': 'http-503',
+        'ttfbMs': 88,
+      },
+      'quality': {
+        'provider': 'ippure',
+        'status': 'ok',
+        'egressIp': '203.0.113.1',
+        'country': 'US',
+        'ttfbMs': 120,
+        'riskScore': 12,
+        'isResidential': true,
+      },
+    });
+    expect(report.network.status, NodeQualityStatus.failed);
+    expect(report.network.ttfbMs, isNull);
+    expect(report.quality.status, NodeQualityStatus.ok);
+    expect(report.quality.riskScore, 12);
+    expect(report.quality.isResidential, isTrue);
+
+    final skippedReport = NodeQualityResult.fromJson({
+      'schemaVersion': 1,
+      'source': 'seraph-core',
+      'proxyName': 'node',
+      'sampledAt': '2026-10-30T01:02:03Z',
+      'network': {
+        'provider': 'cloudflare',
+        'status': 'ok',
+        'egressIp': '203.0.113.1',
+        'colo': 'HKG',
+        'country': 'HK',
+        'ttfbMs': 45,
+      },
+      'quality': {'provider': 'ippure', 'status': 'skipped'},
+    });
+    expect(skippedReport.quality.status, NodeQualityStatus.notRequested);
+  });
+
   test('rejects invalid, mixed and failure metrics', () {
     for (final change in [
       {'status': 'new-status'},

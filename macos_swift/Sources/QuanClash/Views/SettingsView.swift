@@ -697,20 +697,32 @@ struct SettingsView: View {
                 rowDivider
 
                 HStack(spacing: 12) {
-                    HStack(spacing: 8) {
-                        Text("代理内核")
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(p.ink1)
-                        Text(
-                            state.coreConnected
-                                ? "运行中"
-                                : (state.isSelectedCoreBinaryInstalled ? "未连接" : "未安装")
-                        )
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(state.coreConnected ? p.green : p.orange)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill((state.coreConnected ? p.green : p.orange).opacity(p.isDark ? 0.20 : 0.12)))
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text("代理内核")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(p.ink1)
+                            Text(
+                                state.coreConnected
+                                    ? "运行中"
+                                    : (state.isSelectedCoreBinaryInstalled ? "未连接" : "未安装")
+                            )
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(state.coreConnected ? p.green : p.orange)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill((state.coreConnected ? p.green : p.orange).opacity(p.isDark ? 0.20 : 0.12)))
+                        }
+                        if let customPath = state.customCorePaths[state.coreEngine.rawValue], !customPath.isEmpty {
+                            Text("\(state.coreEngine.title) · \(state.coreVersion) · 自定义：\(URL(fileURLWithPath: customPath).lastPathComponent)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(p.ink3)
+                                .lineLimit(1)
+                        } else {
+                            Text("\(state.coreEngine.title) · \(state.coreVersion)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(p.ink3)
+                        }
                     }
                     Spacer()
                     HStack(spacing: 8) {
@@ -732,7 +744,21 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
 
-                        if (CoreEngineKind.showExperimentalEngineSwitcher && state.coreEngine == .quanCore) || !state.isSelectedCoreBinaryInstalled {
+                        if state.customCorePaths[state.coreEngine.rawValue] != nil {
+                            Button {
+                                state.resetCustomCoreBinary()
+                            } label: {
+                                Text("恢复内置")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(p.ink2)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6.5)
+                                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(p.wellBackground))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        if (CoreEngineKind.showExperimentalEngineSwitcher && state.coreEngine == .seraph) || !state.isSelectedCoreBinaryInstalled {
                             Button {
                                 state.chooseCoreBinaryPanel()
                             } label: {

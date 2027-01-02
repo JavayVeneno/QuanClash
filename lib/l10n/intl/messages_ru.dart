@@ -172,7 +172,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "«${name}» — встроенная политика, нельзя добавить в цепочку";
 
   static String m63(name, dialer) =>
-      "У выхода «${name}» уже задан dialer-proxy «${dialer}»";
+      "У выхода «${name}» уже задан dialer-proxy «${dialer}»; в клоне цепочки он будет заменён на вход этой цепочки";
 
   static String m64(name) => "Узел «${name}» не найден в текущем профиле";
 
@@ -1955,6 +1955,22 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "settingsBackupRemote": MessageLookupByLibrary.simpleMessage("WebDAV"),
     "settingsBindDav": MessageLookupByLibrary.simpleMessage("Привязать"),
+    "settingsCoreBinary": MessageLookupByLibrary.simpleMessage("Файл ядра"),
+    "settingsCoreBinaryNotFound": MessageLookupByLibrary.simpleMessage(
+      "Исполняемый файл выбранного ядра не найден",
+    ),
+    "settingsCoreBundled": MessageLookupByLibrary.simpleMessage("Встроенное"),
+    "settingsCoreEngine": MessageLookupByLibrary.simpleMessage("Движок ядра"),
+    "settingsCoreEngineDesc": MessageLookupByLibrary.simpleMessage(
+      "Переключение между Mihomo и опциональным Rust-ядром Seraph",
+    ),
+    "settingsCoreResetBinary": MessageLookupByLibrary.simpleMessage(
+      "Встроенное",
+    ),
+    "settingsCoreSelectBinary": MessageLookupByLibrary.simpleMessage("Выбрать…"),
+    "settingsCoreSwitching": MessageLookupByLibrary.simpleMessage(
+      "Переключение ядра…",
+    ),
     "settingsCurrentCore": MessageLookupByLibrary.simpleMessage("Текущее ядро"),
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage(
       "Свой акцентный цвет",

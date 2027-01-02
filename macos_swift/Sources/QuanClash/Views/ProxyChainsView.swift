@@ -531,7 +531,7 @@ struct ProxyChainsView: View {
     // MARK: - Validation Issues Banner
 
     private var issuesBanner: some View {
-        let first = validationIssues[0]
+        let first = validationIssues.first(where: \.isError) ?? validationIssues[0]
         let tint = first.isError ? p.red : p.orange
         return HStack(spacing: 8) {
             Image(systemName: first.isError ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -766,7 +766,13 @@ struct ProxyChainsView: View {
         let delay = state.nodeDelays[nodeName]
         let cardKey = "card-\(isEntry ? "entry" : "exit")-\(nodeName)"
         let cardFlashing = flashingTargetKey == cardKey
-        let hasErr = cardFlashing || validationIssues.contains { $0.isError && $0.targetKey == cardKey }
+        let hasErr = validationIssues.contains { $0.isError && $0.targetKey == cardKey }
+        let hasWarn = validationIssues.contains { !$0.isError && $0.targetKey == cardKey }
+        let cardHighlight: Color? = {
+            if hasErr { return p.red }
+            if hasWarn || cardFlashing { return p.orange }
+            return nil
+        }()
         let side: ChainDragSource = isEntry ? .entry : .exit
 
         return VStack(alignment: .leading, spacing: 6) {
@@ -841,7 +847,7 @@ struct ProxyChainsView: View {
         .surfaceCard(
             palette: p,
             cornerRadius: 11,
-            highlight: hasErr ? p.red : nil
+            highlight: cardHighlight
         )
         .draggable(ChainDragPayload(nodeName: nodeName, source: side)) {
             HStack(spacing: 6) {
@@ -1245,7 +1251,7 @@ struct ProxyChainsView: View {
     // MARK: - YAML Sheet, Empty States & Disabled Overlay
 
     private func yamlPreviewSheet(chain: ProxyChainModel) -> some View {
-        let yaml = ProxyChainYAMLGenerator.render(chain: chain)
+        let yaml = ProxyChainYAMLGenerator.render(chain: chain, knownNodes: state.allNodesByName)
         return VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {

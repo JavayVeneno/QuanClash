@@ -49,7 +49,7 @@ class CoreEventManager {
             final data = event.data as Map<String, dynamic>;
             listener.onGeoUpdate(
               data['type'] as String,
-              data['updating'] as bool,
+              data['updating'] as bool? ?? false,
               data['skipped'] as bool? ?? false,
               data['error'] as String?,
             );

@@ -391,7 +391,7 @@ List<ChainIssue> validateSingleChain(
     if (existingDialer is String && existingDialer.trim().isNotEmpty) {
       issues.add(
         ChainIssue(
-          level: ChainIssueLevel.error,
+          level: ChainIssueLevel.warning,
           code: ChainIssueCode.exitHasDialer,
           chainId: chain.id,
           chainName: chain.name,
@@ -400,6 +400,22 @@ List<ChainIssue> validateSingleChain(
           targetSide: ChainTargetSide.exit,
         ),
       );
+      if (chain.failurePolicy == ChainFailurePolicy.directFallback &&
+          trimmedName.isNotEmpty) {
+        final directCopy = chain.exitDirectCopyName(member);
+        if (existingNames.contains(directCopy)) {
+          issues.add(
+            ChainIssue(
+              level: ChainIssueLevel.error,
+              code: ChainIssueCode.nameConflict,
+              chainId: chain.id,
+              chainName: chain.name,
+              nodeName: directCopy,
+              targetSide: ChainTargetSide.exit,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -408,7 +424,13 @@ List<ChainIssue> validateSingleChain(
   final generatedNames = <String>{
     chain.groupName,
     if (entryMembers.length > 1) chain.entryGroupName,
-    for (final m in exitMembers) chain.exitCopyName(m),
+    for (final m in exitMembers) ...[
+      chain.exitCopyName(m),
+      if (chain.failurePolicy == ChainFailurePolicy.directFallback &&
+          staticProxies[m]?['dialer-proxy'] is String &&
+          (staticProxies[m]!['dialer-proxy'] as String).trim().isNotEmpty)
+        chain.exitDirectCopyName(m),
+    ],
   };
   for (final member in entryMembers) {
     final visited = <String>{};
@@ -459,7 +481,10 @@ List<ChainIssue> validateSingleChain(
     }
   }
 
-  return issues;
+  return [
+    ...issues.where((i) => i.isError),
+    ...issues.where((i) => !i.isError),
+  ];
 }
 
 /// Applies valid [chains] onto a deep copy of [rawConfig].
@@ -498,6 +523,7 @@ ProxyChainApplyResult applyProxyChains(
   final issuesByChainId = <int, List<ChainIssue>>{};
   final activeChainGroupNames = <String>[];
   final reservedNames = <String>{};
+  final excludedSelectGroupsByChain = <String, Set<String>>{};
 
   for (final chain in chains) {
     if (!chain.enabled) {
@@ -525,6 +551,29 @@ ProxyChainApplyResult applyProxyChains(
         ? entryMembers.first
         : chain.entryGroupName;
 
+    // Collect upstream dialer targets reachable from this chain's entry members
+    // so we never inject this chain into its own entry dialer `select` group.
+    final upstreamEntryTargets = <String>{};
+    for (final entryMember in entryMembers) {
+      final visited = <String>{entryMember};
+      final rawNext = staticProxies[entryMember]?['dialer-proxy'];
+      String? cursor =
+          rawNext is String && rawNext.trim().isNotEmpty ? rawNext.trim() : null;
+      while (cursor != null && cursor.isNotEmpty) {
+        upstreamEntryTargets.add(cursor);
+        if (!visited.add(cursor)) {
+          break;
+        }
+        final nextVal = staticProxies[cursor]?['dialer-proxy'];
+        cursor = nextVal is String && nextVal.trim().isNotEmpty
+            ? nextVal.trim()
+            : null;
+      }
+    }
+    if (upstreamEntryTargets.isNotEmpty) {
+      excludedSelectGroupsByChain[chain.groupName] = upstreamEntryTargets;
+    }
+
     if (!isSingleEntry) {
       final entryGroup = <String, dynamic>{
         'name': chain.entryGroupName,
@@ -549,6 +598,7 @@ ProxyChainApplyResult applyProxyChains(
         chain.failurePolicy == ChainFailurePolicy.block;
 
     final exitCopyNames = <String>[];
+    final directFallbackNames = <String>[];
     for (final member in exitMembers) {
       final original = staticProxies[member]!;
       final copy =
@@ -559,13 +609,29 @@ ProxyChainApplyResult applyProxyChains(
       proxiesList.add(copy);
       exitCopyNames.add(copyName);
       reservedNames.add(copyName);
+
+      if (chain.failurePolicy == ChainFailurePolicy.directFallback) {
+        final origDialer = original['dialer-proxy'];
+        if (origDialer is String && origDialer.trim().isNotEmpty) {
+          final directCopy =
+              jsonDecode(jsonEncode(original)) as Map<String, dynamic>;
+          final directName = chain.exitDirectCopyName(member);
+          directCopy['name'] = directName;
+          directCopy.remove('dialer-proxy');
+          proxiesList.add(directCopy);
+          directFallbackNames.add(directName);
+          reservedNames.add(directName);
+        } else {
+          directFallbackNames.add(member);
+        }
+      }
     }
 
     if (!isSingleExitBlock) {
       final exitGroupMembers = <String>[
         ...exitCopyNames,
         if (chain.failurePolicy == ChainFailurePolicy.directFallback)
-          ...exitMembers,
+          ...directFallbackNames,
       ];
       final exitGroup = <String, dynamic>{
         'name': chain.groupName,
@@ -603,6 +669,15 @@ ProxyChainApplyResult applyProxyChains(
     }
 
     matchSelectGroupName = findMatchSelectGroupName(config);
+    final baseDialerTargets = <String>{
+      for (final node in staticProxies.values)
+        if (node['dialer-proxy'] is String &&
+            (node['dialer-proxy'] as String).trim().isNotEmpty)
+          (node['dialer-proxy'] as String).trim(),
+    };
+    final dialerOnlyGroups = baseDialerTargets
+        .where((g) => g != matchSelectGroupName)
+        .toSet();
     final generatedGroupNames = <String>{
       chainAggregateGroupName,
       ...activeChainGroupNames,
@@ -611,14 +686,17 @@ ProxyChainApplyResult applyProxyChains(
 
     // Inject active chains at the top of every proxy-selecting `select` group
     // (such as `🔰国外流量`, `🐟漏网之鱼`, `🤖OpenAI`, etc.) so users can pick any
-    // chain directly in any selector group without being limited to MATCH.
+    // chain directly in any selector group without being limited to MATCH,
+    // while skipping dialer-only front-end relay groups (e.g. `前置-机场`) so
+    // chains never hijack upstream dialer groups or create 3-hop nesting.
     for (final item in groupsList) {
       if (item is! Map) continue;
       final groupName = item['name'];
       final groupType = (item['type'] as String?)?.toLowerCase();
       if (groupName is! String ||
           groupType != 'select' ||
-          generatedGroupNames.contains(groupName)) {
+          generatedGroupNames.contains(groupName) ||
+          dialerOnlyGroups.contains(groupName)) {
         continue;
       }
       final rawMembers = item['proxies'] is List
@@ -637,7 +715,10 @@ ProxyChainApplyResult applyProxyChains(
       }
       final toPrepend = <String>[
         for (final chainName in activeChainGroupNames)
-          if (!rawMembers.contains(chainName)) chainName,
+          if (!rawMembers.contains(chainName) &&
+              !(excludedSelectGroupsByChain[chainName]?.contains(groupName) ??
+                  false))
+            chainName,
       ];
       if (toPrepend.isNotEmpty) {
         item['proxies'] = [...toPrepend, ...rawMembers];
@@ -682,7 +763,8 @@ ProxyChain? resolveActiveProxyChain(
       return chain;
     }
     for (final member in chain.exit.members) {
-      if (candidates.contains(chain.exitCopyName(member))) {
+      if (candidates.contains(chain.exitCopyName(member)) ||
+          candidates.contains(chain.exitDirectCopyName(member))) {
         return chain;
       }
     }

@@ -6,6 +6,7 @@ import Foundation
 /// defined in `core/server.go` and `core/dial_socket.go`.
 final class CoreIPCClient: @unchecked Sendable {
     private let fixedSocketPath: String?
+    private let instanceTag: String = String(UUID().uuidString.prefix(8))
     private let timeoutQueue = DispatchQueue(label: "com.quanclash.core.ipc.timeout", qos: .utility)
     private let stateLock = NSLock()
     private let writeLock = NSLock()
@@ -34,7 +35,7 @@ final class CoreIPCClient: @unchecked Sendable {
     }
 
     /// Searches common bundle & developer paths for the selected core engine binary
-    /// (`QuanClashCore` for Mihomo, or `QuanClashRustCore` for the future Rust core).
+    /// (`QuanClashCore` for Mihomo, or `seraph` for the optional Rust Seraph core).
     /// By default, the running `.app` bundle's embedded binary takes priority over stale saved paths.
     static func discoverCoreBinary(
         engine: CoreEngineKind = .mihomo,
@@ -65,10 +66,14 @@ final class CoreIPCClient: @unchecked Sendable {
         case .mihomo:
             candidates.append(cwd.appendingPathComponent("libclash/macos/QuanClashCore"))
             candidates.append(cwd.appendingPathComponent("../libclash/macos/QuanClashCore"))
-        case .quanCore:
+        case .seraph:
             for name in engine.binaryNames {
-                candidates.append(cwd.appendingPathComponent("core_quan/target/release/\(name)"))
-                candidates.append(cwd.appendingPathComponent("../core_quan/target/release/\(name)"))
+                candidates.append(cwd.appendingPathComponent("libclash/macos/\(name)"))
+                candidates.append(cwd.appendingPathComponent("../libclash/macos/\(name)"))
+                candidates.append(cwd.appendingPathComponent("../Seraph/target/release/\(name)"))
+                candidates.append(cwd.appendingPathComponent("../../Seraph/target/release/\(name)"))
+                candidates.append(cwd.appendingPathComponent("../seraph/target/release/\(name)"))
+                candidates.append(cwd.appendingPathComponent("../../seraph/target/release/\(name)"))
             }
         }
 
@@ -115,7 +120,7 @@ final class CoreIPCClient: @unchecked Sendable {
         let (mySession, sockPath): (UInt64, String) = stateLock.withLock {
             self.sessionID += 1
             let s = self.sessionID
-            let path = self.fixedSocketPath ?? "/tmp/QuanClashCore.\(ProcessInfo.processInfo.processIdentifier).\(s).sock"
+            let path = self.fixedSocketPath ?? "/tmp/QuanClashCore.\(ProcessInfo.processInfo.processIdentifier).\(self.instanceTag).\(s).sock"
             self.activeSocketPath = path
             self.recentStderr = ""
             return (s, path)
@@ -129,17 +134,20 @@ final class CoreIPCClient: @unchecked Sendable {
             }
         }
 
+        let coreName = coreBinaryURL.lastPathComponent
         let proc = Process()
         proc.executableURL = coreBinaryURL
         proc.arguments = [sockPath]
-        var env = ProcessInfo.processInfo.environment
-        if env["GOGC"] == nil {
-            env["GOGC"] = "35"
+        if coreName == "QuanClashCore" {
+            var env = ProcessInfo.processInfo.environment
+            if env["GOGC"] == nil {
+                env["GOGC"] = "35"
+            }
+            if env["GOMEMLIMIT"] == nil {
+                env["GOMEMLIMIT"] = "96MiB"
+            }
+            proc.environment = env
         }
-        if env["GOMEMLIMIT"] == nil {
-            env["GOMEMLIMIT"] = "96MiB"
-        }
-        proc.environment = env
 
         // Continuously drain BOTH stdout (mihomo logrus logs) and stderr into a bounded rolling buffer
         // so pipes never block core and we always have the latest core log line on error/timeout.
@@ -192,7 +200,7 @@ final class CoreIPCClient: @unchecked Sendable {
                 Darwin.shutdown(unacceptedFD, SHUT_RDWR)
                 Darwin.close(unacceptedFD)
             }
-            self.handleDisconnect(reason: "QuanClashCore 进程已退出\(suffix)", session: mySession)
+            self.handleDisconnect(reason: "\(coreName) 进程已退出\(suffix)", session: mySession)
         }
 
         do {
@@ -224,7 +232,7 @@ final class CoreIPCClient: @unchecked Sendable {
         let (mySession, sockPath): (UInt64, String) = stateLock.withLock {
             self.sessionID += 1
             let s = self.sessionID
-            let path = self.fixedSocketPath ?? "/tmp/QuanClashCore.\(ProcessInfo.processInfo.processIdentifier).\(s).sock"
+            let path = self.fixedSocketPath ?? "/tmp/QuanClashCore.\(ProcessInfo.processInfo.processIdentifier).\(self.instanceTag).\(s).sock"
             self.activeSocketPath = path
             self.recentStderr = ""
             return (s, path)
@@ -580,11 +588,11 @@ final class CoreIPCClient: @unchecked Sendable {
                 handleDisconnect(reason: "IPC 读取中断", session: mySession)
                 return
             }
-            dispatchIncomingFrame(payload)
+            dispatchIncomingFrame(payload, session: mySession)
         }
     }
 
-    private func dispatchIncomingFrame(_ payload: Data) {
+    private func dispatchIncomingFrame(_ payload: Data, session: UInt64) {
         guard let obj = try? JSONSerialization.jsonObject(with: payload) as? [String: Any] else {
             return
         }
@@ -606,6 +614,16 @@ final class CoreIPCClient: @unchecked Sendable {
                     raw = "\(inner)"
                 } else {
                     raw = "{}"
+                }
+                if type == "log" {
+                    if let logDict = inner as? [String: Any],
+                       let logPayload = logDict["Payload"] as? String,
+                       !logPayload.isEmpty {
+                        let level = (logDict["LogLevel"] as? String ?? "info").uppercased()
+                        appendStderr("[\(level)] \(logPayload)\n", session: session)
+                    } else if !raw.isEmpty && raw != "{}" {
+                        appendStderr("\(raw)\n", session: session)
+                    }
                 }
                 onEvent?(CorePushEvent(type: type, rawJSON: raw))
             }

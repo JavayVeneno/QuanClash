@@ -222,6 +222,28 @@ void main() {
       final result = await controller.updateConfig(params);
       expect(result, 'ok');
     });
+
+    test('getConfigByPath preserves Seraph rules key and remaps Mihomo rule key', () async {
+      when(() => mock.getConfig('/tmp/seraph.yaml')).thenAnswer(
+        (_) async => Result.success({
+          'mixed-port': 7890,
+          'rules': ['MATCH,Proxy'],
+        }),
+      );
+      final seraphConfig = await controller.getConfigByPath('/tmp/seraph.yaml');
+      expect(seraphConfig['rules'], ['MATCH,Proxy']);
+      expect(seraphConfig.containsKey('rule'), isFalse);
+
+      when(() => mock.getConfig('/tmp/mihomo.yaml')).thenAnswer(
+        (_) async => Result.success({
+          'mixed-port': 7890,
+          'rule': ['MATCH,DIRECT'],
+        }),
+      );
+      final mihomoConfig = await controller.getConfigByPath('/tmp/mihomo.yaml');
+      expect(mihomoConfig['rules'], ['MATCH,DIRECT']);
+      expect(mihomoConfig.containsKey('rule'), isFalse);
+    });
   });
 
   group('proxy methods', () {

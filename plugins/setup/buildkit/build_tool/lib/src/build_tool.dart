@@ -121,6 +121,7 @@ class BuildLinuxCommand extends BuildCommand {
 
     final builder = GoBuilder(rootDir: _rootDir, config: config);
     final corePaths = await builder.buildAll(targets);
+    _stageOptionalSeraphBinaries(_rootDir, config.outputDir, 'linux');
 
     _log.info('Build complete: $corePaths');
   }
@@ -157,6 +158,11 @@ class BuildWindowsCommand extends BuildCommand {
 
     final goBuilder = GoBuilder(rootDir: _rootDir, config: config);
     final corePaths = await goBuilder.buildAll(targets);
+    final optionalSeraphPaths = _stageOptionalSeraphBinaries(
+      _rootDir,
+      config.outputDir,
+      'windows',
+    );
 
     _log.info('Build mode: ${debug ? 'debug' : 'release'}');
 
@@ -167,9 +173,18 @@ class BuildWindowsCommand extends BuildCommand {
       await rustBuilder.build(targets.first, '', release: false);
     } else {
       final coreSha256 = await calcSha256(corePaths.first);
+      final extraTokens = <String>[];
+      for (final seraphPath in optionalSeraphPaths) {
+        extraTokens.add(await calcSha256(seraphPath));
+      }
       final rustBuilder = RustBuilder(rootDir: _rootDir, config: config);
-      await rustBuilder.build(targets.first, coreSha256);
-      final hashData = jsonEncode({'CORE_SHA256': coreSha256});
+      await rustBuilder.build(
+        targets.first,
+        coreSha256,
+        extraTokens: extraTokens,
+      );
+      final combinedToken = [coreSha256, ...extraTokens].join(',');
+      final hashData = jsonEncode({'CORE_SHA256': combinedToken});
       await File(p.join(
         _rootDir,
         config.outputDir,
@@ -216,9 +231,73 @@ class BuildMacosCommand extends BuildCommand {
 
     final builder = GoBuilder(rootDir: _rootDir, config: config);
     final corePaths = await builder.buildAll(targets);
+    _stageOptionalSeraphBinaries(_rootDir, config.outputDir, 'macos');
 
     _log.info('Build complete: $corePaths');
   }
+}
+
+List<String> _stageOptionalSeraphBinaries(
+  String rootDir,
+  String outputDir,
+  String platform,
+) {
+  final destDir = p.join(outputDir, platform);
+  ensureDir(destDir);
+  final staged = <String>[];
+
+  String? copyFirstExisting(String destName, List<String> candidates) {
+    final destPath = p.join(destDir, destName);
+    for (final candidate in candidates) {
+      if (candidate.trim().isEmpty) continue;
+      final file = File(candidate);
+      if (!file.existsSync()) continue;
+      if (p.normalize(p.absolute(file.path)) !=
+          p.normalize(p.absolute(destPath))) {
+        copyFile(file.path, destPath);
+      }
+      _log.info('Staged optional artifact: $destPath');
+      return destPath;
+    }
+    return null;
+  }
+
+  final envSeraph = Platform.environment['SERAPH_BIN'] ?? '';
+  if (platform == 'windows') {
+    final seraphDest = copyFirstExisting('seraph.exe', [
+      envSeraph,
+      p.join(destDir, 'seraph.exe'),
+      p.join(rootDir, 'libclash', 'windows', 'seraph.exe'),
+      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64-msvc', 'seraph.exe'),
+      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64', 'seraph.exe'),
+    ]);
+    if (seraphDest != null) staged.add(seraphDest);
+
+    final slimDest = copyFirstExisting('seraph-slim.exe', [
+      p.join(destDir, 'seraph-slim.exe'),
+      p.join(rootDir, 'libclash', 'windows', 'seraph-slim.exe'),
+      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64-msvc', 'seraph-slim.exe'),
+      p.join(rootDir, '..', 'Seraph', 'dist', 'windows-amd64', 'seraph-slim.exe'),
+    ]);
+    if (slimDest != null) staged.add(slimDest);
+
+    final envWintun = Platform.environment['SERAPH_WINTUN_DLL'] ?? '';
+    copyFirstExisting('wintun.dll', [
+      envWintun,
+      p.join(destDir, 'wintun.dll'),
+      p.join(rootDir, 'libclash', 'windows', 'wintun.dll'),
+      p.join(rootDir, '..', 'Seraph', 'wintun.dll'),
+    ]);
+  } else {
+    final seraphDest = copyFirstExisting('seraph', [
+      envSeraph,
+      p.join(destDir, 'seraph'),
+      p.join(rootDir, 'libclash', platform, 'seraph'),
+      p.join(rootDir, '..', 'Seraph', 'target', 'release', 'seraph'),
+    ]);
+    if (seraphDest != null) staged.add(seraphDest);
+  }
+  return staged;
 }
 
 Future<void> runMain(List<String> args) async {

@@ -84,7 +84,7 @@ struct ConnectionsView: View {
                     Text(state.coreConnected ? "当前无活跃连接" : "未连接代理内核")
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(p.ink1)
-                    Text(state.coreConnected ? "当有网络请求经过代理隧道时，连接记录会实时显示在这里。" : "挂载并启动 QuanClashCore 后可实时查看与管理活跃 TCP/UDP 连接。")
+                    Text(state.coreConnected ? "当有网络请求经过代理隧道时，连接记录会实时显示在这里。" : "挂载并启动 \(state.coreEngine.title) 后可实时查看与管理活跃 TCP/UDP 连接。")
                         .font(.system(size: 12.5))
                         .foregroundStyle(p.ink2)
                 }

@@ -86,4 +86,8 @@ extension ProxyChainExt on ProxyChain {
     }
     return '${name.trim()} / $member';
   }
+
+  String exitDirectCopyName(String member) {
+    return '${name.trim()} / $member · 直连';
+  }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:quanclash/common/common.dart';
+import 'package:quanclash/core/service.dart';
+import 'package:quanclash/enum/enum.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -43,8 +45,65 @@ class AppPath {
     return dirname(currentExecutablePath);
   }
 
-  String get corePath {
+  String get defaultCorePath {
     return join(executableDirPath, 'QuanClashCore$executableExtension');
+  }
+
+  List<String> coreBinaryCandidates(CoreEngine engine, {String? customPath}) {
+    final candidates = <String>[];
+    final trimmedCustom = customPath?.trim() ?? '';
+    if (trimmedCustom.isNotEmpty) {
+      candidates.add(trimmedCustom);
+    }
+    final names = switch (engine) {
+      CoreEngine.mihomo => ['QuanClashCore$executableExtension'],
+      CoreEngine.seraph => [
+        'seraph$executableExtension',
+        'seraph-slim$executableExtension',
+      ],
+    };
+    for (final name in names) {
+      candidates.add(join(executableDirPath, name));
+    }
+    final platformDir = system.isWindows
+        ? 'windows'
+        : system.isMacOS
+        ? 'macos'
+        : 'linux';
+    final cwd = Directory.current.path;
+    for (final name in names) {
+      candidates.add(join(cwd, 'libclash', platformDir, name));
+      candidates.add(join(cwd, '..', 'libclash', platformDir, name));
+      if (engine == CoreEngine.seraph) {
+        if (system.isWindows) {
+          candidates.add(
+            join(cwd, '..', 'Seraph', 'dist', 'windows-amd64-msvc', name),
+          );
+          candidates.add(
+            join(cwd, '..', 'Seraph', 'dist', 'windows-amd64', name),
+          );
+        } else {
+          candidates.add(join(cwd, '..', 'Seraph', 'target', 'release', name));
+        }
+      }
+    }
+    return candidates;
+  }
+
+  String? resolveCorePath(CoreEngine engine, {String? customPath}) {
+    for (final candidate in coreBinaryCandidates(
+      engine,
+      customPath: customPath,
+    )) {
+      if (File(candidate).existsSync()) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  String get corePath {
+    return coreService?.activeCorePath ?? defaultCorePath;
   }
 
   String get helperPath {

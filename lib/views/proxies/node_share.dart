@@ -184,7 +184,10 @@ Future<Map<String, dynamic>?> _resolveProxyConfigWithReader(
   );
   if (activeChain != null && activeChain.exit.members.isNotEmpty) {
     final baseMember = activeChain.exit.members.firstWhere(
-      (m) => activeChain.exitCopyName(m) == targetName || m == targetName,
+      (m) =>
+          activeChain.exitCopyName(m) == targetName ||
+          activeChain.exitDirectCopyName(m) == targetName ||
+          m == targetName,
       orElse: () => activeChain.exit.members.first,
     );
     Map<String, dynamic>? baseProxy;
@@ -212,10 +215,17 @@ Future<Map<String, dynamic>?> _resolveProxyConfigWithReader(
     }
     if (baseProxy != null) {
       final cloned = Map<String, dynamic>.from(baseProxy);
-      cloned['name'] = activeChain.exitCopyName(baseMember);
-      cloned['dialer-proxy'] = activeChain.entry.members.length == 1
-          ? activeChain.entry.members.first
-          : activeChain.entryGroupName;
+      final isDirectFallbackClone =
+          activeChain.exitDirectCopyName(baseMember) == targetName;
+      if (isDirectFallbackClone) {
+        cloned['name'] = activeChain.exitDirectCopyName(baseMember);
+        cloned.remove('dialer-proxy');
+      } else {
+        cloned['name'] = activeChain.exitCopyName(baseMember);
+        cloned['dialer-proxy'] = activeChain.entry.members.length == 1
+            ? activeChain.entry.members.first
+            : activeChain.entryGroupName;
+      }
       return cloned;
     }
   }

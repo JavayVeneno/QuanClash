@@ -19,7 +19,7 @@ import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:path/path.dart' show dirname, join;
+import 'package:path/path.dart' show basename, dirname, join;
 
 typedef SettingsSubpageOpener = SubpagePush;
 
@@ -1441,15 +1441,25 @@ class _CoreDnsSettingsPage extends ConsumerWidget {
     final coreStatus = ref.watch(coreStatusProvider);
     final runningCoreVersion =
         ref.watch(coreRuntimeVersionProvider).value ?? '';
-    final developerMode = ref.watch(
-      appSettingProvider.select((state) => state.developerMode),
-    );
+    final appSetting = ref.watch(appSettingProvider);
+    final selectedEngine = appSetting.coreEngine;
+    final customCorePath = appSetting.customCorePaths[selectedEngine.name];
+    final resolvedCorePath = system.isDesktop
+        ? appPath.resolveCorePath(selectedEngine, customPath: customCorePath)
+        : null;
+    final developerMode = appSetting.developerMode;
     final network = ref.watch(networkSettingProvider);
     final statusLabel = switch (coreStatus) {
       CoreStatus.connected => l10n.connected,
       CoreStatus.connecting => l10n.connecting,
       _ => l10n.disconnected,
     };
+    final coreBinarySubtitle = customCorePath != null &&
+            customCorePath.trim().isNotEmpty
+        ? basename(customCorePath)
+        : resolvedCorePath != null
+        ? '${l10n.settingsCoreBundled} · ${basename(resolvedCorePath)}'
+        : l10n.settingsCoreBinaryNotFound;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 28),
@@ -1459,9 +1469,85 @@ class _CoreDnsSettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (system.isDesktop)
+                SettingsRow(
+                  title: l10n.settingsCoreEngine,
+                  subtitle: l10n.settingsCoreEngineDesc,
+                  trailing: SizedBox(
+                    width: 210,
+                    child: LiquidSlidingSegment<CoreEngine>(
+                      key: const ValueKey('settings-core-engine-segment'),
+                      value: selectedEngine,
+                      expand: true,
+                      height: 34,
+                      items: [
+                        for (final engine in CoreEngine.values)
+                          LiquidSegmentItem(
+                            value: engine,
+                            label: engine.displayName,
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == selectedEngine) {
+                          return;
+                        }
+                        ref
+                            .read(coreActionProvider.notifier)
+                            .switchCoreEngine(value);
+                      },
+                    ),
+                  ),
+                ),
+              if (system.isDesktop &&
+                  (selectedEngine == CoreEngine.seraph ||
+                      resolvedCorePath == null ||
+                      (customCorePath != null &&
+                          customCorePath.trim().isNotEmpty)))
+                SettingsRow(
+                  title: l10n.settingsCoreBinary,
+                  subtitle: coreBinarySubtitle,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (customCorePath != null &&
+                          customCorePath.trim().isNotEmpty) ...[
+                        SettingsGhostButton(
+                          label: l10n.settingsCoreResetBinary,
+                          onPressed: () {
+                            ref
+                                .read(coreActionProvider.notifier)
+                                .switchCoreEngine(
+                                  selectedEngine,
+                                  clearCustomPath: true,
+                                );
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      SettingsGhostButton(
+                        label: l10n.settingsCoreSelectBinary,
+                        onPressed: () async {
+                          final picked = await picker.pickerFile();
+                          final pickedPath = picked?.path;
+                          if (pickedPath == null || pickedPath.isEmpty) {
+                            return;
+                          }
+                          await ref
+                              .read(coreActionProvider.notifier)
+                              .switchCoreEngine(
+                                selectedEngine,
+                                customPath: pickedPath,
+                              );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               SettingsRow(
                 title: l10n.settingsCurrentCore,
-                subtitle: statusLabel,
+                subtitle: system.isDesktop
+                    ? '${selectedEngine.displayName} · $statusLabel'
+                    : statusLabel,
                 trailing: SettingsValue(
                   value: runningCoreVersion.isEmpty ? '—' : runningCoreVersion,
                 ),

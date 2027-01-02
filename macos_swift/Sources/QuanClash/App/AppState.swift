@@ -136,6 +136,8 @@ final class AppState {
     var baseNodes: [ProxyNodeItem] = []
     var proxyGroups: [ProxyGroupItem] = []
     var allNodesByName: [String: ProxyNodeItem] = [:]
+    var matchRuleTargetGroupName: String? = nil
+    var dialerProxyGroupNames: Set<String> = []
     var selectedGroupName: String = ""
     var proxiesGroupMode: ProxiesGroupMode = .region
     var proxiesLayoutMode: ProxiesLayoutMode = .card
@@ -223,10 +225,25 @@ final class AppState {
            let global = proxyGroups.first(where: { $0.name == "GLOBAL" }) {
             return global
         }
+        if let matchTarget = matchRuleTargetGroupName,
+           matchTarget != "GLOBAL",
+           matchTarget != chainAggregateGroupName,
+           let matchGroup = proxyGroups.first(where: { $0.name == matchTarget && $0.type == .selector }) {
+            return matchGroup
+        }
         if let preferred = activeProfile?.currentGroupName,
            preferred != chainAggregateGroupName,
+           !dialerProxyGroupNames.contains(preferred),
            let g = proxyGroups.first(where: { $0.name == preferred && $0.type == .selector }) {
             return g
+        }
+        if let sel = proxyGroups.first(where: {
+            $0.type == .selector
+                && $0.name != "GLOBAL"
+                && $0.name != chainAggregateGroupName
+                && !dialerProxyGroupNames.contains($0.name)
+        }) {
+            return sel
         }
         if let sel = proxyGroups.first(where: { $0.type == .selector && $0.name != "GLOBAL" && $0.name != chainAggregateGroupName }) {
             return sel
@@ -275,7 +292,11 @@ final class AppState {
             }
         }
         return chainsForActiveProfile.first { ch in
-            ch.groupName == directSelected || ch.groupName == resolved || ch.exitNodes.contains { ch.exitCopyName(for: $0) == resolved }
+            ch.groupName == directSelected
+                || ch.groupName == resolved
+                || ch.exitNodes.contains {
+                    ch.exitCopyName(for: $0) == resolved || ch.exitDirectCopyName(for: $0) == resolved
+                }
         }
     }
 
@@ -412,6 +433,8 @@ final class AppState {
             baseNodes = []
             proxyGroups = []
             allNodesByName = [:]
+            matchRuleTargetGroupName = nil
+            dialerProxyGroupNames = []
             selectedGroupName = ""
             selectedChainId = nil
             return
@@ -422,6 +445,8 @@ final class AppState {
             baseNodes = []
             proxyGroups = []
             allNodesByName = [:]
+            matchRuleTargetGroupName = nil
+            dialerProxyGroupNames = []
             profileErrorMessage = "无法读取配置文件：\(profile.localFileName)"
             return
         }
@@ -429,6 +454,8 @@ final class AppState {
         profileErrorMessage = nil
         let parsed = ClashConfigParser.parse(yaml: yaml)
         baseNodes = parsed.nodes
+        matchRuleTargetGroupName = parsed.matchRuleTarget
+        dialerProxyGroupNames = Set(parsed.nodes.compactMap { $0.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
 
         var nodeMap: [String: ProxyNodeItem] = [:]
         for node in parsed.nodes {
@@ -457,7 +484,22 @@ final class AppState {
 
         if !validChains.isEmpty {
             // 1. Register chain exit nodes & chain group entries in nodeMap
+            var excludedSelectGroupsByChain: [String: Set<String>] = [:]
             for chain in validChains {
+                var upstreamEntryTargets = Set<String>()
+                for entryName in chain.entryNodes {
+                    var visited = Set<String>([entryName])
+                    var cursor = nodeMap[entryName]?.existingDialer
+                    while let next = cursor, !next.isEmpty {
+                        upstreamEntryTargets.insert(next)
+                        guard visited.insert(next).inserted else { break }
+                        cursor = nodeMap[next]?.existingDialer
+                    }
+                }
+                if !upstreamEntryTargets.isEmpty {
+                    excludedSelectGroupsByChain[chain.groupName] = upstreamEntryTargets
+                }
+
                 let chainMetaNode = ProxyNodeItem(
                     name: chain.groupName,
                     protocolName: "ProxyChain · \(chain.entryNodes.count)→\(chain.exitNodes.count)",
@@ -492,11 +534,29 @@ final class AppState {
                         isProvider: false,
                         isChain: true
                     )
+                    if chain.failurePolicy == .directFallback,
+                       let prevDialer = src?.existingDialer, !prevDialer.isEmpty {
+                        let directName = chain.exitDirectCopyName(for: exitName)
+                        nodeMap[directName] = ProxyNodeItem(
+                            name: directName,
+                            protocolName: src?.protocolName ?? "ChainExit",
+                            server: src?.server,
+                            port: src?.port,
+                            supportsUdp: src?.supportsUdp ?? true,
+                            existingDialer: nil,
+                            regionId: "chain",
+                            regionLabel: "链式代理",
+                            regionFlag: nil,
+                            isProvider: false,
+                            isChain: true
+                        )
+                    }
                 }
             }
 
             // 2. Prepend aggregate `链式代理` group so users can select chains directly from Proxies page
             let chainNames = validChains.map(\.groupName)
+            let aggExcludedGroups = excludedSelectGroupsByChain.values.reduce(into: Set<String>()) { $0.formUnion($1) }
             let aggSelected = profile.selectedMap[chainAggregateGroupName] ?? chainNames.first
             let aggGroup = ProxyGroupItem(
                 name: chainAggregateGroupName,
@@ -509,15 +569,24 @@ final class AppState {
             groups.append(aggGroup)
 
             // 3. Append `链式代理` & chains to primary Selector groups (NEVER prepend at index 0
-            // so creating a chain never silently hijacks the default selection of AI/Telegram/Apple groups).
+            // so creating a chain never silently hijacks the default selection of AI/Telegram/Apple groups,
+            // never inject a chain into a selector group used as an upstream dialer of its entry,
+            // and never inject chains into dialer-only relay groups like `前置-机场` that are not MATCH).
+            let dialerOnlyGroups = dialerProxyGroupNames.filter { $0 != matchRuleTargetGroupName }
             for idx in groups.indices {
                 if groups[idx].type == .selector && groups[idx].name != chainAggregateGroupName {
+                    let gName = groups[idx].name
+                    if dialerOnlyGroups.contains(gName) {
+                        continue
+                    }
                     for chName in chainNames {
-                        if !groups[idx].memberNames.contains(chName) {
+                        if !(excludedSelectGroupsByChain[chName]?.contains(gName) ?? false),
+                           !groups[idx].memberNames.contains(chName) {
                             groups[idx].memberNames.append(chName)
                         }
                     }
-                    if !groups[idx].memberNames.contains(chainAggregateGroupName) {
+                    if !aggExcludedGroups.contains(gName),
+                       !groups[idx].memberNames.contains(chainAggregateGroupName) {
                         groups[idx].memberNames.append(chainAggregateGroupName)
                     }
                 }
@@ -541,11 +610,16 @@ final class AppState {
             )
         }
 
-        // Restore persisted selection per group
+        // Restore persisted selection per group (and prune stale selections removed from group members)
         for idx in groups.indices {
             let gName = groups[idx].name
-            if let saved = profile.selectedMap[gName], groups[idx].memberNames.contains(saved) {
-                groups[idx].now = saved
+            if let saved = profiles[activeIdx].selectedMap[gName] {
+                if groups[idx].memberNames.contains(saved) {
+                    groups[idx].now = saved
+                } else {
+                    profiles[activeIdx].selectedMap.removeValue(forKey: gName)
+                    groups[idx].now = groups[idx].memberNames.first
+                }
             } else if groups[idx].now == nil {
                 groups[idx].now = groups[idx].memberNames.first
             }
@@ -586,7 +660,7 @@ final class AppState {
         saveStoreToDisk()
 
         if coreConnected {
-            let selectedSnapshot = profile.selectedMap
+            let selectedSnapshot = profiles[activeIdx].selectedMap
             Task {
                 await applyActiveProfileToCore(selectedMap: selectedSnapshot)
             }
@@ -1764,8 +1838,11 @@ final class AppState {
             customPath: engineCustom,
             preferCustomPath: engineCustom != nil
         ) else {
-            // Keep existing state clean if Rust core binary is not yet installed.
+            // Keep existing state clean if the selected core binary is not yet installed.
             if previousEngine != engine {
+                if tunEnabled {
+                    SystemDNSManager.apply(enabled: false)
+                }
                 ipc.stop()
                 coreConnected = false
                 coreHasActiveConfig = false
@@ -1839,16 +1916,20 @@ final class AppState {
                let ver = obj["data"] as? String, !ver.isEmpty {
                 coreVersion = ver
             }
+            if coreEngine == .seraph {
+                _ = try? await ipc.invoke(method: .startLog)
+            }
             coreConnected = true
             coreErrorMessage = nil
             uptimeSeconds = 0
 
-            // Only restore persisted VIF/TUN automatically when `QuanClashCore` already holds SUID-root
+            // Only restore persisted VIF/TUN automatically when the core binary already holds SUID-root
             // and the caller isn't managing TUN activation explicitly right after this restart.
             if deferTunActivation {
                 tunEnabled = false
             } else if tunEnabled && !CorePrivilegeManager.isCoreAuthorized(binaryPath: binaryURL.path) {
                 tunEnabled = false
+                SystemDNSManager.apply(enabled: false)
                 persistPreferences()
             }
 
@@ -1865,7 +1946,7 @@ final class AppState {
                 }
             } else {
                 isServiceRunning = false
-                showToast("已连接 QuanClashCore (\(coreVersion))，请先导入配置")
+                showToast("已连接 \(coreEngine.title) (\(coreVersion))，请先导入配置")
             }
             return true
         } catch {
@@ -1900,6 +1981,20 @@ final class AppState {
     }
 
     func preferredGlobalTarget() -> String? {
+        if let matchTarget = matchRuleTargetGroupName,
+           matchTarget != "GLOBAL",
+           matchTarget != chainAggregateGroupName,
+           let matchGroup = proxyGroups.first(where: { $0.name == matchTarget && $0.type == .selector }) {
+            return matchGroup.name
+        }
+        if let primary = proxyGroups.first(where: {
+            $0.type == .selector
+                && $0.name != "GLOBAL"
+                && $0.name != chainAggregateGroupName
+                && !dialerProxyGroupNames.contains($0.name)
+        }) {
+            return primary.name
+        }
         if let primary = proxyGroups.first(where: { $0.type == .selector && $0.name != "GLOBAL" && $0.name != chainAggregateGroupName }) {
             return primary.name
         }
@@ -2018,7 +2113,7 @@ final class AppState {
 
     func updateGeoDatabase() {
         guard coreConnected else {
-            showToast("请先连接 QuanClashCore 内核后再更新 GEO 数据库", isError: true)
+            showToast("请先连接 \(coreEngine.title) 内核后再更新 GEO 数据库", isError: true)
             return
         }
         showToast("已请求内核后台更新 GeoIP / GeoSite / MMDB…")
@@ -2114,13 +2209,26 @@ final class AppState {
         bootCoreIfAvailable(customPath: resolvedURL.path, preferCustomPath: true)
     }
 
-    /// Extracts any `Start TUN listening error: ...` message emitted by Mihomo's `ReCreateTun`.
+    func resetCustomCoreBinary() {
+        customCorePaths.removeValue(forKey: coreEngine.rawValue)
+        persistPreferences()
+        reconnectBundledCore()
+    }
+
+    /// Extracts any TUN startup error message emitted by Mihomo (`ReCreateTun`) or Seraph (`[TUN]`).
     static func extractTunStartupError(from logs: String) -> String? {
         for rawLine in logs.split(whereSeparator: \.isNewline).reversed() {
             let line = String(rawLine)
             if let range = line.range(of: "Start TUN listening error:") {
                 let tail = line[range.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
                 return tail.isEmpty ? "TUN 监听启动失败" : tail
+            }
+            if line.contains("[TUN] open_macos_utun") || line.contains("[TUN] failed to start utun pump") {
+                if let range = line.range(of: "[TUN] ") {
+                    let tail = line[range.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
+                    return tail.isEmpty ? "TUN 监听启动失败" : tail
+                }
+                return line.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
         return nil
@@ -2284,10 +2392,10 @@ final class AppState {
                 }
                 coreBinaryPath = discovered.path
                 persistPreferences()
-                showToast("正在连接 QuanClashCore 内核…")
+                showToast("正在连接 \(coreEngine.title) 内核…")
                 let booted = await startAndInitializeCore(binaryURL: discovered, deferTunActivation: true)
                 guard booted, coreConnected else {
-                    showToast("开启虚拟网卡 VIF 失败：\(coreErrorMessage ?? "无法连接 QuanClashCore 内核")", isError: true)
+                    showToast("开启虚拟网卡 VIF 失败：\(coreErrorMessage ?? "无法连接 \(coreEngine.title) 内核")", isError: true)
                     return
                 }
             }
@@ -3085,7 +3193,9 @@ final class AppState {
 
         let palette = ["#6C5CE7", "#007AFF", "#0EA5E9", "#10B981", "#F97316", "#EC4899"]
         let chainNames = Set(chainsForActiveProfile.map(\.groupName))
-        let chainExitNames = Set(chainsForActiveProfile.flatMap { ch in ch.exitNodes.map { ch.exitCopyName(for: $0) } })
+        let chainExitNames = Set(chainsForActiveProfile.flatMap { ch in
+            ch.exitNodes.flatMap { [ch.exitCopyName(for: $0), ch.exitDirectCopyName(for: $0)] }
+        })
 
         let mapped: [ActiveConnectionItem] = (snap.connections ?? []).map { rec in
             let meta = rec.metadata

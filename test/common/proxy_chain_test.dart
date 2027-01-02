@@ -162,7 +162,7 @@ void main() {
       expect(validateDnsProxyTarget(result.config, 'JPOne'), isEmpty);
     });
 
-    test('rejects DIRECT, missing nodes, same node both sides, and existing dialer', () {
+    test('rejects DIRECT, missing nodes, and same node both sides', () {
       const directChain = ProxyChain(
         id: 3,
         profileId: 10,
@@ -184,19 +184,11 @@ void main() {
         entry: ChainHop(members: ['HK-01']),
         exit: ChainHop(members: ['DoesNotExist']),
       );
-      const dialerChain = ProxyChain(
-        id: 6,
-        profileId: 10,
-        name: 'BadDialer',
-        entry: ChainHop(members: ['HK-02']),
-        exit: ChainHop(members: ['DE-Dialed']),
-      );
 
       final result = applyProxyChains(_baseConfig(), [
         directChain,
         bothSidesChain,
         missingChain,
-        dialerChain,
       ]);
 
       expect(result.activeChainGroupNames, isEmpty);
@@ -212,11 +204,131 @@ void main() {
         result.issuesByChainId[5]!.map((i) => i.code),
         contains(ChainIssueCode.missingNode),
       );
-      expect(
-        result.issuesByChainId[6]!.map((i) => i.code),
-        contains(ChainIssueCode.exitHasDialer),
-      );
     });
+
+    test(
+      'overrides existing exit dialer-proxy on cloned node with non-blocking warning',
+      () {
+        const dialerChain = ProxyChain(
+          id: 6,
+          profileId: 10,
+          name: 'OverrideDialer',
+          entry: ChainHop(members: ['HK-02']),
+          exit: ChainHop(members: ['DE-Dialed']),
+        );
+
+        final result = applyProxyChains(_baseConfig(), [dialerChain]);
+        expect(result.hasErrors, isFalse);
+        expect(result.activeChainGroupNames, ['OverrideDialer']);
+        expect(
+          result.issuesByChainId[6]!.any(
+            (i) => i.isWarning && i.code == ChainIssueCode.exitHasDialer,
+          ),
+          isTrue,
+        );
+
+        final proxies = (result.config['proxies'] as List)
+            .cast<Map<String, dynamic>>();
+        final original = proxies.firstWhere((p) => p['name'] == 'DE-Dialed');
+        final cloned = proxies.firstWhere((p) => p['name'] == 'OverrideDialer');
+        expect(original['dialer-proxy'], 'HK-01');
+        expect(cloned['dialer-proxy'], 'HK-02');
+        expect(cloned['server'], '3.3.3.1');
+        expect(validateDnsProxyTarget(result.config, 'OverrideDialer'), isEmpty);
+      },
+    );
+
+    test(
+      'strips original dialer-proxy on direct-fallback clone and avoids group cycles',
+      () {
+        final cfg = _baseConfig();
+        (cfg['proxies'] as List).add({
+          'name': 'ISP-Exit',
+          'type': 'http',
+          'server': '51.241.83.124',
+          'port': 10000,
+          'dialer-proxy': 'Front-Group',
+        });
+        (cfg['proxies'] as List).add({
+          'name': 'Entry-Dialed',
+          'type': 'vless',
+          'server': '1.1.1.9',
+          'port': 443,
+          'dialer-proxy': 'Front-Group',
+        });
+        (cfg['proxy-groups'] as List).add({
+          'name': 'Front-Group',
+          'type': 'select',
+          'proxies': ['HK-01', 'HK-02'],
+        });
+
+        const fallbackChain = ProxyChain(
+          id: 11,
+          profileId: 10,
+          name: 'ISP-DirectFallback',
+          entry: ChainHop(members: ['HK-02']),
+          exit: ChainHop(members: ['ISP-Exit']),
+          failurePolicy: ChainFailurePolicy.directFallback,
+        );
+        const upstreamEntryChain = ProxyChain(
+          id: 12,
+          profileId: 10,
+          name: 'EntryViaFront',
+          entry: ChainHop(members: ['Entry-Dialed']),
+          exit: ChainHop(members: ['ISP-Exit']),
+        );
+
+        final result = applyProxyChains(cfg, [
+          fallbackChain,
+          upstreamEntryChain,
+        ]);
+        expect(result.hasErrors, isFalse);
+        expect(result.activeChainGroupNames, [
+          'ISP-DirectFallback',
+          'EntryViaFront',
+        ]);
+
+        final proxies = (result.config['proxies'] as List)
+            .cast<Map<String, dynamic>>();
+        final directCopy = proxies.firstWhere(
+          (p) => p['name'] == 'ISP-DirectFallback / ISP-Exit · 直连',
+        );
+        expect(directCopy.containsKey('dialer-proxy'), isFalse);
+
+        final groups = (result.config['proxy-groups'] as List)
+            .cast<Map<String, dynamic>>();
+        final fallbackGroup = groups.firstWhere(
+          (g) => g['name'] == 'ISP-DirectFallback',
+        );
+        expect(fallbackGroup['proxies'], [
+          'ISP-DirectFallback / ISP-Exit',
+          'ISP-DirectFallback / ISP-Exit · 直连',
+        ]);
+
+        final frontGroup = groups.firstWhere((g) => g['name'] == 'Front-Group');
+        expect(frontGroup['proxies'], isNot(contains('ISP-DirectFallback')));
+        expect(frontGroup['proxies'], isNot(contains('EntryViaFront')));
+        final mainProxyGroup = groups.firstWhere((g) => g['name'] == 'Proxy');
+        expect(mainProxyGroup['proxies'], contains('ISP-DirectFallback'));
+        expect(mainProxyGroup['proxies'], contains('EntryViaFront'));
+
+        expect(
+          validateDnsProxyTarget(result.config, 'ISP-DirectFallback'),
+          isEmpty,
+        );
+        expect(
+          validateDnsProxyTarget(result.config, 'EntryViaFront'),
+          isEmpty,
+        );
+        expect(
+          resolveActiveProxyChain(
+            [fallbackChain],
+            proxyName: 'ISP-DirectFallback / ISP-Exit · 直连',
+          )?.id,
+          11,
+        );
+      },
+    );
 
     test('emits non-blocking warning for QUIC exit with non-UDP entry', () {
       const chain = ProxyChain(

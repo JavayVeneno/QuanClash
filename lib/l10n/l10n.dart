@@ -6224,6 +6224,86 @@ class AppLocalizations {
     );
   }
 
+  /// `Core engine`
+  String get settingsCoreEngine {
+    return Intl.message(
+      'Core engine',
+      name: 'settingsCoreEngine',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch between Mihomo and the optional Seraph Rust kernel`
+  String get settingsCoreEngineDesc {
+    return Intl.message(
+      'Switch between Mihomo and the optional Seraph Rust kernel',
+      name: 'settingsCoreEngineDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Core binary`
+  String get settingsCoreBinary {
+    return Intl.message(
+      'Core binary',
+      name: 'settingsCoreBinary',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select…`
+  String get settingsCoreSelectBinary {
+    return Intl.message(
+      'Select…',
+      name: 'settingsCoreSelectBinary',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use bundled`
+  String get settingsCoreResetBinary {
+    return Intl.message(
+      'Use bundled',
+      name: 'settingsCoreResetBinary',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selected core binary not found`
+  String get settingsCoreBinaryNotFound {
+    return Intl.message(
+      'Selected core binary not found',
+      name: 'settingsCoreBinaryNotFound',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bundled`
+  String get settingsCoreBundled {
+    return Intl.message(
+      'Bundled',
+      name: 'settingsCoreBundled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switching core engine…`
+  String get settingsCoreSwitching {
+    return Intl.message(
+      'Switching core engine…',
+      name: 'settingsCoreSwitching',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Log level`
   String get settingsLogLevel {
     return Intl.message(
@@ -7054,10 +7134,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Exit "{name}" already has dialer-proxy "{dialer}"`
+  /// `Exit "{name}" already has dialer-proxy "{dialer}"; the cloned chain exit will override it with this chain's entry`
   String proxyChainErrExitDialer(Object name, Object dialer) {
     return Intl.message(
-      'Exit "$name" already has dialer-proxy "$dialer"',
+      'Exit "$name" already has dialer-proxy "$dialer"; the cloned chain exit will override it with this chain\'s entry',
       name: 'proxyChainErrExitDialer',
       desc: '',
       args: [name, dialer],

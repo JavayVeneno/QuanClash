@@ -151,7 +151,8 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m62(name) => "「${name}」是内置策略，不能作为链成员";
 
-  static String m63(name, dialer) => "出口「${name}」已有前置代理「${dialer}」";
+  static String m63(name, dialer) =>
+      "出口「${name}」已有前置代理「${dialer}」，应用后将克隆副本并覆盖为当前链入口（原节点不受影响）";
 
   static String m64(name) => "找不到节点「${name}」（订阅或配置更新后丢失）";
 
@@ -1393,6 +1394,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsBackupNow": MessageLookupByLibrary.simpleMessage("立即备份"),
     "settingsBackupRemote": MessageLookupByLibrary.simpleMessage("WebDAV"),
     "settingsBindDav": MessageLookupByLibrary.simpleMessage("绑定"),
+    "settingsCoreBinary": MessageLookupByLibrary.simpleMessage("内核文件"),
+    "settingsCoreBinaryNotFound": MessageLookupByLibrary.simpleMessage(
+      "未找到所选内核的可执行文件",
+    ),
+    "settingsCoreBundled": MessageLookupByLibrary.simpleMessage("内置"),
+    "settingsCoreEngine": MessageLookupByLibrary.simpleMessage("内核引擎"),
+    "settingsCoreEngineDesc": MessageLookupByLibrary.simpleMessage(
+      "在 Mihomo 与可选的 Seraph Rust 内核之间切换",
+    ),
+    "settingsCoreResetBinary": MessageLookupByLibrary.simpleMessage("恢复内置"),
+    "settingsCoreSelectBinary": MessageLookupByLibrary.simpleMessage("选择…"),
+    "settingsCoreSwitching": MessageLookupByLibrary.simpleMessage("正在切换内核…"),
     "settingsCurrentCore": MessageLookupByLibrary.simpleMessage("当前内核"),
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage("自定义强调色"),
     "settingsCustomColorApply": MessageLookupByLibrary.simpleMessage("应用"),

@@ -89,6 +89,8 @@ abstract class AppSettingProps with _$AppSettingProps {
     /// Optional HTTPS JSON endpoint used instead of IPPure for the risk
     /// check. Supports an `{ip}` placeholder that is filled with the egress IP.
     @Default('') String riskApiUrl,
+    @Default(CoreEngine.mihomo) CoreEngine coreEngine,
+    @Default({}) Map<String, String> customCorePaths,
   }) = _AppSettingProps;
 
   factory AppSettingProps.fromJson(Map<String, Object?> json) =>

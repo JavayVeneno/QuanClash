@@ -75,6 +75,37 @@ enum ProxyChainYAMLGenerator {
             }
         }
 
+        var generatedNames: Set<String> = [chain.groupName]
+        if chain.entryNodes.count > 1 {
+            generatedNames.insert(chain.entryGroupName)
+        }
+        for member in chain.exitNodes {
+            generatedNames.insert(chain.exitCopyName(for: member))
+            if chain.failurePolicy == .directFallback,
+               let dialer = knownNodes[member]?.existingDialer,
+               !dialer.isEmpty {
+                generatedNames.insert(chain.exitDirectCopyName(for: member))
+            }
+        }
+
+        for name in chain.entryNodes {
+            var visited = Set<String>()
+            var cursor: String? = name
+            while let current = cursor, !current.isEmpty {
+                if generatedNames.contains(current) || !visited.insert(current).inserted {
+                    issues.append(ChainValidationIssue(
+                        severity: .error,
+                        side: .entry,
+                        nodeName: name,
+                        message: "入口节点「\(name)」存在 dialer-proxy 循环引用"
+                    ))
+                    break
+                }
+                let next = knownNodes[current]?.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines)
+                cursor = (next?.isEmpty == false) ? next : nil
+            }
+        }
+
         for name in chain.exitNodes {
             if ProxyRegionMatcher.isBuiltinPolicy(name) {
                 issues.append(ChainValidationIssue(
@@ -88,10 +119,10 @@ enum ProxyChainYAMLGenerator {
             if let node = knownNodes[name] {
                 if let dialer = node.existingDialer, !dialer.isEmpty {
                     issues.append(ChainValidationIssue(
-                        severity: .error,
+                        severity: .warning,
                         side: .exit,
                         nodeName: name,
-                        message: "落地节点「\(name)」已配置 dialer-proxy「\(dialer)」，无法二次嵌套"
+                        message: "落地节点「\(name)」原配置了 dialer-proxy「\(dialer)」，应用后将克隆副本并改用当前链入口覆盖（原节点不受影响）"
                     ))
                 }
                 if node.isQuic, chain.entryNodes.contains(where: { knownNodes[$0]?.isQuic == true }) {
@@ -129,11 +160,16 @@ enum ProxyChainYAMLGenerator {
             ))
         }
 
-        return issues
+        let errors = issues.filter(\.isError)
+        let warnings = issues.filter { !$0.isError }
+        return errors + warnings
     }
 
     /// Generates a human-readable YAML preview snippet for a single chain (matches `lib/common/proxy_chain.dart`).
-    static func render(chain: ProxyChainModel) -> String {
+    static func render(
+        chain: ProxyChainModel,
+        knownNodes: [String: ProxyNodeItem] = [:]
+    ) -> String {
         let isSingleEntry = chain.entryNodes.count == 1
         let isSingleExitBlock = chain.exitNodes.count == 1 && chain.failurePolicy == .block
         let dialerTarget = isSingleEntry ? (chain.entryNodes.first ?? chain.entryGroupName) : chain.entryGroupName
@@ -149,9 +185,19 @@ enum ProxyChainYAMLGenerator {
         } else {
             for member in chain.exitNodes {
                 let copyName = escape(chain.exitCopyName(for: member))
+                let existingDialer = knownNodes[member]?.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines)
                 lines.append("  - name: \"\(copyName)\"")
-                lines.append("    # cloned from \(member)")
+                if let prev = existingDialer, !prev.isEmpty {
+                    lines.append("    # cloned from \(member) (overrides dialer-proxy: \(prev))")
+                } else {
+                    lines.append("    # cloned from \(member)")
+                }
                 lines.append("    dialer-proxy: \"\(dialerEsc)\"")
+                if chain.failurePolicy == .directFallback, let prev = existingDialer, !prev.isEmpty {
+                    let directName = escape(chain.exitDirectCopyName(for: member))
+                    lines.append("  - name: \"\(directName)\"")
+                    lines.append("    # cloned from \(member) (direct fallback, dialer-proxy stripped)")
+                }
             }
         }
 
@@ -179,7 +225,11 @@ enum ProxyChainYAMLGenerator {
             let exitGroup = escape(chain.groupName)
             var exitRefs = chain.exitNodes.map { "\"\(escape(chain.exitCopyName(for: $0)))\"" }
             if chain.failurePolicy == .directFallback {
-                exitRefs.append(contentsOf: chain.exitNodes.map { "\"\(escape($0))\"" })
+                exitRefs.append(contentsOf: chain.exitNodes.map { member in
+                    let hasDialer = (knownNodes[member]?.existingDialer?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+                    let fallbackName = hasDialer ? chain.exitDirectCopyName(for: member) : member
+                    return "\"\(escape(fallbackName))\""
+                })
             }
             let exitType = chain.exitStrategy == .select ? "select" : "fallback"
             lines.append("  - name: \"\(exitGroup)\"")
@@ -207,8 +257,11 @@ enum ProxyChainYAMLGenerator {
         dnsSecurityMode: DNSSecurityMode = .proxyOnly
     ) -> String {
         let merged = mergeIntoBaseYAML(baseYAML: baseYAML, chains: chains)
-        let cleaned = merged.replacingOccurrences(of: "\u{FEFF}", with: "")
-        let rawLines = cleaned.components(separatedBy: .newlines)
+        let cleaned = merged
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let rawLines = cleaned.components(separatedBy: "\n")
 
         let overrideKeys: Set<String> = [
             "port",
@@ -392,15 +445,30 @@ enum ProxyChainYAMLGenerator {
         }
         guard !validChains.isEmpty else { return baseYAML }
 
-        var lines = baseYAML.components(separatedBy: .newlines)
+        let normalizedBase = baseYAML
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var lines = normalizedBase.components(separatedBy: "\n")
 
         // 1. Index raw proxy definitions inside the top-level `proxies:` section
         let proxiesRange = findTopLevelSectionRange(in: lines, key: "proxies")
+        let groupsRangeInitial = findTopLevelSectionRange(in: lines, key: "proxy-groups")
+        let proxyItemIndent = proxiesRange.flatMap { detectListItemIndent(lines: lines, range: $0) } ?? 2
+        let groupItemIndent = groupsRangeInitial.flatMap { detectListItemIndent(lines: lines, range: $0) } ?? 2
+        let groupDash = "\(String(repeating: " ", count: groupItemIndent))- "
+        let groupField = String(repeating: " ", count: groupItemIndent + 2)
         let rawProxyEntries = proxiesRange.map { extractRawProxyBlocks(lines: lines, range: $0) } ?? [:]
+        var rawProxyDialers: [String: String] = [:]
+        for (proxyName, rawBlock) in rawProxyEntries {
+            if let dialer = extractFieldFromRawBlock(rawBlock, key: "dialer-proxy"), !dialer.isEmpty {
+                rawProxyDialers[proxyName] = dialer
+            }
+        }
 
         var appendedProxyLines: [String] = []
         var appendedGroupLines: [String] = []
         var activeChainGroupNames: [String] = []
+        var excludedSelectGroupsByChain: [String: Set<String>] = [:]
 
         for chain in validChains {
             // Ensure every exit node exists in the base YAML before injecting this chain
@@ -410,42 +478,82 @@ enum ProxyChainYAMLGenerator {
             let isSingleExitBlock = chain.exitNodes.count == 1 && chain.failurePolicy == .block
             let dialerTarget = isSingleEntry ? chain.entryNodes[0] : chain.entryGroupName
 
+            // Collect upstream dialer groups referenced by this chain's entry path so we never
+            // inject this chain back into its own entry dialer `select` group (preventing cycles).
+            var upstreamEntryTargets = Set<String>()
+            for entryName in chain.entryNodes {
+                var visited = Set<String>([entryName])
+                var cursor = rawProxyDialers[entryName]
+                while let next = cursor, !next.isEmpty {
+                    upstreamEntryTargets.insert(next)
+                    guard visited.insert(next).inserted else { break }
+                    cursor = rawProxyDialers[next]
+                }
+            }
+            if !upstreamEntryTargets.isEmpty {
+                excludedSelectGroupsByChain[chain.groupName] = upstreamEntryTargets
+            }
+
             if !isSingleEntry {
                 let entryType = chain.entryStrategy == .urlTest ? "url-test" : "fallback"
                 let entryMembers = chain.entryNodes.map { "\"\(escape($0))\"" }.joined(separator: ", ")
-                appendedGroupLines.append("  - name: \"\(escape(chain.entryGroupName))\"")
-                appendedGroupLines.append("    type: \(entryType)")
-                appendedGroupLines.append("    hidden: true")
-                appendedGroupLines.append("    url: \"\(defaultTestURL)\"")
-                appendedGroupLines.append("    interval: \(max(30, chain.intervalSeconds))")
+                appendedGroupLines.append("\(groupDash)name: \"\(escape(chain.entryGroupName))\"")
+                appendedGroupLines.append("\(groupField)type: \(entryType)")
+                appendedGroupLines.append("\(groupField)hidden: true")
+                appendedGroupLines.append("\(groupField)url: \"\(defaultTestURL)\"")
+                appendedGroupLines.append("\(groupField)interval: \(max(30, chain.intervalSeconds))")
                 if chain.entryStrategy == .urlTest {
-                    appendedGroupLines.append("    tolerance: \(max(0, chain.toleranceMs))")
+                    appendedGroupLines.append("\(groupField)tolerance: \(max(0, chain.toleranceMs))")
                 }
-                appendedGroupLines.append("    proxies: [\(entryMembers)]")
+                appendedGroupLines.append("\(groupField)proxies: [\(entryMembers)]")
             }
 
             var exitCopyNames: [String] = []
+            var directFallbackNames: [String] = []
             for member in chain.exitNodes {
                 guard let rawBlock = rawProxyEntries[member] else { continue }
                 let copyName = chain.exitCopyName(for: member)
-                let cloned = cloneProxyBlock(rawBlock, newName: copyName, dialerProxy: dialerTarget)
+                let cloned = cloneProxyBlock(
+                    rawBlock,
+                    newName: copyName,
+                    dialerProxy: dialerTarget,
+                    targetIndent: proxyItemIndent
+                )
                 appendedProxyLines.append(contentsOf: cloned)
                 exitCopyNames.append(copyName)
+
+                if chain.failurePolicy == .directFallback {
+                    if let existing = rawProxyDialers[member], !existing.isEmpty {
+                        // Strip the original dialer-proxy on a dedicated direct-fallback clone so
+                        // direct fallback truly dials directly and cannot cycle through `existing`.
+                        let directName = chain.exitDirectCopyName(for: member)
+                        let directCloned = cloneProxyBlock(
+                            rawBlock,
+                            newName: directName,
+                            dialerProxy: nil,
+                            targetIndent: proxyItemIndent
+                        )
+                        appendedProxyLines.append(contentsOf: directCloned)
+                        directFallbackNames.append(directName)
+                    } else {
+                        directFallbackNames.append(member)
+                    }
+                }
             }
 
             if !isSingleExitBlock {
                 var exitMembers = exitCopyNames.map { "\"\(escape($0))\"" }
                 if chain.failurePolicy == .directFallback {
-                    exitMembers.append(contentsOf: chain.exitNodes.map { "\"\(escape($0))\"" })
+                    exitMembers.append(contentsOf: directFallbackNames.map { "\"\(escape($0))\"" })
                 }
                 let exitType = chain.exitStrategy == .select ? "select" : "fallback"
-                appendedGroupLines.append("  - name: \"\(escape(chain.groupName))\"")
-                appendedGroupLines.append("    type: \(exitType)")
+                appendedGroupLines.append("\(groupDash)name: \"\(escape(chain.groupName))\"")
+                appendedGroupLines.append("\(groupField)type: \(exitType)")
                 if chain.exitStrategy != .select {
-                    appendedGroupLines.append("    url: \"\(defaultTestURL)\"")
-                    appendedGroupLines.append("    interval: \(max(30, chain.intervalSeconds))")
+                    appendedGroupLines.append("\(groupField)url: \"\(defaultTestURL)\"")
+                    appendedGroupLines.append("\(groupField)interval: \(max(30, chain.intervalSeconds))")
                 }
-                appendedGroupLines.append("    proxies: [\(exitMembers.joined(separator: ", "))]")
+                appendedGroupLines.append("\(groupField)proxies: [\(exitMembers.joined(separator: ", "))]")
             }
 
             activeChainGroupNames.append(chain.groupName)
@@ -455,14 +563,36 @@ enum ProxyChainYAMLGenerator {
 
         // Aggregate `链式代理` selector group
         let aggMembers = activeChainGroupNames.map { "\"\(escape($0))\"" }.joined(separator: ", ")
-        appendedGroupLines.append("  - name: \"\(escape(chainAggregateGroupName))\"")
-        appendedGroupLines.append("    type: select")
-        appendedGroupLines.append("    proxies: [\(aggMembers)]")
+        appendedGroupLines.append("\(groupDash)name: \"\(escape(chainAggregateGroupName))\"")
+        appendedGroupLines.append("\(groupField)type: select")
+        appendedGroupLines.append("\(groupField)proxies: [\(aggMembers)]")
+
+        let aggExcludedGroups = excludedSelectGroupsByChain.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+        if !aggExcludedGroups.isEmpty {
+            excludedSelectGroupsByChain[chainAggregateGroupName] = aggExcludedGroups
+        }
+
+        // Never inject generated chains into `select` groups that are used as `dialer-proxy`
+        // relays by base proxies (e.g. `前置-机场`), unless that group is also the `MATCH` target.
+        // Selecting a chain inside a dialer group turns landing nodes into broken 3-hop chains
+        // and hijacks front-end domain rules.
+        let matchRuleTarget = findMatchRuleTarget(in: lines)
+        let dialerOnlyGroups = Set(rawProxyDialers.values).filter { $0 != matchRuleTarget }
+        if !dialerOnlyGroups.isEmpty {
+            for targetName in activeChainGroupNames + [chainAggregateGroupName] {
+                excludedSelectGroupsByChain[targetName, default: []].formUnion(dialerOnlyGroups)
+            }
+        }
 
         // 2. Inject chain names into existing `select` proxy-groups so Mihomo accepts selecting them
         if let groupsRange = findTopLevelSectionRange(in: lines, key: "proxy-groups") {
             let toInject = activeChainGroupNames + [chainAggregateGroupName]
-            lines = injectChainsIntoSelectGroups(lines: lines, sectionRange: groupsRange, chainNames: toInject)
+            lines = injectChainsIntoSelectGroups(
+                lines: lines,
+                sectionRange: groupsRange,
+                chainNames: toInject,
+                excludedGroupsByChain: excludedSelectGroupsByChain
+            )
         }
 
         // 3. Re-locate `proxies:` and `proxy-groups:` after inline edits and insert from bottom to top
@@ -478,6 +608,10 @@ enum ProxyChainYAMLGenerator {
 
         if !appendedProxyLines.isEmpty {
             if let r = updatedProxiesRange {
+                let headerIdx = r.lowerBound - 1
+                if lines[headerIdx].trimmingCharacters(in: .whitespaces).hasSuffix("[]") {
+                    lines[headerIdx] = "proxies:"
+                }
                 insertions.append(Insertion(index: r.upperBound, lines: appendedProxyLines))
             } else {
                 insertions.append(Insertion(index: lines.count, lines: ["", "proxies:"] + appendedProxyLines))
@@ -486,6 +620,10 @@ enum ProxyChainYAMLGenerator {
 
         if !appendedGroupLines.isEmpty {
             if let r = updatedGroupsRange {
+                let headerIdx = r.lowerBound - 1
+                if lines[headerIdx].trimmingCharacters(in: .whitespaces).hasSuffix("[]") {
+                    lines[headerIdx] = "proxy-groups:"
+                }
                 insertions.append(Insertion(index: r.upperBound, lines: appendedGroupLines))
             } else {
                 insertions.append(Insertion(index: lines.count, lines: ["", "proxy-groups:"] + appendedGroupLines))
@@ -536,13 +674,42 @@ enum ProxyChainYAMLGenerator {
         return (startIdx + 1)..<endIdx
     }
 
+    private static func findMatchRuleTarget(in lines: [String]) -> String? {
+        guard let rulesRange = findTopLevelSectionRange(in: lines, key: "rules") else {
+            return nil
+        }
+        for idx in rulesRange.reversed() {
+            let t = stripInlineComment(lines[idx]).trimmingCharacters(in: .whitespaces)
+            guard t.hasPrefix("- ") else { continue }
+            let ruleStr = unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces))
+            let parts = ruleStr.split(separator: ",", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count >= 2 && parts[0].uppercased() == "MATCH" && !parts[1].isEmpty {
+                return parts[1]
+            }
+        }
+        return nil
+    }
+
+    private static func detectListItemIndent(lines: [String], range: Range<Int>) -> Int? {
+        for idx in range {
+            let t = stripInlineComment(lines[idx]).trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || t.hasPrefix("#") { continue }
+            if t == "-" || t.hasPrefix("- ") {
+                return leadingSpaces(lines[idx])
+            }
+        }
+        return nil
+    }
+
     private static func extractRawProxyBlocks(lines: [String], range: Range<Int>) -> [String: RawProxyBlock] {
         var result: [String: RawProxyBlock] = [:]
         var idx = range.lowerBound
 
         while idx < range.upperBound {
             let raw = lines[idx]
-            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            let uncommented = stripInlineComment(raw)
+            let trimmed = uncommented.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty || trimmed.hasPrefix("#") {
                 idx += 1
                 continue
@@ -555,8 +722,8 @@ enum ProxyChainYAMLGenerator {
                     ? ""
                     : String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 if rest.hasPrefix("{") && rest.hasSuffix("}") {
-                    if let name = extractNameFromInlineMapping(rest) {
-                        result[name] = RawProxyBlock(isInline: true, lines: [raw])
+                    if let name = extractFieldFromInlineMapping(rest, key: "name") {
+                        result[name] = RawProxyBlock(isInline: true, lines: [uncommented])
                     }
                     idx += 1
                     continue
@@ -567,7 +734,7 @@ enum ProxyChainYAMLGenerator {
                 var cursor = idx + 1
                 while cursor < range.upperBound {
                     let nextRaw = lines[cursor]
-                    let nextTrimmed = nextRaw.trimmingCharacters(in: .whitespaces)
+                    let nextTrimmed = stripInlineComment(nextRaw).trimmingCharacters(in: .whitespaces)
                     if nextTrimmed.isEmpty || nextTrimmed.hasPrefix("#") {
                         cursor += 1
                         continue
@@ -578,7 +745,7 @@ enum ProxyChainYAMLGenerator {
                     blockLines.append(nextRaw)
                     cursor += 1
                 }
-                if let name = extractNameFromBlockLines(blockLines) {
+                if let name = extractFieldFromBlockLines(blockLines, key: "name") {
                     result[name] = RawProxyBlock(isInline: false, lines: blockLines)
                 }
                 idx = cursor
@@ -589,12 +756,19 @@ enum ProxyChainYAMLGenerator {
         return result
     }
 
-    private static func cloneProxyBlock(_ block: RawProxyBlock, newName: String, dialerProxy: String) -> [String] {
+    private static func cloneProxyBlock(
+        _ block: RawProxyBlock,
+        newName: String,
+        dialerProxy: String?,
+        targetIndent: Int? = nil
+    ) -> [String] {
         let escapedName = escape(newName)
-        let escapedDialer = escape(dialerProxy)
+        let escapedDialer = dialerProxy.map(escape)
 
         if block.isInline, let first = block.lines.first {
-            let trimmed = first.trimmingCharacters(in: .whitespaces)
+            let inlineIndent = targetIndent ?? leadingSpaces(first)
+            let inlinePrefix = "\(String(repeating: " ", count: inlineIndent))- "
+            let trimmed = stripInlineComment(first).trimmingCharacters(in: .whitespaces)
             guard let braceStart = trimmed.firstIndex(of: "{"),
                   let braceEnd = trimmed.lastIndex(of: "}"),
                   braceStart < braceEnd else {
@@ -612,12 +786,16 @@ enum ProxyChainYAMLGenerator {
                 if let colon = p.firstIndex(of: ":") {
                     let k = unquote(String(p[..<colon]).trimmingCharacters(in: .whitespaces))
                     if k == "name" {
-                        rebuilt.append("name: \"\(escapedName)\"")
-                        replacedName = true
+                        if !replacedName {
+                            rebuilt.append("name: \"\(escapedName)\"")
+                            replacedName = true
+                        }
                         continue
                     } else if k == "dialer-proxy" {
-                        rebuilt.append("dialer-proxy: \"\(escapedDialer)\"")
-                        replacedDialer = true
+                        if let escapedDialer, !replacedDialer {
+                            rebuilt.append("dialer-proxy: \"\(escapedDialer)\"")
+                            replacedDialer = true
+                        }
                         continue
                     }
                 }
@@ -626,58 +804,89 @@ enum ProxyChainYAMLGenerator {
             if !replacedName {
                 rebuilt.insert("name: \"\(escapedName)\"", at: 0)
             }
-            if !replacedDialer {
+            if let escapedDialer, !replacedDialer {
                 rebuilt.append("dialer-proxy: \"\(escapedDialer)\"")
             }
-            return ["  - { \(rebuilt.joined(separator: ", ")) }"]
+            return ["\(inlinePrefix){ \(rebuilt.joined(separator: ", ")) }"]
         }
 
         // Block-style proxy item (handles both `- name: ...` and bare `-\n    name: ...`)
         var out: [String] = []
         var replacedName = false
         var replacedDialer = false
+        var needsDashPrefix = false
         let baseIndent = block.lines.first.map(leadingSpaces) ?? 2
+        let basePrefix = "\(String(repeating: " ", count: baseIndent))- "
         let detectedFieldIndent: Int = {
-            if block.lines.count > 1 {
-                let secondIndent = leadingSpaces(block.lines[1])
-                if secondIndent > baseIndent { return secondIndent }
+            let deeperIndents = block.lines.dropFirst().compactMap { line -> Int? in
+                let t = stripInlineComment(line).trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty, !t.hasPrefix("#") else { return nil }
+                let ind = leadingSpaces(line)
+                return ind > baseIndent ? ind : nil
             }
-            return baseIndent + 2
+            return deeperIndents.min() ?? (baseIndent + 2)
         }()
         let fieldIndent = String(repeating: " ", count: detectedFieldIndent)
 
         for (i, line) in block.lines.enumerated() {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let uncommented = stripInlineComment(line)
+            let trimmed = uncommented.trimmingCharacters(in: .whitespaces)
             if i == 0 && trimmed == "-" {
                 out.append(line)
                 continue
             }
-            let stripped = (i == 0 && trimmed.hasPrefix("- "))
+            let isFirstInlineField = (i == 0 && trimmed.hasPrefix("- "))
+            let stripped = isFirstInlineField
                 ? String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 : trimmed
-            let lineIndent = (i == 0 && trimmed.hasPrefix("- ")) ? detectedFieldIndent : leadingSpaces(line)
+            let lineIndent = isFirstInlineField ? detectedFieldIndent : leadingSpaces(line)
 
             if lineIndent <= detectedFieldIndent, let colon = stripped.firstIndex(of: ":") {
                 let key = unquote(String(stripped[..<colon]).trimmingCharacters(in: .whitespaces))
                 if key == "name" {
-                    let prefix = (i == 0 && trimmed.hasPrefix("- ")) ? "\(String(repeating: " ", count: baseIndent))- " : fieldIndent
-                    out.append("\(prefix)name: \"\(escapedName)\"")
-                    replacedName = true
+                    if !replacedName {
+                        let prefix = (isFirstInlineField || needsDashPrefix) ? basePrefix : fieldIndent
+                        out.append("\(prefix)name: \"\(escapedName)\"")
+                        replacedName = true
+                        needsDashPrefix = false
+                    } else if isFirstInlineField {
+                        needsDashPrefix = true
+                    }
                     continue
                 } else if key == "dialer-proxy" {
-                    let prefix = (i == 0 && trimmed.hasPrefix("- ")) ? "\(String(repeating: " ", count: baseIndent))- " : fieldIndent
-                    out.append("\(prefix)dialer-proxy: \"\(escapedDialer)\"")
-                    replacedDialer = true
+                    if let escapedDialer, !replacedDialer {
+                        let prefix = (isFirstInlineField || needsDashPrefix) ? basePrefix : fieldIndent
+                        out.append("\(prefix)dialer-proxy: \"\(escapedDialer)\"")
+                        replacedDialer = true
+                        needsDashPrefix = false
+                    } else if isFirstInlineField {
+                        needsDashPrefix = true
+                    }
                     continue
                 }
             }
-            out.append(line)
+            if needsDashPrefix {
+                let rawTrimmed = line.trimmingCharacters(in: .whitespaces)
+                out.append("\(basePrefix)\(rawTrimmed)")
+                needsDashPrefix = false
+            } else {
+                out.append(line)
+            }
         }
         if !replacedName {
-            out.insert("\(fieldIndent)name: \"\(escapedName)\"", at: min(1, out.count))
+            if needsDashPrefix {
+                out.insert("\(basePrefix)name: \"\(escapedName)\"", at: 0)
+                needsDashPrefix = false
+            } else {
+                out.insert("\(fieldIndent)name: \"\(escapedName)\"", at: min(1, out.count))
+            }
         }
-        if !replacedDialer {
-            out.append("\(fieldIndent)dialer-proxy: \"\(escapedDialer)\"")
+        if let escapedDialer, !replacedDialer {
+            if needsDashPrefix {
+                out.append("\(basePrefix)dialer-proxy: \"\(escapedDialer)\"")
+            } else {
+                out.append("\(fieldIndent)dialer-proxy: \"\(escapedDialer)\"")
+            }
         }
         return out
     }
@@ -685,7 +894,8 @@ enum ProxyChainYAMLGenerator {
     private static func injectChainsIntoSelectGroups(
         lines: [String],
         sectionRange: Range<Int>,
-        chainNames: [String]
+        chainNames: [String],
+        excludedGroupsByChain: [String: Set<String>] = [:]
     ) -> [String] {
         var result = lines
         var seenChains = Set<String>()
@@ -751,7 +961,10 @@ enum ProxyChainYAMLGenerator {
                 }
                 guard isSelect, groupName != chainAggregateGroupName, !uniqueChains.contains(groupName),
                       let pIdx = proxiesIdx else { continue }
-                let toAppend = uniqueChains.filter { !existingMembers.contains($0) }
+                let toAppend = uniqueChains.filter { chainName in
+                    !existingMembers.contains(chainName)
+                        && !(excludedGroupsByChain[chainName]?.contains(groupName) ?? false)
+                }
                 guard !toAppend.isEmpty else { continue }
                 // Append (never prepend!) so adding a chain never hijacks index-0 default selection of AI/Telegram/Apple groups.
                 let merged = (existingMembers + toAppend).map { "\"\(escape($0))\"" }.joined(separator: ", ")
@@ -766,19 +979,27 @@ enum ProxyChainYAMLGenerator {
             var isSelect = false
             var groupName = ""
             var proxiesLineIdx: Int? = nil
+            var proxiesKeyIndent = 0
+            var inProxiesList = false
             var lastProxyMemberLineIdx: Int? = nil
             var isInlineProxiesList = false
             var existingMembers: [String] = []
 
             for i in range {
                 let raw = result[i]
-                let t = raw.trimmingCharacters(in: .whitespaces)
+                let t = stripInlineComment(raw).trimmingCharacters(in: .whitespaces)
+                if t.isEmpty || t.hasPrefix("#") { continue }
                 if i == range.lowerBound && t == "-" { continue }
+                let lineIndent = leadingSpaces(raw)
                 let isItemDash = (i > range.lowerBound) && t.hasPrefix("- ")
-                if let pIdx = proxiesLineIdx, !isInlineProxiesList, i > pIdx, isItemDash {
-                    existingMembers.append(unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)))
-                    lastProxyMemberLineIdx = i
-                    continue
+                if inProxiesList {
+                    if isItemDash && lineIndent >= proxiesKeyIndent {
+                        existingMembers.append(unquote(String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)))
+                        lastProxyMemberLineIdx = i
+                        continue
+                    } else if lineIndent <= proxiesKeyIndent {
+                        inProxiesList = false
+                    }
                 }
                 let stripped = (i == range.lowerBound && t.hasPrefix("- "))
                     ? String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)
@@ -790,18 +1011,27 @@ enum ProxyChainYAMLGenerator {
                     if k == "type" && unquote(v).lowercased() == "select" { isSelect = true }
                     if k == "proxies" {
                         proxiesLineIdx = i
+                        proxiesKeyIndent = lineIndent
                         if v.hasPrefix("[") && v.hasSuffix("]") {
                             isInlineProxiesList = true
+                            inProxiesList = false
                             let listInner = String(v.dropFirst().dropLast())
                             existingMembers = splitTopLevelInline(listInner).map { unquote($0.trimmingCharacters(in: .whitespaces)) }
+                        } else {
+                            inProxiesList = true
                         }
+                    } else {
+                        inProxiesList = false
                     }
                 }
             }
 
             guard isSelect, groupName != chainAggregateGroupName, !uniqueChains.contains(groupName),
                   let pLineIdx = proxiesLineIdx else { continue }
-            let toAppend = uniqueChains.filter { !existingMembers.contains($0) }
+            let toAppend = uniqueChains.filter { chainName in
+                !existingMembers.contains(chainName)
+                    && !(excludedGroupsByChain[chainName]?.contains(groupName) ?? false)
+            }
             guard !toAppend.isEmpty else { continue }
 
             if isInlineProxiesList {
@@ -810,8 +1040,10 @@ enum ProxyChainYAMLGenerator {
                 result[pLineIdx] = "\(indent)proxies: [\(merged)]"
             } else {
                 let itemIndent: String
-                if pLineIdx + 1 < range.upperBound,
-                   result[pLineIdx + 1].trimmingCharacters(in: .whitespaces).hasPrefix("-") {
+                if let lastIdx = lastProxyMemberLineIdx {
+                    itemIndent = String(repeating: " ", count: leadingSpaces(result[lastIdx]))
+                } else if pLineIdx + 1 < range.upperBound,
+                          result[pLineIdx + 1].trimmingCharacters(in: .whitespaces).hasPrefix("-") {
                     itemIndent = String(repeating: " ", count: leadingSpaces(result[pLineIdx + 1]))
                 } else {
                     itemIndent = String(repeating: " ", count: leadingSpaces(result[pLineIdx]) + 2)
@@ -825,13 +1057,26 @@ enum ProxyChainYAMLGenerator {
         return result
     }
 
-    private static func extractNameFromInlineMapping(_ braced: String) -> String? {
+    private static func extractFieldFromRawBlock(_ block: RawProxyBlock, key: String) -> String? {
+        if block.isInline, let first = block.lines.first {
+            let trimmed = stripInlineComment(first).trimmingCharacters(in: .whitespaces)
+            guard let braceStart = trimmed.firstIndex(of: "{"),
+                  let braceEnd = trimmed.lastIndex(of: "}"),
+                  braceStart < braceEnd else {
+                return nil
+            }
+            return extractFieldFromInlineMapping(String(trimmed[braceStart...braceEnd]), key: key)
+        }
+        return extractFieldFromBlockLines(block.lines, key: key)
+    }
+
+    private static func extractFieldFromInlineMapping(_ braced: String, key targetKey: String) -> String? {
         let inner = String(braced.dropFirst().dropLast())
         for piece in splitTopLevelInline(inner) {
             let t = piece.trimmingCharacters(in: .whitespaces)
             guard let colon = t.firstIndex(of: ":") else { continue }
             let k = unquote(String(t[..<colon]).trimmingCharacters(in: .whitespaces))
-            if k == "name" {
+            if k == targetKey {
                 let v = unquote(String(t[t.index(after: colon)...]).trimmingCharacters(in: .whitespaces))
                 return v.isEmpty ? nil : v
             }
@@ -839,21 +1084,51 @@ enum ProxyChainYAMLGenerator {
         return nil
     }
 
-    private static func extractNameFromBlockLines(_ lines: [String]) -> String? {
+    private static func extractFieldFromBlockLines(_ lines: [String], key targetKey: String) -> String? {
+        let baseIndent = lines.first.map(leadingSpaces) ?? 2
+        let detectedFieldIndent: Int = {
+            let deeperIndents = lines.dropFirst().compactMap { line -> Int? in
+                let t = stripInlineComment(line).trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty, !t.hasPrefix("#") else { return nil }
+                let ind = leadingSpaces(line)
+                return ind > baseIndent ? ind : nil
+            }
+            return deeperIndents.min() ?? (baseIndent + 2)
+        }()
+
         for (i, line) in lines.enumerated() {
-            let t = line.trimmingCharacters(in: .whitespaces)
+            let t = stripInlineComment(line).trimmingCharacters(in: .whitespaces)
             if i == 0 && t == "-" { continue }
-            let stripped = (i == 0 && t.hasPrefix("- "))
+            let isFirstInlineField = (i == 0 && t.hasPrefix("- "))
+            let stripped = isFirstInlineField
                 ? String(t.dropFirst(2)).trimmingCharacters(in: .whitespaces)
                 : t
-            guard let colon = stripped.firstIndex(of: ":") else { continue }
+            let lineIndent = isFirstInlineField ? detectedFieldIndent : leadingSpaces(line)
+            guard lineIndent <= detectedFieldIndent, let colon = stripped.firstIndex(of: ":") else { continue }
             let k = unquote(String(stripped[..<colon]).trimmingCharacters(in: .whitespaces))
-            if k == "name" {
+            if k == targetKey {
                 let v = unquote(String(stripped[stripped.index(after: colon)...]).trimmingCharacters(in: .whitespaces))
                 return v.isEmpty ? nil : v
             }
         }
         return nil
+    }
+
+    private static func stripInlineComment(_ line: String) -> String {
+        var inSingle = false
+        var inDouble = false
+        var prev: Character = " "
+        var out = ""
+        for ch in line {
+            if ch == "'" && !inDouble { inSingle.toggle() }
+            else if ch == "\"" && !inSingle && prev != "\\" { inDouble.toggle() }
+            else if ch == "#" && !inSingle && !inDouble && prev == " " {
+                break
+            }
+            out.append(ch)
+            prev = ch
+        }
+        return out
     }
 
     private static func leadingSpaces(_ line: String) -> Int {

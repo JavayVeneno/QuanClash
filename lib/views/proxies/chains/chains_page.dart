@@ -506,6 +506,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
       names.add(c.entryGroupName);
       for (final m in c.exit.members) {
         names.add(c.exitCopyName(m));
+        names.add(c.exitDirectCopyName(m));
       }
     }
     return names;
@@ -1319,7 +1320,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
   Widget _buildIssuesBanner(BuildContext context, List<ChainIssue> issues) {
     final quanX = context.quanX;
     final l10n = context.appLocalizations;
-    final first = issues.first;
+    final first = issues.firstWhere((i) => i.isError, orElse: () => issues.first);
     final color = first.isError ? quanX.danger : quanX.warning;
     final key = _issueTargetKey(first);
     return Container(

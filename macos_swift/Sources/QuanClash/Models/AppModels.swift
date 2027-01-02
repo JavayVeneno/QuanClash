@@ -139,39 +139,39 @@ enum AccentPreset: String, CaseIterable, Identifiable, Codable {
 
 enum CoreEngineKind: String, CaseIterable, Identifiable, Codable {
     case mihomo
-    case quanCore = "quancore"
+    case seraph = "seraph"
 
-    /// Hidden in v0.1.0 until the self-developed Quan Core binary ships.
-    static let showExperimentalEngineSwitcher: Bool = false
+    /// Enable the selectable core switcher now that Seraph is integrated as an optional kernel.
+    static let showExperimentalEngineSwitcher: Bool = true
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .mihomo: return "Mihomo"
-        case .quanCore: return "Quan Core"
+        case .seraph: return "Seraph"
         }
     }
 
     var shortBadge: String {
         switch self {
         case .mihomo: return "mihomo"
-        case .quanCore: return "quancore"
+        case .seraph: return "seraph"
         }
     }
 
     var binaryNames: [String] {
         switch self {
         case .mihomo: return ["QuanClashCore"]
-        case .quanCore: return ["QuanCore", "quan-core"]
+        case .seraph: return ["seraph", "seraph-slim", "QuanCore", "quan-core"]
         }
     }
 
     init?(persistedRawValue: String) {
         if let exact = CoreEngineKind(rawValue: persistedRawValue) {
             self = exact
-        } else if persistedRawValue == "rust" {
-            self = .quanCore
+        } else if persistedRawValue == "rust" || persistedRawValue == "quancore" {
+            self = .seraph
         } else {
             return nil
         }
@@ -431,6 +431,10 @@ struct ProxyChainModel: Identifiable, Hashable, Codable {
             return groupName
         }
         return "\(groupName) / \(member)"
+    }
+
+    func exitDirectCopyName(for member: String) -> String {
+        "\(groupName) / \(member) · 直连"
     }
 }
 

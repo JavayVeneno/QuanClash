@@ -203,7 +203,10 @@ class _MobileV4ChainEditorPageState
       for (final c in allChains) ...[
         c.groupName,
         c.entryGroupName,
-        for (final m in c.exit.members) c.exitCopyName(m),
+        for (final m in c.exit.members) ...[
+          c.exitCopyName(m),
+          c.exitDirectCopyName(m),
+        ],
       ],
     };
 
@@ -452,22 +455,30 @@ class _MobileV4ChainEditorPageState
               ),
               // Conditional issues bar
               if (issues.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  color: (issues.first.isError ? p.danger : p.warn).withValues(
-                    alpha: 0.12,
-                  ),
-                  child: Text(
-                    formatChainIssue(l10n, issues.first),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: issues.first.isError ? p.danger : p.warn,
-                    ),
-                  ),
+                Builder(
+                  builder: (_) {
+                    final topIssue = issues.firstWhere(
+                      (i) => i.isError,
+                      orElse: () => issues.first,
+                    );
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      color: (topIssue.isError ? p.danger : p.warn).withValues(
+                        alpha: 0.12,
+                      ),
+                      child: Text(
+                        formatChainIssue(l10n, topIssue),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: topIssue.isError ? p.danger : p.warn,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               // Vertical Entry -> Exit stack
               Expanded(

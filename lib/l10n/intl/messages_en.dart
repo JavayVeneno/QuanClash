@@ -169,7 +169,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "\"${name}\" is a built-in policy and cannot be used in a chain";
 
   static String m63(name, dialer) =>
-      "Exit \"${name}\" already has dialer-proxy \"${dialer}\"";
+      "Exit \"${name}\" already has dialer-proxy \"${dialer}\"; the cloned chain exit will override it with this chain's entry";
 
   static String m64(name) => "Node \"${name}\" not found in current profile";
 
@@ -1868,6 +1868,22 @@ class MessageLookup extends MessageLookupByLibrary {
     "settingsBackupNow": MessageLookupByLibrary.simpleMessage("Back up now"),
     "settingsBackupRemote": MessageLookupByLibrary.simpleMessage("WebDAV"),
     "settingsBindDav": MessageLookupByLibrary.simpleMessage("Bind"),
+    "settingsCoreBinary": MessageLookupByLibrary.simpleMessage("Core binary"),
+    "settingsCoreBinaryNotFound": MessageLookupByLibrary.simpleMessage(
+      "Selected core binary not found",
+    ),
+    "settingsCoreBundled": MessageLookupByLibrary.simpleMessage("Bundled"),
+    "settingsCoreEngine": MessageLookupByLibrary.simpleMessage("Core engine"),
+    "settingsCoreEngineDesc": MessageLookupByLibrary.simpleMessage(
+      "Switch between Mihomo and the optional Seraph Rust kernel",
+    ),
+    "settingsCoreResetBinary": MessageLookupByLibrary.simpleMessage(
+      "Use bundled",
+    ),
+    "settingsCoreSelectBinary": MessageLookupByLibrary.simpleMessage("Select…"),
+    "settingsCoreSwitching": MessageLookupByLibrary.simpleMessage(
+      "Switching core engine…",
+    ),
     "settingsCurrentCore": MessageLookupByLibrary.simpleMessage("Current core"),
     "settingsCustomColor": MessageLookupByLibrary.simpleMessage(
       "Custom Accent Color",
