@@ -12,14 +12,7 @@ import '../liquid_switch.dart';
 import '../theme.dart';
 
 List<Group> mobileV4VisibleGroups(List<Group> groups, Mode mode) {
-  return switch (mode) {
-    Mode.direct => const [],
-    Mode.global => groups,
-    Mode.rule => groups
-        .where((item) => item.hidden != true)
-        .where((item) => item.name != GroupName.GLOBAL.name)
-        .toList(),
-  };
+  return resolveVisibleGroups(groups, mode);
 }
 
 int mobileV4UniqueNodeCount(List<Group> groups) {

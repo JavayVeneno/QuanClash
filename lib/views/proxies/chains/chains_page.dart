@@ -70,6 +70,27 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
       _rawConfig = widget.initialRawConfig!;
       _loadingConfig = false;
     } else {
+      if (widget.initialProfileId == null) {
+        ref.listenManual<int?>(currentProfileIdProvider, (prev, next) {
+          if (prev == next) {
+            return;
+          }
+          setState(() {
+            _selectedChainId = null;
+            _drafts.clear();
+            _loadingConfig = next != null;
+            if (next == null) {
+              _rawConfig = const {};
+            }
+          });
+          _loadRawConfig(next);
+        });
+      }
+      ref.listenManual<CoreStatus>(coreStatusProvider, (prev, next) {
+        if (prev != CoreStatus.connected && next == CoreStatus.connected) {
+          _loadRawConfig();
+        }
+      });
       _loadRawConfig();
     }
   }
@@ -80,10 +101,10 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
     super.dispose();
   }
 
-  Future<void> _loadRawConfig() async {
-    final profileId = _profileId;
+  Future<void> _loadRawConfig([int? overrideProfileId]) async {
+    final profileId = overrideProfileId ?? _profileId;
     if (profileId == null) {
-      if (mounted) {
+      if (mounted && _profileId == null) {
         setState(() {
           _rawConfig = const {};
           _loadingConfig = false;
@@ -93,14 +114,14 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
     }
     try {
       final config = await coreController.getConfig(profileId);
-      if (mounted) {
+      if (mounted && _profileId == profileId) {
         setState(() {
           _rawConfig = config;
           _loadingConfig = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _profileId == profileId) {
         setState(() {
           _rawConfig = const {};
           _loadingConfig = false;
@@ -640,7 +661,8 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final profileId = _profileId;
+    final profileId =
+        widget.initialProfileId ?? ref.watch(currentProfileIdProvider);
     final profile = profileId == null
         ? null
         : ref.watch(profileProvider(profileId));
@@ -722,7 +744,12 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                                         child: CircularProgressIndicator(),
                                       )
                                     : working == null
-                                    ? _buildEmptyState(context, chains)
+                                    ? _buildEmptyState(
+                                        context,
+                                        chains,
+                                        canCreate:
+                                            profile != null && chainsEnabled,
+                                      )
                                     : Column(
                                         children: [
                                           SizedBox(
@@ -831,9 +858,20 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                                               MainAxisAlignment.center,
                                           children: [
                                             OutlinedButton(
-                                              onPressed: () => Navigator.of(
-                                                context,
-                                              ).maybePop(),
+                                              onPressed: () {
+                                                if (Navigator.of(
+                                                  context,
+                                                ).canPop()) {
+                                                  Navigator.of(context).pop();
+                                                  return;
+                                                }
+                                                ref
+                                                    .read(
+                                                      currentPageLabelProvider
+                                                          .notifier,
+                                                    )
+                                                    .toPage(PageLabel.proxies);
+                                              },
                                               child: Text(l10n.proxies),
                                             ),
                                             const SizedBox(width: 10),
@@ -946,7 +984,9 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
                   l10n.proxyChainNew,
                   style: const TextStyle(fontSize: 12),
                 ),
-                onPressed: chainsEnabled ? () => _createNewChain(chains) : null,
+                onPressed: profile != null && chainsEnabled
+                    ? () => _createNewChain(chains)
+                    : null,
               ),
             ),
           ),
@@ -1081,17 +1121,19 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
       ),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            onPressed: () async {
-              if (await _guardUnsaved(chains) && context.mounted) {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
+          if (Navigator.of(context).canPop()) ...[
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              onPressed: () async {
+                if (await _guardUnsaved(chains) && context.mounted) {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  }
                 }
-              }
-            },
-          ),
-          const SizedBox(width: 4),
+              },
+            ),
+            const SizedBox(width: 4),
+          ],
           if (working != null) ...[
             MobiusIcon(size: 16, color: quanX.accent),
             const SizedBox(width: 6),
@@ -1369,7 +1411,11 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, List<ProxyChain> chains) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    List<ProxyChain> chains, {
+    required bool canCreate,
+  }) {
     final quanX = context.quanX;
     final l10n = context.appLocalizations;
     return Center(
@@ -1407,7 +1453,7 @@ class _ProxyChainsPageState extends ConsumerState<ProxyChainsPage> {
           FilledButton.icon(
             icon: const Icon(QuanXIcons.plus, size: 15),
             label: Text(l10n.proxyChainNew),
-            onPressed: () => _createNewChain(chains),
+            onPressed: canCreate ? () => _createNewChain(chains) : null,
           ),
         ],
       ),

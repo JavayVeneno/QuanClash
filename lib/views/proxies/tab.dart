@@ -150,7 +150,9 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
         groupIndex = currentIndex;
       }
       final currentGroups = getCurrentGroups();
-      if (groupIndex == null || groupIndex > currentGroups.length) {
+      if (groupIndex == null ||
+          groupIndex < 0 ||
+          groupIndex >= currentGroups.length) {
         return;
       }
       final currentGroup = currentGroups[groupIndex];
@@ -656,6 +658,12 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
                         }
                       },
                       onManage: () {
+                        if (system.isDesktop) {
+                          ref
+                              .read(currentPageLabelProvider.notifier)
+                              .toPage(PageLabel.proxyChains);
+                          return;
+                        }
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const ProxyChainsPage(),

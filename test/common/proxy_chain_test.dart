@@ -406,5 +406,13 @@ void main() {
         contains(ChainIssueCode.invalidExitType),
       );
     });
+
+    test('nodeSupportsUdp treats UDP-native protocols as UDP-capable even if udp is false', () {
+      expect(nodeSupportsUdp({'type': 'hysteria2', 'udp': false}), isTrue);
+      expect(nodeSupportsUdp({'type': 'tuic', 'udp': false}), isTrue);
+      expect(nodeSupportsUdp({'type': 'wireguard', 'udp': false}), isTrue);
+      expect(nodeSupportsUdp({'type': 'trojan', 'udp': false}), isFalse);
+      expect(nodeSupportsUdp({'type': 'ss', 'udp': true}), isTrue);
+    });
   });
 }

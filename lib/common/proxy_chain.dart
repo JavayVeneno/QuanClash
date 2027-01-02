@@ -107,12 +107,15 @@ bool isQuicProtocol(String? type) {
 }
 
 bool nodeSupportsUdp(Map<String, dynamic> node) {
+  final type = (node['type'] as String?)?.trim().toLowerCase() ?? '';
+  if (_udpNativeProtocols.contains(type)) {
+    return true;
+  }
   final rawUdp = node['udp'];
   if (rawUdp is bool) {
     return rawUdp;
   }
-  final type = (node['type'] as String?)?.trim().toLowerCase() ?? '';
-  return _udpNativeProtocols.contains(type);
+  return false;
 }
 
 /// Extracts static proxy maps indexed by proxy name from [rawConfig].

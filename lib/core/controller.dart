@@ -330,10 +330,28 @@ class CoreController {
     return getConfigByPath(profilePath);
   }
 
+  dynamic _stripNullEntries(dynamic value) {
+    if (value is Map) {
+      final result = <String, dynamic>{};
+      value.forEach((key, entryValue) {
+        if (entryValue != null) {
+          result[key.toString()] = _stripNullEntries(entryValue);
+        }
+      });
+      return result;
+    }
+    if (value is List) {
+      return value.map(_stripNullEntries).toList();
+    }
+    return value;
+  }
+
   Future<Map<String, dynamic>> getConfigByPath(String path) async {
     final res = await _interface.getConfig(path);
     if (res.isSuccess) {
-      final data = Map<String, dynamic>.from(res.data);
+      final data = Map<String, dynamic>.from(
+        _stripNullEntries(Map<String, dynamic>.from(res.data)) as Map,
+      );
       if (data.containsKey('rule')) {
         data['rules'] ??= data['rule'];
         data.remove('rule');

@@ -244,6 +244,40 @@ void main() {
       expect(mihomoConfig['rules'], ['MATCH,DIRECT']);
       expect(mihomoConfig.containsKey('rule'), isFalse);
     });
+
+    test('getConfigByPath recursively strips null keys while preserving non-null values', () async {
+      when(() => mock.getConfig('/tmp/typed.yaml')).thenAnswer(
+        (_) async => Result.success({
+          'mixed-port': 7890,
+          'interface-name': null,
+          'proxies': [
+            {
+              'name': 'NodeA',
+              'type': 'ss',
+              'server': '1.2.3.4',
+              'port': 443,
+              'udp': false,
+              'alterId': 0,
+              'sni': null,
+              'ws-opts': {'path': '', 'headers': {'Host': null, 'X-Test': '1'}},
+            },
+          ],
+          'rules': ['MATCH,Proxy'],
+        }),
+      );
+
+      final config = await controller.getConfigByPath('/tmp/typed.yaml');
+      expect(config.containsKey('interface-name'), isFalse);
+      final proxy = (config['proxies'] as List).single as Map<String, dynamic>;
+      expect(proxy.containsKey('sni'), isFalse);
+      expect(proxy['udp'], isFalse);
+      expect(proxy['alterId'], 0);
+      final wsOpts = proxy['ws-opts'] as Map<String, dynamic>;
+      expect(wsOpts['path'], '');
+      final headers = wsOpts['headers'] as Map<String, dynamic>;
+      expect(headers.containsKey('Host'), isFalse);
+      expect(headers['X-Test'], '1');
+    });
   });
 
   group('proxy methods', () {

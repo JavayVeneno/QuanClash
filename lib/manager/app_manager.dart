@@ -10,7 +10,6 @@ import 'package:quanclash/widgets/liquid_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import 'window_manager.dart';
 
@@ -295,8 +294,10 @@ class _SideNavBarState extends State<_SideNavBar> {
   String _sectionOf(BuildContext context, PageLabel label) {
     final appLocalizations = context.appLocalizations;
     return switch (label) {
-      PageLabel.dashboard || PageLabel.proxies || PageLabel.profiles =>
-        appLocalizations.sectionMain,
+      PageLabel.dashboard ||
+          PageLabel.proxies ||
+          PageLabel.proxyChains ||
+          PageLabel.profiles => appLocalizations.sectionMain,
       PageLabel.appFlow || PageLabel.tools || PageLabel.settings =>
         appLocalizations.sectionSystem,
       _ => appLocalizations.sectionMonitor,
@@ -344,7 +345,7 @@ class _SideNavBarState extends State<_SideNavBar> {
         children.add(
           _SideNavItem(
             icon: item.icon,
-            label: Intl.message(item.label.name),
+            label: navigationLabelText(context, item.label),
             selected: isSelected,
             trailing: AnimatedRotation(
               turns: _settingsExpanded ? 0.0 : -0.25,
@@ -398,7 +399,7 @@ class _SideNavBarState extends State<_SideNavBar> {
         children.add(
           _SideNavItem(
             icon: item.icon,
-            label: Intl.message(item.label.name),
+            label: navigationLabelText(context, item.label),
             selected: isSelected,
             onPressed: () {
               widget.onSelected(i);
@@ -585,7 +586,7 @@ class _TopNavBar extends StatelessWidget {
         for (final item in items)
           LiquidNavTabItem(
             icon: item.icon,
-            label: Intl.message(item.label.name),
+            label: navigationLabelText(context, item.label),
           ),
       ],
       currentIndex: currentIndex,

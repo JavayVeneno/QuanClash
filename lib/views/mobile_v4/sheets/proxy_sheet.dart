@@ -246,9 +246,7 @@ class _MobileV4ProxySheetState extends ConsumerState<MobileV4ProxySheet> {
           MobileV4Card(
             children: [
               MobileV4EmptyRow(
-                text: mode == Mode.direct
-                    ? '当前为直连模式，点击地球可切换模式'
-                    : context.appLocalizations.proxiesEmpty,
+                text: context.appLocalizations.proxiesEmpty,
               ),
             ],
           ),

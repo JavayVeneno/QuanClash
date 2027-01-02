@@ -210,6 +210,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             onSelectSortType: _handleSelectSortType,
             onToggleSortDirection: _handleToggleSortDirection,
             onOpenChains: () {
+              if (system.isDesktop) {
+                ref
+                    .read(currentPageLabelProvider.notifier)
+                    .toPage(PageLabel.proxyChains);
+                return;
+              }
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const ProxyChainsPage(),

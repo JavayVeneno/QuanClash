@@ -9,7 +9,6 @@ import 'package:quanclash/views/panel/panel.dart';
 import 'package:quanclash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 typedef OnSelected = void Function(int index);
 
@@ -54,7 +53,7 @@ class HomePage extends StatelessWidget {
                   for (final e in navigationItems)
                     LiquidNavTabItem(
                       icon: e.icon,
-                      label: Intl.message(e.label.name),
+                      label: navigationLabelText(context, e.label),
                     ),
                 ],
                 currentIndex: currentIndex,

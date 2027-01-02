@@ -1,16 +1,26 @@
+import 'package:quanclash/common/context.dart';
 import 'package:quanclash/common/quanx_icons.dart';
 import 'package:quanclash/common/system.dart';
 import 'package:quanclash/enum/enum.dart';
 import 'package:quanclash/models/models.dart';
+import 'package:quanclash/views/proxies/chains/chains_page.dart';
 import 'package:quanclash/views/views.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+String navigationLabelText(BuildContext context, PageLabel label) {
+  if (label == PageLabel.proxyChains) {
+    return context.appLocalizations.proxyChainTitle;
+  }
+  return Intl.message(label.name);
+}
 
 class Navigation {
   static Navigation? _instance;
 
   List<NavigationItem> getItems({
     bool openLogs = false,
-    bool hasProxies = false,
+    bool hasProxies = true,
   }) {
     return [
       NavigationItem(
@@ -25,10 +35,16 @@ class Navigation {
         label: PageLabel.proxies,
         builder: (_) =>
             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
-        modes: hasProxies
-            ? [NavigationItemMode.mobile, NavigationItemMode.desktop]
-            : [],
+        modes: [NavigationItemMode.mobile, NavigationItemMode.desktop],
       ),
+      if (system.isDesktop)
+        NavigationItem(
+          icon: const Icon(QuanXIcons.infinity),
+          label: PageLabel.proxyChains,
+          builder: (_) =>
+              const ProxyChainsPage(key: GlobalObjectKey(PageLabel.proxyChains)),
+          modes: [NavigationItemMode.desktop],
+        ),
       NavigationItem(
         icon: const Icon(QuanXIcons.folderOpen),
         label: PageLabel.profiles,

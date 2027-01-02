@@ -14,6 +14,55 @@ import 'database.dart';
 
 part 'generated/state.g.dart';
 
+const _chainEntryGroupSuffix = ' · 入口';
+
+bool isGroupVisible(
+  Group group, {
+  bool includeGlobal = false,
+  Set<String> hiddenGroupNames = const {},
+}) {
+  if (!includeGlobal && group.name == GroupName.GLOBAL.name) {
+    return false;
+  }
+  if (group.hidden == true) {
+    return false;
+  }
+  if (group.hidden == null) {
+    if (hiddenGroupNames.contains(group.name) ||
+        group.name.endsWith(_chainEntryGroupSuffix)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+List<Group> resolveVisibleGroups(
+  Iterable<Group> groups,
+  Mode mode, {
+  Set<String> hiddenGroupNames = const {},
+}) {
+  return switch (mode) {
+    Mode.global => groups
+        .where(
+          (item) => isGroupVisible(
+            item,
+            includeGlobal: true,
+            hiddenGroupNames: hiddenGroupNames,
+          ),
+        )
+        .toList(),
+    Mode.rule || Mode.direct => groups
+        .where(
+          (item) => isGroupVisible(
+            item,
+            includeGlobal: false,
+            hiddenGroupNames: hiddenGroupNames,
+          ),
+        )
+        .toList(),
+  };
+}
+
 @riverpod
 GroupsState currentGroupsState(Ref ref) {
   final mode = ref.watch(
@@ -30,33 +79,15 @@ GroupsState currentGroupsState(Ref ref) {
     ),
   );
   return GroupsState(
-    value: switch (mode) {
-      Mode.direct => [],
-      Mode.global => groups.toList(),
-      Mode.rule =>
-        groups
-            .where((item) => item.hidden == false)
-            .where((element) => element.name != GroupName.GLOBAL.name)
-            .toList(),
-    },
+    value: resolveVisibleGroups(groups, mode),
   );
 }
 
 @riverpod
 NavigationItemsState navigationItemsState(Ref ref) {
   final openLogs = ref.watch(appSettingProvider).openLogs;
-  final hasProfiles = ref.watch(
-    profilesProvider.select((state) => state.isNotEmpty),
-  );
-  final hasProxies = ref.watch(
-    currentGroupsStateProvider.select((state) => state.value.isNotEmpty),
-  );
-  final isInit = ref.watch(initProvider);
   return NavigationItemsState(
-    value: navigation.getItems(
-      openLogs: openLogs,
-      hasProxies: !isInit ? hasProfiles : hasProxies,
-    ),
+    value: navigation.getItems(openLogs: openLogs),
   );
 }
 
